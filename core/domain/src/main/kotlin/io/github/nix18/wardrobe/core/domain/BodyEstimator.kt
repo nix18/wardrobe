@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
  *
  * 方法：以标准体（女 160cm/52kg：84/67/90，男 170cm/63kg：88/74/90）为基准，
  * 围度近似与 sqrt(体重/身高) 成正比；腰围对体重更敏感（指数更大），肩宽主要随身高变化。
+ * 腿长（会阴高）取身高的固定比例（女 0.466、男 0.472，参考 GB/T 10000 中国成年人人体尺寸）。
  * 这是用于 3D 人台的“合理初值”，用户可以在此基础上手动微调后保存。
  */
 object BodyEstimator {
@@ -34,9 +35,9 @@ object BodyEstimator {
         val inseamRatio: Float,
     )
 
-    private val female = Reference(160f, 52f, 84f, 67f, 90f, 38.5f, 0.450f)
-    private val male = Reference(170f, 63f, 88f, 74f, 90f, 44f, 0.455f)
-    private val neutral = Reference(165f, 57.5f, 86f, 70.5f, 90f, 41f, 0.452f)
+    private val female = Reference(160f, 52f, 84f, 67f, 90f, 38.5f, 0.466f)
+    private val male = Reference(170f, 63f, 88f, 74f, 90f, 44f, 0.472f)
+    private val neutral = Reference(165f, 57.5f, 86f, 70.5f, 90f, 41f, 0.469f)
 
     private fun reference(gender: BodyGender) = when (gender) {
         BodyGender.FEMALE -> female
