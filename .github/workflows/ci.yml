@@ -37,6 +37,14 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
 
+      - name: APK version and signer
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "file: $(basename "$apk")"
+          "$tools/aapt2" dump badging "$apk" | head -1
+          "$tools/apksigner" verify --print-certs "$apk" | grep -m1 "SHA-256"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v5
         with:
