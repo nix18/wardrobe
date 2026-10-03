@@ -20,10 +20,9 @@ const smoothstep = (e0, e1, x) => {
 };
 const mapTo = (range, t) => range[0] + (range[1] - range[0]) * clamp(t, 0, 1);
 
-/** 商品照片中各部位的大致区域（u0,u1）/（v0,v1），v=1 为照片顶部 */
+/** 照片中袖子的默认区域（u0,u1），无法从照片轮廓推断时使用；照片左侧是穿着者的右袖 */
 const PHOTO = {
-  topTorso: [0.2, 0.8],
-  sleeveR: [0.03, 0.22], // 照片左侧是穿着者的右袖
+  sleeveR: [0.03, 0.22],
   sleeveL: [0.78, 0.97],
 };
 

@@ -68,13 +68,11 @@ for (const spec of bodies) {
         }
       }
     });
-    const expected = garments.length + 1;
     if (meshes === 0 || triangles < 100) {
       console.error(`生成的网格过少：${meshes} meshes / ${triangles} triangles`);
       failures++;
     }
     console.log(`${spec.gender} ${spec.heightCm}/${spec.weightKg} [${garments.map((g) => g.type).join(',') || '内衣'}]: ${meshes} meshes, ${Math.round(triangles)} tris, ${ms.toFixed(0)}ms`);
-    void expected;
   }
 }
 if (failures) {

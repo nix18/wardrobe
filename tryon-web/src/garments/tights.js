@@ -22,7 +22,6 @@ export function tightsBase(body) {
     }
   }
   // 细分前的属性
-  const n0 = ids.length;
   const P = [];
   const W = { armL: [], armR: [], legL: [], legR: [] };
   for (const g of ids) {
@@ -55,7 +54,6 @@ export function tightsBase(body) {
     const ca = midpoint(c, a);
     tris.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
   }
-  void n0;
   const limbs = {
     armL: limbAxis(body, ['l-shoulder', 'l-elbow', 'l-hand']),
     armR: limbAxis(body, ['r-shoulder', 'r-elbow', 'r-hand']),
