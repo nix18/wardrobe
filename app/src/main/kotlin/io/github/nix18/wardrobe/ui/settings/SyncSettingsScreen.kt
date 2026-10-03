@@ -1,7 +1,11 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +58,8 @@ import io.github.nix18.wardrobe.core.model.SyncBackendType
 import io.github.nix18.wardrobe.core.model.SyncConfig
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.BackupManager
+import io.github.nix18.wardrobe.data.sync.GoogleAuthOutcome
+import io.github.nix18.wardrobe.data.sync.GoogleDriveAuth
 import io.github.nix18.wardrobe.data.sync.SyncService
 import io.github.nix18.wardrobe.data.sync.SyncState
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -62,6 +69,7 @@ import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.work.WorkScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,6 +93,12 @@ data class SyncUiState(
     val backupBusy: Boolean = false,
     val dirty: Boolean = false,
     val message: String? = null,
+    /** 设备是否有 Google Play 服务（谷歌云盘登录需要） */
+    val playServices: Boolean = true,
+    val googleBusy: Boolean = false,
+    val googleError: String? = null,
+    /** 待启动的 Google 授权界面 */
+    val pendingConsent: PendingIntent? = null,
 )
 
 @HiltViewModel
@@ -93,9 +107,10 @@ class SyncSettingsViewModel @Inject constructor(
     private val sync: SyncService,
     private val backup: BackupManager,
     private val scheduler: WorkScheduler,
+    private val googleAuth: GoogleDriveAuth,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SyncUiState())
+    private val _state = MutableStateFlow(SyncUiState(playServices = googleAuth.isPlayServicesAvailable()))
     val state: StateFlow<SyncUiState> = _state.asStateFlow()
     val syncState: StateFlow<SyncState> = sync.state
 
@@ -133,7 +148,7 @@ class SyncSettingsViewModel @Inject constructor(
         val s = _state.value
         viewModelScope.launch {
             settings.setSync(s.config, s.autoSync)
-            scheduler.schedulePeriodicSync(s.autoSync && s.config.type != SyncBackendType.NONE)
+            scheduler.schedulePeriodicSync(s.autoSync && s.config.isReady)
             _state.update { it.copy(dirty = false, message = if (thenSync) null else "已保存") }
             if (thenSync) syncNow()
         }
@@ -147,9 +162,67 @@ class SyncSettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     testing = false,
-                    testResult = result.fold({ true to "连接成功" }, { e -> false to (e.message ?: e.javaClass.simpleName) }),
+                    testResult = result.fold({ true to it }, { e -> false to (e.message ?: e.javaClass.simpleName) }),
                 )
             }
+        }
+    }
+
+    /** 登录 Google 账号：首次需要用户在系统界面中选择账号并同意授权 */
+    fun signInGoogle() {
+        viewModelScope.launch {
+            _state.update { it.copy(googleBusy = true, googleError = null) }
+            googleStep {
+                when (val outcome = googleAuth.authorize(email = null)) {
+                    is GoogleAuthOutcome.Authorized -> completeGoogleSignIn(outcome.token)
+                    is GoogleAuthOutcome.NeedsConsent -> _state.update { it.copy(pendingConsent = outcome.intent) }
+                }
+            }
+        }
+    }
+
+    fun consentLaunched() = _state.update { it.copy(pendingConsent = null) }
+
+    fun onConsentResult(resultCode: Int, data: Intent?) {
+        if (resultCode != Activity.RESULT_OK) {
+            _state.update { it.copy(googleBusy = false, pendingConsent = null, message = "已取消登录") }
+            return
+        }
+        viewModelScope.launch { googleStep { completeGoogleSignIn(googleAuth.tokenFromConsent(data)) } }
+    }
+
+    private suspend fun completeGoogleSignIn(token: String) {
+        val account = sync.googleAccount(token)
+        if (account.email.isBlank()) throw IllegalStateException("无法获取 Google 账号信息")
+        googleAuth.remember(account.email, token)
+        // 登录后默认开启自动同步，数据变化后在后台自动备份
+        val config = _state.value.config.copy(type = SyncBackendType.GOOGLE_DRIVE, googleAccount = account.email)
+        settings.setSync(config, autoSync = true)
+        scheduler.schedulePeriodicSync(true)
+        _state.update { it.copy(config = config, autoSync = true, dirty = false, googleBusy = false, testResult = null) }
+        syncNow()
+    }
+
+    fun signOutGoogle() {
+        val email = _state.value.config.googleAccount
+        viewModelScope.launch {
+            _state.update { it.copy(googleBusy = true, googleError = null) }
+            googleAuth.signOut(email)
+            val s = _state.value
+            val config = s.config.copy(googleAccount = "")
+            settings.setSync(config, s.autoSync)
+            scheduler.schedulePeriodicSync(false)
+            _state.update { it.copy(config = config, dirty = false, googleBusy = false, testResult = null, message = "已退出 Google 账号") }
+        }
+    }
+
+    private suspend fun googleStep(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(googleBusy = false, pendingConsent = null, googleError = e.message ?: e.javaClass.simpleName) }
         }
     }
 
@@ -189,6 +262,15 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importBackup)
     }
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        viewModel.onConsentResult(result.resultCode, result.data)
+    }
+    LaunchedEffect(state.pendingConsent) {
+        state.pendingConsent?.let {
+            viewModel.consentLaunched()
+            consentLauncher.launch(IntentSenderRequest.Builder(it.intentSender).build())
+        }
+    }
 
     Scaffold(
         topBar = { SubPageTopBar(stringResource(R.string.settings_sync), onBack) },
@@ -210,12 +292,19 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SegmentedChoice(
-                    options = SyncBackendType.entries,
+                    options = BACKEND_OPTIONS,
                     selected = config.type,
-                    label = { it.label },
+                    label = { if (it == SyncBackendType.FTP) "FTP" else it.label },
                     onSelect = { t -> viewModel.update { it.copy(type = t) } },
                 )
-                if (config.type != SyncBackendType.NONE) {
+                if (config.type == SyncBackendType.GOOGLE_DRIVE) {
+                    GoogleDriveAccount(
+                        state = state,
+                        onSignIn = viewModel::signInGoogle,
+                        onSignOut = viewModel::signOutGoogle,
+                    )
+                }
+                if (config.type == SyncBackendType.WEBDAV || config.type == SyncBackendType.FTP) {
                     val isWebDav = config.type == SyncBackendType.WEBDAV
                     OutlinedTextField(
                         value = config.url,
@@ -270,6 +359,8 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+                if (config.isReady) {
                     Row(
                         Modifier.fillMaxWidth().clickable { viewModel.setAutoSync(!state.autoSync) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -283,7 +374,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (config.type != SyncBackendType.NONE) {
+                    if (config.isReady) {
                         OutlinedButton(onClick = viewModel::test, enabled = !state.testing) {
                             if (state.testing) {
                                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -293,7 +384,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         }
                     }
                     FilledTonalButton(onClick = { viewModel.save() }, enabled = state.dirty) { Text(stringResource(R.string.action_save)) }
-                    if (config.type != SyncBackendType.NONE) {
+                    if (config.isReady) {
                         Button(onClick = viewModel::sync, enabled = syncState !is SyncState.Running) {
                             Text(stringResource(R.string.sync_now))
                         }
@@ -353,5 +444,47 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                 }
             }
         }
+    }
+}
+
+private val BACKEND_OPTIONS = listOf(SyncBackendType.NONE, SyncBackendType.GOOGLE_DRIVE, SyncBackendType.WEBDAV, SyncBackendType.FTP)
+
+/** 谷歌云盘：登录状态与登录/退出按钮 */
+@Composable
+private fun GoogleDriveAccount(state: SyncUiState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    val email = state.config.googleAccount
+    Text(
+        stringResource(R.string.sync_google_intro),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!state.playServices) {
+        NoticeCard(text = stringResource(R.string.sync_google_no_play_services), isError = true, icon = R.drawable.ic_warning)
+    }
+    if (email.isBlank()) {
+        Button(onClick = onSignIn, enabled = state.playServices && !state.googleBusy) {
+            if (state.googleBusy) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(8.dp))
+            } else {
+                AppIcon(R.drawable.ic_person, null, size = 18.dp)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(stringResource(R.string.sync_google_sign_in))
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(R.drawable.ic_person, null, size = 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.sync_google_signed_in), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(email, style = MaterialTheme.typography.bodyLarge)
+            }
+            OutlinedButton(onClick = onSignOut, enabled = !state.googleBusy) { Text(stringResource(R.string.sync_google_sign_out)) }
+        }
+    }
+    state.googleError?.let { error ->
+        // 配置错误时提示里有包名和 SHA-1，允许长按复制
+        SelectionContainer { NoticeCard(text = error, isError = true, icon = R.drawable.ic_error) }
     }
 }

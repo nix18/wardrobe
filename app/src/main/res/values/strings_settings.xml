@@ -20,7 +20,8 @@
     <string name="settings_bodies">模特</string>
     <string name="settings_count">%1$d 项</string>
     <string name="settings_sync">云同步与备份</string>
-    <string name="settings_sync_off">未开启 · 支持 WebDAV / FTP，以及本地备份</string>
+    <string name="settings_sync_not_signed_in">未登录</string>
+    <string name="settings_sync_off">未开启 · 支持谷歌云盘 / WebDAV / FTP，以及本地备份</string>
     <string name="settings_theme">主题</string>
     <string name="settings_dynamic_color">动态取色</string>
     <string name="settings_dynamic_color_summary">跟随系统壁纸配色（Android 12+）</string>

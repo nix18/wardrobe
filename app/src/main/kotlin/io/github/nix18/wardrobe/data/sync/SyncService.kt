@@ -2,6 +2,9 @@ package io.github.nix18.wardrobe.data.sync
 
 import io.github.nix18.wardrobe.core.model.SyncBackendType
 import io.github.nix18.wardrobe.core.model.SyncConfig
+import io.github.nix18.wardrobe.core.sync.AccessTokenProvider
+import io.github.nix18.wardrobe.core.sync.DriveAccount
+import io.github.nix18.wardrobe.core.sync.GoogleDriveStorage
 import io.github.nix18.wardrobe.core.sync.RemoteStorageFactory
 import io.github.nix18.wardrobe.core.sync.SyncEngine
 import io.github.nix18.wardrobe.core.sync.SyncProgress
@@ -28,7 +31,7 @@ sealed interface SyncState {
 }
 
 /**
- * 云同步入口。具体的远端（WebDAV/FTP/…）由 [RemoteStorageFactory] 根据配置创建，
+ * 云同步入口。具体的远端（WebDAV/FTP/谷歌云盘/…）由 [RemoteStorageFactory] 根据配置创建，
  * 合并逻辑在 core:sync 的 [SyncEngine] 中，与 Android 无关、可单元测试。
  */
 @Singleton
@@ -37,26 +40,40 @@ class SyncService @Inject constructor(
     private val source: RoomSyncSource,
     private val http: OkHttpClient,
     private val vectorIndex: VectorIndexManager,
+    private val googleAuth: GoogleDriveAuth,
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
     val state: StateFlow<SyncState> = _state.asStateFlow()
 
-    suspend fun testConnection(config: SyncConfig): Result<Unit> = withContext(Dispatchers.IO) {
+    /** 测试连接，成功时返回说明文字（谷歌云盘附带账号与空间用量） */
+    suspend fun testConnection(config: SyncConfig): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            RemoteStorageFactory.create(config, http).use { it.testConnection() }
+            RemoteStorageFactory.create(config, http, googleAuth).use { storage ->
+                if (storage is GoogleDriveStorage) {
+                    "连接成功 · " + storage.about().describe()
+                } else {
+                    storage.testConnection()
+                    "连接成功"
+                }
+            }
         }
     }
 
+    /** 用刚授权得到的令牌查询 Google 账号（登录时确认是哪个账号） */
+    suspend fun googleAccount(token: String): DriveAccount =
+        GoogleDriveStorage(AccessTokenProvider { token }, SyncConfig().remoteDir, http).about()
+
     suspend fun syncNow(): Result<SyncReport> = mutex.withLock {
         val config = settings.current().sync
-        if (config.type == SyncBackendType.NONE) {
-            return Result.failure(IllegalStateException("尚未配置云同步"))
+        if (!config.isReady) {
+            val reason = if (config.type == SyncBackendType.GOOGLE_DRIVE) "尚未登录 Google 账号" else "尚未配置云同步"
+            return Result.failure(IllegalStateException(reason))
         }
         _state.value = SyncState.Running("正在连接…")
         val result = withContext(Dispatchers.IO) {
             try {
-                val report = RemoteStorageFactory.create(config, http).use { storage ->
+                val report = RemoteStorageFactory.create(config, http, googleAuth).use { storage ->
                     SyncEngine(storage, source, settings.deviceId()).sync { progress ->
                         _state.value = SyncState.Running(progress.describe())
                     }
@@ -80,6 +97,17 @@ class SyncService @Inject constructor(
             settings.setLastSync(now, "失败：$message")
         }
         result
+    }
+
+    private fun DriveAccount.describe(): String {
+        val usage = usageBytes?.let { used -> "已用 ${formatBytes(used)}" + (limitBytes?.let { " / ${formatBytes(it)}" } ?: "") }
+        return listOfNotNull(email.ifBlank { null }, usage).joinToString(" · ")
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())
+        bytes >= 1L shl 20 -> "%.1f MB".format(bytes / (1L shl 20).toDouble())
+        else -> "${bytes / 1024} KB"
     }
 
     private fun SyncProgress.describe(): String = when (this) {

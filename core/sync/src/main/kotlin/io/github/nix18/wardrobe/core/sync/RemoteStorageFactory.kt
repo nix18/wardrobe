@@ -7,7 +7,8 @@ import okhttp3.OkHttpClient
 /** 根据配置创建远端存储。新增后端时在这里注册 */
 object RemoteStorageFactory {
 
-    fun create(config: SyncConfig, httpClient: OkHttpClient): RemoteStorage = when (config.type) {
+    /** @param googleTokens 谷歌云盘的访问令牌来源（应用层的 Google 授权） */
+    fun create(config: SyncConfig, httpClient: OkHttpClient, googleTokens: AccessTokenProvider? = null): RemoteStorage = when (config.type) {
         SyncBackendType.WEBDAV -> WebDavStorage(
             baseUrl = config.url,
             rootDir = config.remoteDir,
@@ -29,6 +30,10 @@ object RemoteStorageFactory {
                 useTls = config.useTls,
                 rootDir = config.remoteDir,
             )
+        }
+        SyncBackendType.GOOGLE_DRIVE -> {
+            if (googleTokens == null || config.googleAccount.isBlank()) throw SyncException("尚未登录 Google 账号")
+            GoogleDriveStorage(googleTokens, config.remoteDir, httpClient)
         }
         SyncBackendType.NONE -> throw SyncException("尚未启用云同步")
     }

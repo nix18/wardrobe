@@ -178,7 +178,10 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
                     title = stringResource(R.string.settings_sync),
                     subtitle = when (state.settings.sync.type) {
                         SyncBackendType.NONE -> stringResource(R.string.settings_sync_off)
-                        else -> state.settings.sync.type.label + (state.settings.lastSyncMessage?.let { " · $it" } ?: "")
+                        else -> state.settings.sync.type.label + when {
+                            !state.settings.sync.isReady -> " · " + stringResource(R.string.settings_sync_not_signed_in)
+                            else -> state.settings.lastSyncMessage?.let { " · $it" }.orEmpty()
+                        }
                     },
                     icon = R.drawable.ic_cloud_sync,
                     onClick = { onNavigate(SyncSettingsRoute) },

@@ -1,7 +1,6 @@
 package io.github.nix18.wardrobe.data
 
 import android.util.Log
-import io.github.nix18.wardrobe.core.model.SyncBackendType
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
@@ -39,7 +38,7 @@ class AppInitializer @Inject constructor(
                 garments.requeueInterrupted()
                 scheduler.enqueuePendingAnalysis()
                 val s = settings.current()
-                scheduler.schedulePeriodicSync(s.autoSync && s.sync.type != SyncBackendType.NONE)
+                scheduler.schedulePeriodicSync(s.autoSync && s.sync.isReady)
             }.onFailure { Log.e(TAG, "init failed", it) }
 
             // 分类改名/删除后，刷新检索文本并增量更新向量
