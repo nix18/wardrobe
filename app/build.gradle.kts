@@ -7,6 +7,22 @@ plugins {
     alias(libs.plugins.room)
 }
 
+/**
+ * versionCode 取 git 提交数：每次提交自动增加，新构建总能覆盖安装旧构建。
+ * CI 需要拉取完整历史（actions/checkout 的 fetch-depth: 0），取不到时退回 1。
+ */
+val gitCommitCount: Int = runCatching {
+    providers.exec {
+        commandLine("git", "rev-list", "--count", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().toInt()
+}.getOrDefault(1)
+
+base {
+    // APK 文件名带上版本，便于区分不同构建：wardrobe-0.2.15-debug.apk
+    archivesName = "wardrobe-0.2.$gitCommitCount"
+}
+
 android {
     namespace = "io.github.nix18.wardrobe"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -15,8 +31,19 @@ android {
         applicationId = "io.github.nix18.wardrobe"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = gitCommitCount
+        versionName = "0.2.$gitCommitCount"
+    }
+
+    signingConfigs {
+        // 固定的调试签名（随仓库提交）。否则每台机器、每次 CI 都会生成新的调试密钥，签名不同的新包无法覆盖安装。
+        // 只用于 debug 包；发布版需另行配置自己的签名。
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
