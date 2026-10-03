@@ -33,3 +33,6 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Node（3D 试穿前端工程）
+node_modules/

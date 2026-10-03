@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AI 服务地址、WebDAV/FTP 地址都由用户自行填写，其中可能包含局域网内的 HTTP 服务
+  （如 Ollama、NAS 上的 WebDAV），因此允许明文流量；应用会在界面上对非局域网的 http 地址给出提醒。
+  信任用户安装的证书，便于连接使用自签名证书的私有服务。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
