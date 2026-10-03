@@ -22,8 +22,10 @@ import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.data.settings.EmbeddingMode
 import io.github.nix18.wardrobe.data.settings.EmbeddingSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -96,39 +98,44 @@ class VectorIndexManager @Inject constructor(
     )
 
     /** 写入/更新一件衣物的向量；失败只记录日志，不影响保存 */
-    suspend fun index(garment: Garment, taxonomySnapshot: TaxonomySnapshot? = null) {
+    suspend fun index(garment: Garment, taxonomySnapshot: TaxonomySnapshot? = null): Unit = withContext(Dispatchers.Default) {
         runCatching {
             val snapshot = taxonomySnapshot ?: taxonomy.current()
             index().upsert(garment.id, documentFor(garment, snapshot))
         }.onFailure { Log.w(TAG, "index ${garment.id} failed", it) }
+        Unit
     }
 
-    suspend fun remove(garmentId: String) {
+    suspend fun remove(garmentId: String): Unit = withContext(Dispatchers.Default) {
         runCatching { index().remove(garmentId) }
+        Unit
     }
+
+    // 加载/解码全部向量、计算余弦相似度是 CPU 密集操作，统一放到 Default 线程，调用方可以直接在主线程调用
 
     suspend fun search(
         document: TagDocument,
         topK: Int,
         minScore: Float = Float.NEGATIVE_INFINITY,
         filter: ((String) -> Boolean)? = null,
-    ): List<VectorHit> = index().search(document, topK, minScore, filter)
+    ): List<VectorHit> = withContext(Dispatchers.Default) { index().search(document, topK, minScore, filter) }
 
     suspend fun scoreAll(document: TagDocument, ids: Collection<String>): Map<String, Float> =
-        index().scoreAll(document, ids)
+        withContext(Dispatchers.Default) { index().scoreAll(document, ids) }
 
-    suspend fun stats(): IndexStats = index().stats()
+    suspend fun stats(): IndexStats = withContext(Dispatchers.Default) { index().stats() }
 
     /**
      * 对全部衣物做增量对齐：内容指纹未变的跳过，已删除的移除。
      * 启动时、分类改名后、切换向量化方式后调用。
      */
-    suspend fun reconcile(onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+    suspend fun reconcile(onProgress: (Int, Int) -> Unit = { _, _ -> }): Unit = withContext(Dispatchers.Default) {
         val snapshot = taxonomy.current()
         val docs = garmentDao.getAllActive().map { it.toDomain() }.map { it.id to documentFor(it, snapshot) }
         val semantic = index()
         val batch = if (indexKey?.mode == EmbeddingMode.REMOTE) 10 else 64
         semantic.rebuild(docs, batchSize = batch, onProgress = onProgress)
+        Unit
     }
 
     private companion object {

@@ -21,9 +21,11 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,12 +42,12 @@ class DuplicateCheckService @Inject constructor(
     private val settings: SettingsRepository,
 ) {
 
-    /** 以图查重：完整流程（识别 → 向量匹配 → 成对比对） */
+    /** 以图查重：完整流程（识别 → 向量匹配 → 成对比对）。流程在 Default 线程执行，界面直接收集即可 */
     fun checkImage(uri: Uri): Flow<DedupeProgress> = flow {
         val provider = ai.providerFor(AiTask.ANALYZE)
         val (payload, signature) = imageStore.readUriForAi(uri, provider.imageMaxSide)
         emitAll(pipeline(payload, signature, presetAnalysis = null, excludeId = null))
-    }
+    }.flowOn(Dispatchers.Default)
 
     /**
      * 已有识别结果时查重（例如新增衣物的编辑页）：跳过识别步骤。
@@ -59,7 +61,7 @@ class DuplicateCheckService @Inject constructor(
     ): Flow<DedupeProgress> = flow {
         val payload = imageFile?.let { ai.compareImage(it) }
         emitAll(pipeline(payload, signature, analysis, excludeId))
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** 只做本地向量匹配（不调用 AI），用于保存前的快速提醒 */
     suspend fun quickCandidates(analysis: GarmentAnalysis, excludeId: String?): List<DedupeCandidate> {

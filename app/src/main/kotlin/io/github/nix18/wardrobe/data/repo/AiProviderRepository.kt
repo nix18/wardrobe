@@ -61,7 +61,7 @@ class AiProviderRepository @Inject constructor(
         return (suitable.firstOrNull { it.id == id } ?: suitable.firstOrNull())?.toConfig()
     }
 
-    private fun AiProviderEntity.toConfig() = AiProviderConfig(
+    private suspend fun AiProviderEntity.toConfig() = AiProviderConfig(
         id = id,
         name = name,
         apiFormat = apiFormat,
@@ -86,7 +86,7 @@ class AiProviderRepository @Inject constructor(
         updatedAt = updatedAt,
     )
 
-    private fun AiProviderConfig.toEntity() = AiProviderEntity(
+    private suspend fun AiProviderConfig.toEntity() = AiProviderEntity(
         id = id,
         name = name,
         apiFormat = apiFormat,

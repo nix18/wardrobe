@@ -18,7 +18,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +38,14 @@ import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.ViewsProgress
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.LocalImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
-/** 生成的图片：优先显示缩略图，缩略图还没生成（如刚同步下来）时显示原图 */
+/**
+ * 生成的图片：优先显示缩略图，缩略图还没生成（如刚同步下来）时显示原图。
+ * 检查文件是否存在属于磁盘操作，放在 IO 线程，不在组合（主线程）中进行。
+ */
 @Composable
 fun GeneratedImage(
     path: String?,
@@ -49,8 +55,12 @@ fun GeneratedImage(
     contentDescription: String? = null,
 ) {
     val context = LocalContext.current
-    val shown = remember(path, thumbnail) {
-        path?.let { p -> thumbPathOf(p).takeIf { thumbnail && File(context.filesDir, it).isFile } ?: p }
+    val shown by produceState<String?>(initialValue = null, path, thumbnail) {
+        value = path?.let { p ->
+            if (!thumbnail) return@let p
+            val thumb = thumbPathOf(p)
+            withContext(Dispatchers.IO) { thumb.takeIf { File(context.filesDir, it).isFile } } ?: p
+        }
     }
     LocalImage(relativePath = shown, contentDescription = contentDescription, modifier = modifier, contentScale = contentScale)
 }

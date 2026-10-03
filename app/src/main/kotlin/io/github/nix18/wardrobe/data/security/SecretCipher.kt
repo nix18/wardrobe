@@ -4,6 +4,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -17,6 +19,9 @@ import javax.inject.Singleton
  * 密钥不可导出，因此卸载重装或换机后密文无法解密，此时返回 null，界面提示用户重新填写。
  *
  * （Jetpack Security 的 EncryptedSharedPreferences 已停止维护，这里直接使用 Keystore。）
+ *
+ * Keystore 的每次操作都要跨进程调用系统 keystore 服务，首次生成密钥可能要几百毫秒，
+ * 因此对外只提供在 IO 线程执行的挂起函数，调用方无论在哪个线程都不会阻塞主线程。
  */
 @Singleton
 class SecretCipher @Inject constructor() {
@@ -37,7 +42,12 @@ class SecretCipher @Inject constructor() {
         return generator.generateKey()
     }
 
-    fun encrypt(plain: String): String {
+    suspend fun encrypt(plain: String): String = withContext(Dispatchers.IO) { encryptBlocking(plain) }
+
+    /** 解密失败（例如密钥已丢失）返回 null */
+    suspend fun decrypt(encoded: String): String? = withContext(Dispatchers.IO) { decryptBlocking(encoded) }
+
+    private fun encryptBlocking(plain: String): String {
         if (plain.isEmpty()) return ""
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -49,8 +59,7 @@ class SecretCipher @Inject constructor() {
         return PREFIX + Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
-    /** 解密失败（例如密钥已丢失）返回 null */
-    fun decrypt(encoded: String): String? {
+    private fun decryptBlocking(encoded: String): String? {
         if (encoded.isEmpty()) return ""
         if (!encoded.startsWith(PREFIX)) return null
         return try {
