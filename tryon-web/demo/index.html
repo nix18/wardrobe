@@ -29,12 +29,23 @@
         { id: 'hat', type: 'HAT', color: '#3d3833' },
         { id: 'shoes', type: 'SHOES', color: '#5a3b2a' },
       ],
+      summer: [
+        { id: 'tank', type: 'TOP', imageUrl: 'tshirt.jpg', sleeve: 'NONE', fit: 'TIGHT', length: 0.35 },
+        { id: 'shorts', type: 'SHORTS', imageUrl: 'jeans.jpg', fit: 'REGULAR', length: 0.3 },
+        { id: 'cap', type: 'HAT', color: '#2f4f6f' },
+        { id: 'shoes', type: 'SHOES', color: '#f4f4f4' },
+      ],
+      blouse: [
+        { id: 'blouse', type: 'TOP', imageUrl: 'tshirt.jpg', sleeve: 'LONG', fit: 'LOOSE', length: 0.6 },
+        { id: 'skirt', type: 'SKIRT', imageUrl: 'skirt.jpg', fit: 'LOOSE', length: 0.7 },
+        { id: 'shoes', type: 'SHOES', color: '#6b4a35' },
+      ],
       none: [],
     };
     const bodies = {
-      female: { gender: 'FEMALE', heightCm: 160, weightKg: 52, bustCm: 84, waistCm: 67, hipCm: 90, shoulderCm: 38.5, inseamCm: 72 },
-      male: { gender: 'MALE', heightCm: 175, weightKg: 70, bustCm: 92, waistCm: 80, hipCm: 94, shoulderCm: 46, inseamCm: 79 },
-      curvy: { gender: 'FEMALE', heightCm: 165, weightKg: 72, bustCm: 100, waistCm: 86, hipCm: 106, shoulderCm: 40, inseamCm: 74 },
+      female: { gender: 'FEMALE', heightCm: 160, weightKg: 52, bustCm: 84, waistCm: 67, hipCm: 90, shoulderCm: 38.5, inseamCm: 74.6 },
+      male: { gender: 'MALE', heightCm: 175, weightKg: 70, bustCm: 92, waistCm: 80, hipCm: 94, shoulderCm: 46, inseamCm: 82.6 },
+      curvy: { gender: 'FEMALE', heightCm: 165, weightKg: 72, bustCm: 100, waistCm: 86, hipCm: 106, shoulderCm: 40, inseamCm: 76.9 },
     };
     const q = new URLSearchParams(location.search);
     window.__TRYON_DEMO__ = {

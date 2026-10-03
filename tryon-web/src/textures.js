@@ -21,7 +21,7 @@ export function loadGarmentTexture(url, bbox, anisotropy = 4) {
         texture.wrapT = THREE.ClampToEdgeWrapping;
         texture.generateMipmaps = true;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
-        return { texture, color: result.color, removedBackground: result.removedBackground };
+        return { texture, color: result.color, removedBackground: result.removedBackground, runs: result.runs };
       }).catch((error) => {
         cache.delete(key);
         throw error;
@@ -185,13 +185,15 @@ async function processImage(url, bbox) {
     const cy = Math.max(0, minY - margin);
     const cw = Math.min(w, maxX + margin + 1) - cx;
     const ch = Math.min(h, maxY + margin + 1) - cy;
+    const runs = rowRuns(mask, w, h, cx, cy, cw, ch);
     if (cw > 16 && ch > 16 && (cw < w * 0.97 || ch < h * 0.97)) {
       const cropped = document.createElement('canvas');
       cropped.width = cw;
       cropped.height = ch;
       cropped.getContext('2d').drawImage(canvas, cx, cy, cw, ch, 0, 0, cw, ch);
-      return { canvas: cropped, color: toHex(color), removedBackground };
+      return { canvas: cropped, color: toHex(color), removedBackground, runs };
     }
+    return { canvas, color: toHex(color), removedBackground, runs: rowRuns(mask, w, h, 0, 0, w, h) };
   }
   // 去背景失败时，至少裁掉与背景色明显不同的像素范围之外的部分
   const content = contentBox(px, w, h, bg, tol2 * 1.6);
@@ -203,6 +205,49 @@ async function processImage(url, bbox) {
     return { canvas: cropped, color: toHex(color), removedBackground };
   }
   return { canvas, color: toHex(color), removedBackground };
+}
+
+const RUN_ROWS = 48;
+
+/**
+ * 逐行统计衣物（前景）所占的横向区段，用于把照片按衣物轮廓贴到 3D 衣物上。
+ * 返回 RUN_ROWS 行（索引 0 为照片底部），每行最多两段 [u0, u1]（0..1，相对于裁剪后的画布），
+ * 例如裤子在裆部以下是两段（两条裤腿）。
+ */
+function rowRuns(mask, w, h, cx, cy, cw, ch) {
+  const rows = [];
+  const minRun = Math.max(2, Math.round(cw * 0.04));
+  const maxGap = Math.max(1, Math.round(cw * 0.02));
+  for (let r = 0; r < RUN_ROWS; r++) {
+    const y = cy + Math.min(ch - 1, Math.round((1 - (r + 0.5) / RUN_ROWS) * (ch - 1)));
+    const runs = [];
+    let start = -1;
+    let gap = 0;
+    for (let x = cx; x < cx + cw; x++) {
+      const fg = !mask[y * w + x];
+      if (fg) {
+        if (start < 0) start = x;
+        gap = 0;
+      } else if (start >= 0) {
+        gap++;
+        if (gap > maxGap) {
+          const end = x - gap;
+          if (end - start + 1 >= minRun) runs.push([start, end]);
+          start = -1;
+          gap = 0;
+        }
+      }
+    }
+    if (start >= 0) runs.push([start, cx + cw - 1 - gap]);
+    const best = runs
+      .filter(([a, b]) => b - a + 1 >= minRun)
+      .sort((p, q) => q[1] - q[0] - (p[1] - p[0]))
+      .slice(0, 2)
+      .sort((p, q) => p[0] - q[0])
+      .map(([a, b]) => [(a - cx) / cw, (b - cx + 1) / cw]);
+    rows.push(best);
+  }
+  return rows;
 }
 
 /** 与背景色差异明显的像素的外接矩形 */

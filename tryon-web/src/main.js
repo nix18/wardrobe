@@ -1,17 +1,20 @@
 // 3D 试穿场景入口。对外暴露 window.WardrobeTryOn：
 //   setState(state)  更新人体与衣物（JSON 对象或字符串）
-//   setView(name)    'front' | 'side' | 'back'
+//   setView(name)    'front' | 'side' | 'back' | 'three'（斜侧 36°）
 //   resetView()
 //   setAutoRotate(on)
 //   snapshot()       通过桥接回调 onSnapshot(dataUrl)
 // 与 Android 的通信使用 JavascriptInterface（window.AndroidTryOn），桌面浏览器中会退化为 console 日志。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildMannequin, createBodyShape } from './body.js';
-import { buildGarment } from './garments.js';
+import { BodyFactory } from './body/index.js';
+import { buildOutfit, armClearance } from './garments/index.js';
 import { loadGarmentTexture } from './textures.js';
 
 const bridge = window.AndroidTryOn || null;
+// 人体资源与脚本放在同一目录下（assets/tryon/body/）
+const SCRIPT_URL = (document.currentScript && document.currentScript.src) || location.href;
+const BODY_ASSET_URL = new URL('body', SCRIPT_URL).href;
 
 function notify(method, payload) {
   try {
@@ -26,11 +29,11 @@ function notify(method, payload) {
   else console.log('[tryon]', method, payload ?? '');
 }
 
-/** 衣物绘制顺序：内层 → 外层 */
-const LAYER_ORDER = { PANTS: 0, SHORTS: 0, SKIRT: 0, SHOES: 0, TOP: 1, DRESS: 1, HAT: 2, OUTERWEAR: 3 };
+const WEARABLE = new Set(['TOP', 'OUTERWEAR', 'DRESS', 'SKIRT', 'PANTS', 'SHORTS', 'SHOES', 'HAT']);
 
 class TryOnScene {
-  constructor(container) {
+  constructor(container, factory) {
+    this.factory = factory;
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -59,8 +62,15 @@ class TryOnScene {
     this.garmentGroup = new THREE.Group();
     this.scene.add(this.bodyGroup, this.garmentGroup);
 
-    this.skinMaterial = new THREE.MeshStandardMaterial({ color: '#e9cdb8', roughness: 0.55, metalness: 0 });
-    this.shape = null;
+    this.skinMaterial = new THREE.MeshPhysicalMaterial({
+      color: '#e9cdb8',
+      roughness: 0.62,
+      metalness: 0,
+      sheen: 0.25,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color('#ffe6d6'),
+    });
+    this.body = null;
     this.bodyKey = '';
     this.garmentKey = '';
     this.version = 0;
@@ -138,12 +148,12 @@ class TryOnScene {
   }
 
   frameBody(resetAngle) {
-    const H = this.shape ? this.shape.H : 1.6;
+    const H = this.body ? this.body.height : 1.6;
     this.target = new THREE.Vector3(0, H * 0.5, 0);
     const fov = THREE.MathUtils.degToRad(this.camera.fov);
     // 同时考虑竖直与水平方向的可视范围
-    const vertical = (H * 0.58) / Math.tan(fov / 2);
-    const horizontal = (H * 0.42) / (Math.tan(fov / 2) * Math.max(this.camera.aspect, 0.3));
+    const vertical = (H * 0.55) / Math.tan(fov / 2);
+    const horizontal = (H * 0.3) / (Math.tan(fov / 2) * Math.max(this.camera.aspect, 0.3));
     this.distance = Math.max(vertical, horizontal);
     this.controls.target.copy(this.target);
     this.controls.minDistance = this.distance * 0.35;
@@ -164,7 +174,7 @@ class TryOnScene {
 
   setView(name) {
     if (!this.target) return;
-    const to = { front: 0, side: Math.PI / 2, back: Math.PI }[name] ?? 0;
+    const to = { front: 0, side: Math.PI / 2, back: Math.PI, three: Math.PI / 5 }[name] ?? 0;
     const offset = this.camera.position.clone().sub(this.target);
     let from = Math.atan2(offset.x, offset.z);
     // 选择最短旋转方向
@@ -175,6 +185,16 @@ class TryOnScene {
 
   resetView() {
     this.frameBody(true);
+  }
+
+  /** 调试：把镜头对准相对高度 focus 处并放大 zoom 倍 */
+  debugFocus(focus, zoom) {
+    const H = this.body ? this.body.height : 1.6;
+    this.target.set(0, H * focus, 0);
+    this.controls.target.copy(this.target);
+    this.controls.minDistance = 0.05;
+    this.placeCamera(0, this.distance / zoom);
+    this.dirty = true;
   }
 
   setAutoRotate(on) {
@@ -195,22 +215,17 @@ class TryOnScene {
     this.setTheme(state.theme);
     if (state.autoRotate !== undefined) this.setAutoRotate(state.autoRotate);
 
-    const body = state.body || {};
-    const bodyKey = JSON.stringify(body);
-    const bodyChanged = bodyKey !== this.bodyKey;
-    if (bodyChanged) {
-      this.bodyKey = bodyKey;
-      this.shape = createBodyShape(body);
-      this.skinMaterial.color.set(this.shape.params.skinColor);
-      disposeGroup(this.bodyGroup, false); // 皮肤材质共享，不释放
-      this.bodyGroup.add(buildMannequin(this.shape, this.skinMaterial));
-      this.frameBody(!this.target);
-    }
-
-    const garments = (state.garments || []).filter((g) => g && g.type && LAYER_ORDER[g.type] !== undefined);
+    const garments = (state.garments || []).filter((g) => g && WEARABLE.has(g.type));
+    const bodySpec = state.body || {};
+    // 穿外套等厚衣物时手臂离身体远一些，避免穿模
+    const clearance = armClearance(garments);
+    const bodyKey = JSON.stringify(bodySpec) + '|' + clearance.toFixed(3);
     const garmentKey = JSON.stringify(garments);
-    if (!bodyChanged && garmentKey === this.garmentKey) return;
-    this.garmentKey = garmentKey;
+    const bodyChanged = bodyKey !== this.bodyKey;
+    if (!bodyChanged && garmentKey === this.garmentKey) {
+      notify('onRendered', { garments: this.garmentGroup.children.length });
+      return;
+    }
 
     // 并行加载贴图
     const anisotropy = this.renderer.capabilities.getMaxAnisotropy();
@@ -226,28 +241,25 @@ class TryOnScene {
     );
     if (version !== this.version) return; // 已有更新的状态
 
+    const t0 = performance.now();
+    if (bodyChanged) {
+      this.bodyKey = bodyKey;
+      const previous = this.body;
+      this.body = this.factory.create(bodySpec, { clearance });
+      this.skinMaterial.color.set(bodySpec.skinColor || '#e9cdb8');
+      disposeGroup(this.bodyGroup, false); // 皮肤材质共享，不释放
+      this.bodyGroup.add(new THREE.Mesh(this.body.geometry('body'), this.skinMaterial));
+      this.bodyGroup.add(new THREE.Mesh(this.body.geometry('eyes'), this.skinMaterial));
+      if (previous) previous.dispose();
+      this.frameBody(!this.target);
+    }
+
+    const t1 = performance.now();
+    this.garmentKey = garmentKey;
     disposeGroup(this.garmentGroup, true);
-    garments
-      .map((g, i) => ({ g, tex: textures[i] }))
-      .sort((a, b) => LAYER_ORDER[a.g.type] - LAYER_ORDER[b.g.type])
-      .forEach(({ g, tex }) => {
-        const spec = {
-          type: g.type,
-          sleeve: g.sleeve,
-          fit: g.fit,
-          length: typeof g.length === 'number' ? g.length : undefined,
-          backMode: g.backMode || 'texture',
-          layer: 0,
-        };
-        const texInfo = tex ? { texture: tex.texture, color: g.color || tex.color } : { texture: null, color: g.color };
-        const mesh = buildGarment(this.shape, spec, texInfo);
-        if (mesh) {
-          mesh.name = g.id || g.type;
-          this.garmentGroup.add(mesh);
-        }
-      });
+    this.garmentGroup.add(buildOutfit(this.body, garments, textures));
     this.dirty = true;
-    notify('onRendered', { garments: this.garmentGroup.children.length });
+    notify('onRendered', { garments: garments.length, bodyMs: Math.round(t1 - t0), garmentMs: Math.round(performance.now() - t1) });
   }
 
   snapshot() {
@@ -270,20 +282,22 @@ function disposeGroup(group, disposeMaterials) {
   group.clear();
 }
 
-function start() {
+async function start() {
   const container = document.getElementById('app');
   let scene;
   try {
     const probe = document.createElement('canvas');
     if (!probe.getContext('webgl2')) throw new Error('webgl2-unavailable');
-    scene = new TryOnScene(container);
+    const factory = await BodyFactory.load(BODY_ASSET_URL);
+    scene = new TryOnScene(container, factory);
   } catch (e) {
-    notify('onError', `WebGL 初始化失败：${e.message}`);
-    container.innerHTML = '<p style="font:14px sans-serif;color:#888;text-align:center;margin-top:40vh">当前设备的 WebView 不支持 WebGL 2，无法显示 3D 试穿</p>';
+    const message = e.message === 'webgl2-unavailable' ? '当前设备的 WebView 不支持 WebGL 2，无法显示 3D 试穿' : `3D 场景初始化失败：${e.message}`;
+    notify('onError', message);
+    container.innerHTML = `<p style="font:14px sans-serif;color:#888;text-align:center;margin-top:40vh">${message}</p>`;
     return;
   }
   window.WardrobeTryOn = {
-    setState: (s) => scene.setState(s).catch((e) => notify('onError', e.message)),
+    setState: (s) => scene.setState(s).catch((e) => notify('onError', e.message || String(e))),
     setView: (v) => scene.setView(v),
     resetView: () => scene.resetView(),
     setAutoRotate: (on) => scene.setAutoRotate(on),
@@ -291,9 +305,14 @@ function start() {
   };
   notify('onReady');
 
-  // 桌面浏览器调试：?demo 加载示例
+  // 桌面浏览器调试：?demo 加载示例；?focus=0.45&zoom=3 把镜头对准某个相对高度并放大
   if (!bridge && /[?&]demo/.test(location.search) && window.__TRYON_DEMO__) {
-    window.WardrobeTryOn.setState(window.__TRYON_DEMO__);
+    const q = new URLSearchParams(location.search);
+    window.WardrobeTryOn.setState(window.__TRYON_DEMO__).then(() => {
+      const focus = parseFloat(q.get('focus'));
+      const zoom = parseFloat(q.get('zoom'));
+      if (focus > 0 && zoom > 0) scene.debugFocus(focus, zoom);
+    });
   }
 }
 
