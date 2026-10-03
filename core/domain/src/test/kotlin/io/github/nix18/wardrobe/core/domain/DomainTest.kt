@@ -120,6 +120,18 @@ class DomainTest {
     }
 
     @Test
+    fun modelPresets_haveRealisticMeasurements() {
+        assertEquals(ModelPresets.all.size, ModelPresets.all.map { it.id }.toSet().size)
+        ModelPresets.all.forEach { preset ->
+            val profile = ModelPresets.toProfile(preset)
+            assertEquals(preset.heightCm, profile.heightCm)
+            assertTrue(profile.appearance.isNotBlank())
+            assertTrue(profile.waistCm < profile.hipCm, "${preset.id} 腰围应小于臀围")
+            assertTrue(profile.frontImage == null && profile.id.isEmpty())
+        }
+    }
+
+    @Test
     fun tagVocabulary() {
         val vocab = TagVocabulary.build(
             listOf(

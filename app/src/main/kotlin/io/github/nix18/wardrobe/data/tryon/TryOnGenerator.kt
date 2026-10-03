@@ -191,7 +191,11 @@ class TryOnGenerator @Inject constructor(
     ) {
         private var outfitId: String? = null
 
-        suspend fun attach(view: TryOnView, file: String) = outfitLock.withLock {
+        suspend fun attach(view: TryOnView, file: String) {
+            outfitLock.withLock { attachLocked(view, file) }
+        }
+
+        private suspend fun attachLocked(view: TryOnView, file: String) {
             val id = outfitId
             if (id == null) {
                 val saved = outfits.save(
