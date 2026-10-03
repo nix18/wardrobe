@@ -86,6 +86,8 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
   之后按已登录的账号静默获取访问令牌，后台同步同样可用；授权被撤销时提示用户重新登录。
 - 远端布局：`snapshot.json`（全部记录的快照）+ `blobs/`（图片）。
 - 记录类型：分类、衣物、图片、模特、搭配，以及 AI 服务配置、提示词覆盖、应用设置。
+  - 衣物类别可多选（数据库版本 5 增加 `categoryIds`，`categoryId` 保留为主类别）。同步记录同时写 `categoryIds` 与主类别 `categoryId`，
+    未升级的设备仍能读到主类别；读取旧记录时把 `categoryId` 转为 `categoryIds`。
   - AI 服务配置上传前清空 API Key、去掉鉴权类请求头（名称含 authorization / api-key / token / secret 等），写入本地时保留本机的密钥与这些请求头；
     删除改为墓碑（数据库版本 4 为 `ai_providers`、`prompt_overrides` 增加 `deletedAt`）。
   - 设置每项一条记录（id 为偏好键名），时间戳是用户最后一次修改该项的时间；从未修改过的设置不导出，因此新设备的默认值不会覆盖其他设备的选择。

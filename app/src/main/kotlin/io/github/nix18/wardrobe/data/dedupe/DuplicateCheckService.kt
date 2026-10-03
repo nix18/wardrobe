@@ -98,12 +98,12 @@ class DuplicateCheckService @Inject constructor(
                 val snapshot = taxonomy.current()
                 val candidateImage = candidate.coverImage?.let { ai.compareImage(it.fileName) }
                 return ai.compare(
-                    a = CompareSubject(payload, PromptVariables.describe(analysis.name, analysis.category, analysis.styles, analysis.tags)),
+                    a = CompareSubject(payload, PromptVariables.describe(analysis.name, analysis.categories, analysis.styles, analysis.tags)),
                     b = CompareSubject(
                         candidateImage,
                         PromptVariables.describe(
                             candidate.displayName,
-                            snapshot.name(candidate.categoryId),
+                            snapshot.names(candidate.categoryIds),
                             snapshot.names(candidate.styleIds),
                             candidate.tags,
                         ),
@@ -117,7 +117,7 @@ class DuplicateCheckService @Inject constructor(
     private fun documentOf(analysis: GarmentAnalysis) = TagDocument.of(
         tags = analysis.tags,
         name = analysis.name,
-        category = analysis.category,
+        categories = analysis.categories,
         styles = analysis.styles,
     )
 }

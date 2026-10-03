@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 data class Garment(
     override val id: String,
     val name: String = "",
-    val categoryId: String? = null,
+    /** 所属类别，可多选（如同时是“上衣”和“衬衫”）；按选择顺序，第一个为主类别 */
+    val categoryIds: List<String> = emptyList(),
     val styleIds: List<String> = emptyList(),
     val locationId: String? = null,
     val notes: String = "",
@@ -29,6 +30,8 @@ data class Garment(
     override val deletedAt: Long? = null,
 ) : SyncEntity {
     val coverImage: GarmentImage? get() = images.minByOrNull { it.sortOrder }
+
+    val primaryCategoryId: String? get() = categoryIds.firstOrNull()
 
     val displayName: String
         get() = name.ifBlank {
@@ -116,7 +119,7 @@ data class Outfit(
 data class GarmentSummary(
     val id: String,
     val name: String,
-    val categoryId: String?,
+    val categoryIds: List<String>,
     val locationId: String?,
     val thumbName: String?,
     val favorite: Boolean,

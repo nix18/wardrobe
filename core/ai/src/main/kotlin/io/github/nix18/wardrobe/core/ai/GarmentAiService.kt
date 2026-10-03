@@ -68,7 +68,7 @@ class GarmentAiService(
         )
         val parsed = AnalysisParser.parseAnalysis(completeJson(config, request), image.width, image.height)
         return parsed.copy(
-            category = matchOption(parsed.category, context.categories),
+            categories = parsed.categories.mapNotNull { matchOption(it, context.categories) }.distinct(),
             styles = resolveStyles(parsed.styles, parsed.tags[TagDimension.STYLE], context.styles),
             model = config.model,
         )

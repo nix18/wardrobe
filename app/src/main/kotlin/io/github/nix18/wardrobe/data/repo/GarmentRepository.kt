@@ -47,7 +47,8 @@ sealed interface DraftImage {
 data class GarmentDraft(
     val id: String? = null,
     val name: String = "",
-    val categoryId: String? = null,
+    /** 可多选，按选择顺序，第一个为主类别 */
+    val categoryIds: List<String> = emptyList(),
     val styleIds: List<String> = emptyList(),
     val locationId: String? = null,
     val notes: String = "",
@@ -67,7 +68,7 @@ data class GarmentDraft(
         fun from(garment: Garment) = GarmentDraft(
             id = garment.id,
             name = garment.name,
-            categoryId = garment.categoryId,
+            categoryIds = garment.categoryIds,
             styleIds = garment.styleIds,
             locationId = garment.locationId,
             notes = garment.notes,
@@ -92,11 +93,11 @@ data class GarmentDraft(
  */
 object AnalysisMerger {
     fun apply(draft: GarmentDraft, analysis: GarmentAnalysis, taxonomy: TaxonomySnapshot, overwrite: Boolean): GarmentDraft {
-        val category = taxonomy.findByName(TaxonomyKind.CATEGORY, analysis.category)?.id
+        val categories = analysis.categories.mapNotNull { taxonomy.findByName(TaxonomyKind.CATEGORY, it)?.id }.distinct()
         val styles = analysis.styles.mapNotNull { taxonomy.findByName(TaxonomyKind.STYLE, it)?.id }
         return draft.copy(
             name = if (overwrite || draft.name.isBlank()) analysis.name.ifBlank { draft.name } else draft.name,
-            categoryId = if (overwrite || draft.categoryId == null) category ?: draft.categoryId else draft.categoryId,
+            categoryIds = if (overwrite || draft.categoryIds.isEmpty()) categories.ifEmpty { draft.categoryIds } else draft.categoryIds,
             styleIds = if (overwrite || draft.styleIds.isEmpty()) styles.ifEmpty { draft.styleIds } else draft.styleIds,
             tags = if (overwrite || draft.tags.isEmpty()) analysis.tags else draft.tags.mergedWith(
                 // 不覆盖时只补充用户没有的维度
@@ -173,7 +174,7 @@ class GarmentRepository @Inject constructor(
         val garment = Garment(
             id = id,
             name = draft.name.trim(),
-            categoryId = draft.categoryId,
+            categoryIds = draft.categoryIds.distinct(),
             styleIds = draft.styleIds,
             locationId = draft.locationId,
             notes = draft.notes.trim(),
@@ -286,7 +287,7 @@ class GarmentRepository @Inject constructor(
             garment.notes,
             garment.brand,
             garment.size,
-            taxonomy.name(garment.categoryId),
+            *taxonomy.names(garment.categoryIds).toTypedArray(),
             taxonomy.name(garment.locationId),
             *taxonomy.names(garment.styleIds).toTypedArray(),
             tags = garment.tags,

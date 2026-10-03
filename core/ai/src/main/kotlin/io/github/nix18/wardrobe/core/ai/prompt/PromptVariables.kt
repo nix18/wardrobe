@@ -80,10 +80,10 @@ object PromptVariables {
         .joinToString("，") { "${it.name}（${it.label}）" }
 
     /** 把一件衣物的已知信息压缩成一行，作为比对提示词的上下文 */
-    fun describe(name: String?, category: String?, styles: List<String>, tags: GarmentTags): String {
+    fun describe(name: String?, categories: List<String>, styles: List<String>, tags: GarmentTags): String {
         val parts = mutableListOf<String>()
         name?.takeIf { it.isNotBlank() }?.let { parts += "名称：$it" }
-        category?.takeIf { it.isNotBlank() }?.let { parts += "类别：$it" }
+        if (categories.isNotEmpty()) parts += "类别：" + categories.joinToString("、")
         if (styles.isNotEmpty()) parts += "风格：" + styles.joinToString("、")
         TagDimension.entries.forEach { d ->
             val values = tags[d]
@@ -98,7 +98,7 @@ object PromptVariables {
     val JSON_EXAMPLE_TEXT: String = """
         {
           "name": "白色纯棉圆领短袖T恤",
-          "category": "上衣",
+          "categories": ["上衣"],
           "garment_type": "TOP",
           "tags": {
             "category": ["T恤"],

@@ -83,7 +83,7 @@ class GarmentAiServiceTest {
         )
         val analysis = service().analyze(config(), image, context)
         assertEquals("灰色连帽卫衣", analysis.name)
-        assertEquals("上衣", analysis.category)
+        assertEquals(listOf("上衣"), analysis.categories)
         assertEquals(listOf("休闲"), analysis.styles)
         assertEquals(listOf("连帽"), analysis.tags[TagDimension.NECKLINE])
         assertEquals("qwen-vl-max", analysis.model)
@@ -112,6 +112,13 @@ class GarmentAiServiceTest {
         val userText = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
         assertTrue(userText.contains("不等于复古"))
         assertTrue(userText.contains("前卫："))
+    }
+
+    @Test
+    fun analyze_keepsAllMatchingCategories() = runTest {
+        server.enqueue(reply("""{"name":"白色牛津纺衬衫","categories":["上衣","衬衫","不存在的类别"],"tags":{}}"""))
+        val analysis = service().analyze(config(), image, context.copy(categories = listOf("上衣", "衬衫", "外套")))
+        assertEquals(listOf("上衣", "衬衫"), analysis.categories)
     }
 
     @Test

@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class GarmentAnalysis(
     val name: String = "",
-    /** 从用户“类别”列表中挑选的名称 */
-    val category: String? = null,
+    /** 从用户“类别”列表中挑选的名称（可多个，如“上衣”和“衬衫”） */
+    val categories: List<String> = emptyList(),
     /** 从用户“风格”列表中挑选的名称 */
     val styles: List<String> = emptyList(),
     val garmentType: GarmentType? = null,

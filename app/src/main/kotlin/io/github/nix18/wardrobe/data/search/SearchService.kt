@@ -5,6 +5,7 @@ import io.github.nix18.wardrobe.core.domain.SearchRanker
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.db.GarmentDao
+import io.github.nix18.wardrobe.data.db.allCategoryIds
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +30,7 @@ class SearchService @Inject constructor(
         val rows = garmentDao.getAllActive()
         val filtered = rows.filter { row ->
             val g = row.garment
-            (query.categoryIds.isEmpty() || g.categoryId in query.categoryIds) &&
+            (query.categoryIds.isEmpty() || g.allCategoryIds.any { it in query.categoryIds }) &&
                 (query.styleIds.isEmpty() || g.styleIds.any { it in query.styleIds }) &&
                 (query.locationIds.isEmpty() || g.locationId in query.locationIds) &&
                 (!query.favoritesOnly || g.favorite)
@@ -52,7 +53,7 @@ class SearchService @Inject constructor(
                         (g.tags[TagDimension.COLOR].firstOrNull().orEmpty() + g.tags[TagDimension.CATEGORY].firstOrNull().orEmpty())
                             .ifBlank { "未命名衣物" }
                     },
-                    categoryId = g.categoryId,
+                    categoryIds = g.allCategoryIds,
                     locationId = g.locationId,
                     thumbName = cover?.thumbName,
                     favorite = g.favorite,

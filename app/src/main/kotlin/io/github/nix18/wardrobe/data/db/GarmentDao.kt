@@ -12,7 +12,7 @@ interface GarmentDao {
 
     @Query(
         """
-        SELECT g.id, g.name, g.categoryId, g.locationId, g.favorite, g.tags, g.aiStatus, g.createdAt, g.updatedAt,
+        SELECT g.id, g.name, g.categoryId, g.categoryIds, g.locationId, g.favorite, g.tags, g.aiStatus, g.createdAt, g.updatedAt,
             (SELECT i.thumbName FROM garment_images i
              WHERE i.garmentId = g.id AND i.deletedAt IS NULL
              ORDER BY i.sortOrder LIMIT 1) AS thumbName
@@ -85,9 +85,9 @@ interface GarmentDao {
     @Query("UPDATE garments SET locationId = :locationId, updatedAt = :now WHERE id IN (:ids)")
     suspend fun moveToLocation(ids: List<String>, locationId: String?, now: Long)
 
-    /** 删除分类项时清理引用 */
-    @Query("UPDATE garments SET categoryId = NULL, updatedAt = :now WHERE categoryId = :categoryId")
-    suspend fun clearCategory(categoryId: String, now: Long)
+    /** 可能属于某类别的衣物（LIKE 粗筛，调用方再精确判断） */
+    @Query("SELECT * FROM garments WHERE deletedAt IS NULL AND (categoryId = :categoryId OR categoryIds LIKE '%' || :categoryId || '%')")
+    suspend fun withCategory(categoryId: String): List<GarmentEntity>
 
     @Query("UPDATE garments SET locationId = NULL, updatedAt = :now WHERE locationId = :locationId")
     suspend fun clearLocation(locationId: String, now: Long)

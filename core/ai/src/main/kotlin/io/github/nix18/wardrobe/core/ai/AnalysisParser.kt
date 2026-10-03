@@ -26,12 +26,16 @@ object AnalysisParser {
         val styles = obj.firstOf("styles", "风格列表").asStringList()
             .ifEmpty { if (tagsObj != null) obj.firstOf("style", "风格").asStringList() else emptyList() }
 
+        // categories（数组）；兼容旧模板的单个 category（字符串或数组）
+        val categories = obj.firstOf("categories", "类别列表").asStringList()
+            .ifEmpty { obj.firstOf("category", "类别").let { el -> el.asStringOrNull()?.let(::listOf) ?: el.asStringList() } }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals("null", true) }
+            .distinct()
+
         return GarmentAnalysis(
             name = obj.firstOf("name", "名称", "title").asStringOrNull()?.trim().orEmpty(),
-            category = obj.firstOf("category", "类别").let { el ->
-                // 顶层 category 可能是字符串，也可能被模型写成数组
-                el.asStringOrNull() ?: el.asStringList().firstOrNull()
-            }?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) },
+            categories = categories,
             styles = styles,
             garmentType = GarmentType.parse(obj.firstOf("garment_type", "garmentType", "type", "试穿版型").asStringOrNull()),
             tags = tags.copy(description = description.trim()).normalized(),

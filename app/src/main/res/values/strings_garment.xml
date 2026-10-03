@@ -19,7 +19,7 @@
     <string name="edit_title_edit">编辑衣物</string>
     <string name="edit_name">名称</string>
     <string name="edit_name_hint">如：白色纯棉圆领T恤</string>
-    <string name="edit_category">类别</string>
+    <string name="edit_category">类别（可多选）</string>
     <string name="edit_style">风格</string>
     <string name="edit_location">存放位置</string>
     <string name="edit_notes">备注</string>

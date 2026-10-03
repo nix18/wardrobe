@@ -177,8 +177,8 @@ fun GarmentEditScreen(
                 FieldLabel(stringResource(R.string.edit_category))
                 ChoiceChips(
                     options = state.taxonomy.categories.map { it.id to it.name },
-                    selected = setOfNotNull(state.draft.categoryId),
-                    onToggle = viewModel::setCategory,
+                    selected = state.draft.categoryIds.toSet(),
+                    onToggle = viewModel::toggleCategory,
                 )
 
                 FieldLabel(stringResource(R.string.edit_style))

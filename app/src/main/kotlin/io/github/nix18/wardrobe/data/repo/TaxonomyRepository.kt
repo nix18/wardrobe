@@ -9,6 +9,7 @@ import io.github.nix18.wardrobe.core.model.TaxonomyKind
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
+import io.github.nix18.wardrobe.data.db.allCategoryIds
 import io.github.nix18.wardrobe.data.db.toDomain
 import io.github.nix18.wardrobe.data.db.toEntity
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,10 @@ data class TaxonomySnapshot(val items: List<TaxonomyItem>) {
     fun names(ids: List<String>): List<String> = ids.mapNotNull { byId[it]?.name }
     fun findByName(kind: TaxonomyKind, name: String?): TaxonomyItem? =
         name?.let { n -> of(kind).firstOrNull { it.name == n.trim() } }
+
+    /** 多个类别中第一个指定了试穿版型的（如“上衣 + 衬衫”都是上装，取先选的那个） */
+    fun garmentTypeOf(categoryIds: List<String>): GarmentType? =
+        categoryIds.mapNotNull { item(it)?.garmentType }.firstOrNull { it != GarmentType.NONE }
 
     val categories: List<TaxonomyItem> get() = of(TaxonomyKind.CATEGORY)
     val styles: List<TaxonomyItem> get() = of(TaxonomyKind.STYLE)
@@ -76,7 +81,15 @@ class TaxonomyRepository @Inject constructor(
         db.withTransaction {
             dao.softDelete(item.id, now)
             when (item.kind) {
-                TaxonomyKind.CATEGORY -> garmentDao.clearCategory(item.id, now)
+                TaxonomyKind.CATEGORY -> {
+                    val affected = garmentDao.withCategory(item.id).filter { item.id in it.allCategoryIds }
+                    garmentDao.upsertAll(
+                        affected.map {
+                            val remaining = it.allCategoryIds - item.id
+                            it.copy(categoryId = remaining.firstOrNull(), categoryIds = remaining, updatedAt = now)
+                        },
+                    )
+                }
                 TaxonomyKind.LOCATION -> garmentDao.clearLocation(item.id, now)
                 TaxonomyKind.STYLE -> {
                     val affected = garmentDao.withStyle(item.id).filter { item.id in it.styleIds }

@@ -32,7 +32,11 @@ import io.github.nix18.wardrobe.data.settings.SyncedSetting
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -73,7 +77,7 @@ class RoomSyncSource @Inject constructor(
     override suspend fun exportRecords(): List<SyncRecord> = buildList {
         mergedFingerprint = fingerprint.current()
         taxonomyDao.getAllIncludingDeleted().forEach { add(record(TYPE_TAXONOMY, it.toDomain(), TaxonomyItem.serializer())) }
-        garmentDao.getAllIncludingDeleted().forEach { add(record(TYPE_GARMENT, it.toDomain(), Garment.serializer())) }
+        garmentDao.getAllIncludingDeleted().forEach { add(record(TYPE_GARMENT, it.toDomain(), GarmentSyncSerializer)) }
         garmentDao.getAllImagesIncludingDeleted().forEach { add(record(TYPE_IMAGE, it.toDomain(), GarmentImage.serializer())) }
         bodyDao.getAllIncludingDeleted().forEach { add(record(TYPE_BODY, it.toDomain(), BodyProfile.serializer())) }
         outfitDao.getAllIncludingDeleted().forEach { add(record(TYPE_OUTFIT, it.toDomain(), Outfit.serializer())) }
@@ -95,7 +99,7 @@ class RoomSyncSource @Inject constructor(
         val images = byType[TYPE_IMAGE].decodeAll(GarmentImage.serializer())
         val bodies = byType[TYPE_BODY].decodeAll(BodyProfile.serializer())
         val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer())
-        val garments = byType[TYPE_GARMENT].decodeAll(Garment.serializer())
+        val garments = byType[TYPE_GARMENT].decodeAll(GarmentSyncSerializer)
 
         // 模特、搭配被其他设备修改或删除后，本地不再引用的图片文件
         val staleFiles = bodies.flatMap { incoming ->
@@ -204,6 +208,27 @@ class RoomSyncSource @Inject constructor(
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
+
+    /**
+     * 衣物记录的同步格式：除了 categoryIds 还写入 categoryId（主类别），未升级的设备仍能读到主类别；
+     * 读取旧版本写入的记录（只有 categoryId）时转换为 categoryIds。
+     */
+    private object GarmentSyncSerializer : JsonTransformingSerializer<Garment>(Garment.serializer()) {
+        override fun transformSerialize(element: JsonElement): JsonElement {
+            val obj = element as? JsonObject ?: return element
+            val primary = (obj["categoryIds"] as? JsonArray)?.firstOrNull() ?: return obj
+            return JsonObject(obj + (LEGACY_CATEGORY to primary))
+        }
+
+        override fun transformDeserialize(element: JsonElement): JsonElement {
+            val obj = element as? JsonObject ?: return element
+            if (obj["categoryIds"] is JsonArray) return JsonObject(obj - LEGACY_CATEGORY)
+            val legacy = (obj[LEGACY_CATEGORY] as? JsonPrimitive)?.takeIf { it.isString }
+            return JsonObject(obj - LEGACY_CATEGORY + ("categoryIds" to JsonArray(listOfNotNull(legacy))))
+        }
+
+        private const val LEGACY_CATEGORY = "categoryId"
+    }
 
     @Serializable
     private data class PromptPayload(val family: ModelFamily, val task: AiTask, val system: String, val user: String)

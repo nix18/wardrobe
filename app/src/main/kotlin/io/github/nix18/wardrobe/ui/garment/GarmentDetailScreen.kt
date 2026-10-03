@@ -170,7 +170,7 @@ private fun GarmentDetailContent(
             Text(garment.displayName, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                taxonomy.name(garment.categoryId)?.let { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { AppIcon(R.drawable.ic_category, null, size = 16.dp) }) }
+                taxonomy.names(garment.categoryIds).forEach { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { AppIcon(R.drawable.ic_category, null, size = 16.dp) }) }
                 taxonomy.names(garment.styleIds).forEach { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { AppIcon(R.drawable.ic_palette, null, size = 16.dp) }) }
                 taxonomy.name(garment.locationId)?.let { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { AppIcon(R.drawable.ic_location_on, null, size = 16.dp) }) }
             }

@@ -80,7 +80,7 @@ class WardrobeViewModel @Inject constructor(
         providers.providers,
     ) { all, snapshot, f, pending, providerList ->
         val filtered = all.filter {
-            (f.categoryId == null || it.categoryId == f.categoryId) &&
+            (f.categoryId == null || f.categoryId in it.categoryIds) &&
                 (f.locationId == null || it.locationId == f.locationId) &&
                 (!f.favoritesOnly || it.favorite)
         }

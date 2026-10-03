@@ -40,5 +40,14 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /** 4 → 5：衣物类别可多选。新增 categoryIds（JSON 数组），用原来的单个类别填充；categoryId 保留为主类别 */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE garments ADD COLUMN categoryIds TEXT NOT NULL DEFAULT '[]'")
+            // 类别 id 为 UUID 或固定的 cat-xxx，不含需要转义的字符
+            db.execSQL("UPDATE garments SET categoryIds = '[\"' || categoryId || '\"]' WHERE categoryId IS NOT NULL")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

@@ -30,7 +30,10 @@ import io.github.nix18.wardrobe.core.model.TryOnSpec
 data class GarmentEntity(
     @PrimaryKey val id: String,
     val name: String,
+    /** 主类别（= categoryIds 的第一个），保留以兼容旧数据与查询 */
     val categoryId: String?,
+    /** 全部类别（可多选，按选择顺序）；数据库版本 5 加入 */
+    val categoryIds: List<String>,
     val styleIds: List<String>,
     val locationId: String?,
     val notes: String,
@@ -89,6 +92,7 @@ data class GarmentSummaryRow(
     val id: String,
     val name: String,
     val categoryId: String?,
+    val categoryIds: List<String>,
     val locationId: String?,
     val favorite: Boolean,
     val tags: GarmentTags,

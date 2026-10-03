@@ -183,9 +183,8 @@ class TryOnGenerator @Inject constructor(
 
     private fun Garment.toTryOnItem(snapshot: TaxonomySnapshot): Item? {
         val cover = coverImage ?: return null
-        val category = snapshot.item(categoryId)
-        val slot = TryOnResolver.resolveType(tryOn, category?.garmentType, tags).slot
-        val details = listOfNotNull(category?.name) +
+        val slot = TryOnResolver.resolveType(tryOn, snapshot.garmentTypeOf(categoryIds), tags).slot
+        val details = snapshot.names(categoryIds) +
             listOf(TagDimension.COLOR, TagDimension.PATTERN, TagDimension.MATERIAL, TagDimension.CATEGORY).flatMap { tags[it] }
         val description = (listOf(displayName) + details).distinct().joinToString("，") +
             tags.description.trim().takeIf { it.isNotEmpty() }?.let { "。" + it.take(80) }.orEmpty()

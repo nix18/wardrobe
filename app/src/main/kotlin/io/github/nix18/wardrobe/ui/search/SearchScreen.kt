@@ -224,7 +224,7 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                             Text(result.garment.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                             Text(
                                 listOfNotNull(
-                                    state.taxonomy.name(result.garment.categoryId),
+                                    state.taxonomy.names(result.garment.categoryIds).joinToString("/").ifEmpty { null },
                                     state.taxonomy.name(result.garment.locationId),
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,

@@ -128,8 +128,8 @@ class PromptEditViewModel @Inject constructor(
         val vars = when (task) {
             AiTask.ANALYZE -> PromptVariables.forAnalyze(s.context, "（示例）这件是去年在商场买的")
             AiTask.COMPARE -> PromptVariables.forCompare(
-                PromptVariables.describe("白色纯棉T恤", "上衣", listOf("休闲"), GarmentTags.of(TagDimension.COLOR to listOf("白色"))),
-                PromptVariables.describe("米白色短袖T恤", "上衣", listOf("简约"), GarmentTags.of(TagDimension.COLOR to listOf("米白色"))),
+                PromptVariables.describe("白色纯棉T恤", listOf("上衣"), listOf("休闲"), GarmentTags.of(TagDimension.COLOR to listOf("白色"))),
+                PromptVariables.describe("米白色短袖T恤", listOf("上衣"), listOf("简约"), GarmentTags.of(TagDimension.COLOR to listOf("米白色"))),
             )
             else -> PromptVariables.forQuery("适合夏天约会的白色上衣", s.context)
         }

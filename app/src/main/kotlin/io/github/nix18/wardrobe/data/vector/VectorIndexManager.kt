@@ -92,7 +92,7 @@ class VectorIndexManager @Inject constructor(
     fun documentFor(garment: Garment, taxonomy: TaxonomySnapshot): TagDocument = TagDocument.of(
         tags = garment.tags,
         name = garment.name,
-        category = taxonomy.name(garment.categoryId),
+        categories = taxonomy.names(garment.categoryIds),
         styles = taxonomy.names(garment.styleIds),
         notes = garment.notes,
     )

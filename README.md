@@ -6,6 +6,7 @@
 ## 功能
 
 - **衣物管理**：照片、类别、风格、备注、存放位置、品牌、尺码、价格、收藏；类别、风格、位置都可以自定义。
+  类别可以多选（例如一件衣服既是“上衣”又是“衬衫”），AI 识图也会选出所有适用的类别。
 - **AI 识图打标**：支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三种接口格式，可自定义 Base URL、API Key、额外请求头与请求体。
   内置 OpenAI、Anthropic、DeepSeek、通义千问、智谱、豆包、Kimi、Gemini、硅基流动、OpenRouter、Ollama 等预设。
   提示词按模型家族（GPT / Claude / Gemini / DeepSeek / Qwen / GLM / 豆包 / Kimi / 开源模型）自动匹配模板，用户可以逐个修改。

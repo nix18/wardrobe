@@ -14,10 +14,13 @@ fun GarmentWithImages.toDomain(): Garment = garment.toDomain(
     images.filter { it.deletedAt == null }.sortedBy { it.sortOrder }.map { it.toDomain() },
 )
 
+/** 全部类别；旧数据只有 categoryId 时以它为准 */
+val GarmentEntity.allCategoryIds: List<String> get() = categoryIds.ifEmpty { listOfNotNull(categoryId) }
+
 fun GarmentEntity.toDomain(images: List<GarmentImage> = emptyList()) = Garment(
     id = id,
     name = name,
-    categoryId = categoryId,
+    categoryIds = allCategoryIds,
     styleIds = styleIds,
     locationId = locationId,
     notes = notes,
@@ -40,7 +43,8 @@ fun GarmentEntity.toDomain(images: List<GarmentImage> = emptyList()) = Garment(
 fun Garment.toEntity(searchText: String) = GarmentEntity(
     id = id,
     name = name,
-    categoryId = categoryId,
+    categoryId = primaryCategoryId,
+    categoryIds = categoryIds,
     styleIds = styleIds,
     locationId = locationId,
     notes = notes,
@@ -99,7 +103,7 @@ fun GarmentSummaryRow.toDomain() = GarmentSummary(
         (tags[TagDimension.COLOR].firstOrNull().orEmpty() + tags[TagDimension.CATEGORY].firstOrNull().orEmpty())
             .ifBlank { "未命名衣物" }
     },
-    categoryId = categoryId,
+    categoryIds = categoryIds.ifEmpty { listOfNotNull(categoryId) },
     locationId = locationId,
     thumbName = thumbName,
     favorite = favorite,

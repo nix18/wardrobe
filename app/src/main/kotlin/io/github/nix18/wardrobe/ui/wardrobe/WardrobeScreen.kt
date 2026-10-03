@@ -169,7 +169,7 @@ fun WardrobeScreen(
                 ) {
                     items(state.garments, key = { it.id }) { garment ->
                         val subtitle = listOfNotNull(
-                            state.taxonomy.name(garment.categoryId),
+                            state.taxonomy.names(garment.categoryIds).joinToString("/").ifEmpty { null },
                             state.taxonomy.name(garment.locationId),
                         ).joinToString(" · ")
                         GarmentCard(

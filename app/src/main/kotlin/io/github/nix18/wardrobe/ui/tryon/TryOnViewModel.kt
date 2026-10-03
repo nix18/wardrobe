@@ -201,7 +201,7 @@ class TryOnViewModel @Inject constructor(
     }
 
     private fun Garment.toWearable(taxonomy: TaxonomySnapshot): WearableGarment? {
-        val type = TryOnResolver.resolveType(tryOn, taxonomy.item(categoryId)?.garmentType, tags)
+        val type = TryOnResolver.resolveType(tryOn, taxonomy.garmentTypeOf(categoryIds), tags)
         val cover = coverImage ?: return null
         if (!type.wearable) return null
         return WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = type.slot)

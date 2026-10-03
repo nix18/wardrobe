@@ -36,17 +36,17 @@ data class TagDocument(
     companion object {
         /**
          * 由衣物信息构造文档。
-         * [category]/[styles]/[location] 是用户分类名称，作为额外维度参与匹配。
+         * [categories]/[styles] 是用户分类名称，作为额外维度参与匹配。
          */
         fun of(
             tags: GarmentTags,
             name: String = "",
-            category: String? = null,
+            categories: List<String> = emptyList(),
             styles: List<String> = emptyList(),
             notes: String = "",
         ): TagDocument {
             val fields = tags.values.toMutableMap()
-            category?.takeIf { it.isNotBlank() }?.let { fields[USER_CATEGORY] = listOf(it) }
+            categories.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { fields[USER_CATEGORY] = it }
             if (styles.isNotEmpty()) fields[USER_STYLE] = styles
             val text = listOf(name, tags.description, notes).filter { it.isNotBlank() }.joinToString(" ")
             return TagDocument(fields, text)

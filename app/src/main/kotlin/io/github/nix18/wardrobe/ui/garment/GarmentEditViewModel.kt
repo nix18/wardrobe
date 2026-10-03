@@ -187,7 +187,10 @@ class GarmentEditViewModel @Inject constructor(
 
     fun setPrice(value: String) = editDraft { it.copy(price = value.trim().toDoubleOrNull()) }
 
-    fun setCategory(id: String?) = editDraft { d -> d.copy(categoryId = if (d.categoryId == id) null else id) }
+    /** 类别可多选（如既是“上衣”又是“衬衫”），先选的为主类别 */
+    fun toggleCategory(id: String) = editDraft { d ->
+        d.copy(categoryIds = if (id in d.categoryIds) d.categoryIds - id else d.categoryIds + id)
+    }
 
     fun setLocation(id: String?) = editDraft { d -> d.copy(locationId = if (d.locationId == id) null else id) }
 

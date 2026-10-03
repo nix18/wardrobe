@@ -24,12 +24,19 @@ class AnalysisParserTest {
             ),
         )
         assertEquals("白色T恤", analysis.name)
-        assertEquals("上衣", analysis.category)
+        assertEquals(listOf("上衣"), analysis.categories)
         assertEquals(GarmentType.TOP, analysis.garmentType)
         assertEquals(listOf("白色"), analysis.tags[TagDimension.COLOR])
         assertTrue(analysis.tags[TagDimension.BRAND].isEmpty(), "“未知”应被过滤")
         assertEquals("纯白", analysis.tags.description)
         assertEquals(0.9f, analysis.bbox!!.right)
+    }
+
+    @Test
+    fun multipleCategories() {
+        val analysis = AnalysisParser.parseAnalysis(obj("""{"categories":["上衣","衬衫","上衣",null],"category":"外套"}"""))
+        assertEquals(listOf("上衣", "衬衫"), analysis.categories, "categories 优先，去重并忽略 null")
+        assertTrue(AnalysisParser.parseAnalysis(obj("""{"category":null}""")).categories.isEmpty())
     }
 
     @Test
@@ -41,7 +48,7 @@ class AnalysisParserTest {
             ),
         )
         assertEquals("牛仔外套", analysis.name)
-        assertEquals("外套", analysis.category)
+        assertEquals(listOf("外套"), analysis.categories)
         assertEquals(GarmentType.OUTERWEAR, analysis.garmentType)
         assertEquals(listOf("蓝色", "白色"), analysis.tags[TagDimension.COLOR])
         assertEquals(listOf("牛仔"), analysis.tags[TagDimension.MATERIAL])
