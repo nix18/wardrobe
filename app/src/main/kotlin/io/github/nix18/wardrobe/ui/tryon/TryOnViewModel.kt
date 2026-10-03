@@ -5,84 +5,115 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.nix18.wardrobe.core.domain.ResolvedTryOn
+import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
-import io.github.nix18.wardrobe.core.model.NormalizedRect
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
+import io.github.nix18.wardrobe.data.tryon.ModelJob
+import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.navigation.TryOnRoute
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** 可以穿到人体模型上的衣物（已解析出版型参数） */
+/** 可以试穿的衣物 */
 data class WearableGarment(
     val id: String,
     val name: String,
     val thumbName: String?,
-    val imageFile: String?,
-    val bbox: NormalizedRect?,
-    val resolved: ResolvedTryOn,
-) {
-    val slot: TryOnSlot get() = resolved.type.slot
-}
+    val slot: TryOnSlot,
+)
 
 data class TryOnUiState(
     val loading: Boolean = true,
-    val profiles: List<BodyProfile> = emptyList(),
-    val selectedProfileId: String? = null,
+    val models: List<BodyProfile> = emptyList(),
+    val selectedModelId: String? = null,
+    val modelJobs: Map<String, ModelJob> = emptyMap(),
     val garments: List<WearableGarment> = emptyList(),
-    /** 每个槽位当前穿着的衣物 id */
+    /** 每个位置当前选中的衣物 id */
     val selection: Map<TryOnSlot, String> = emptyMap(),
     val slot: TryOnSlot = TryOnSlot.TOP,
-    val autoRotate: Boolean = false,
+    val views: Set<TryOnView> = TryOnView.entries.toSet(),
+    val note: String = "",
+    val job: TryOnJob? = null,
+    val history: List<Outfit> = emptyList(),
+    val hasImageProvider: Boolean = true,
 ) {
-    val profile: BodyProfile?
-        get() = profiles.firstOrNull { it.id == selectedProfileId }
-            ?: profiles.firstOrNull { it.isDefault }
-            ?: profiles.firstOrNull()
+    val model: BodyProfile?
+        get() = models.firstOrNull { it.id == selectedModelId }
+            ?: models.firstOrNull { it.isDefault }
+            ?: models.firstOrNull()
 
-    /** 按穿着层次排序（内层在前） */
+    /** 按穿着层次排序（内层在前），也是参考图的顺序 */
     val worn: List<WearableGarment>
         get() = SLOTS.mapNotNull { slot -> selection[slot]?.let { id -> garments.firstOrNull { it.id == id } } }
 
     fun garmentsFor(slot: TryOnSlot): List<WearableGarment> = garments.filter { it.slot == slot }
 
+    val generating: Boolean get() = job?.running == true
+
+    val canGenerate: Boolean
+        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty() && !generating
+
     companion object {
-        /** 底部选择栏中槽位的顺序，同时也是由内到外的穿着层次 */
-        val SLOTS = listOf(TryOnSlot.TOP, TryOnSlot.BOTTOM, TryOnSlot.DRESS, TryOnSlot.OUTER, TryOnSlot.SHOES, TryOnSlot.HAT)
+        /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
+        val SLOTS = listOf(
+            TryOnSlot.TOP, TryOnSlot.BOTTOM, TryOnSlot.DRESS, TryOnSlot.OUTER,
+            TryOnSlot.SHOES, TryOnSlot.HAT, TryOnSlot.ACCESSORY,
+        )
     }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TryOnViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    bodyProfiles: BodyProfileRepository,
+    bodies: BodyProfileRepository,
+    private val outfits: OutfitRepository,
     private val garmentRepository: GarmentRepository,
     taxonomyRepository: TaxonomyRepository,
+    providers: AiProviderRepository,
+    private val generator: TryOnGenerator,
+    modelGenerator: ModelImageGenerator,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
-    private var pendingGarmentId: String? = route.garmentId
+    /** 等衣物列表加载后要预选的衣物 */
+    private var pendingGarmentIds: List<String> = listOfNotNull(route.garmentId)
 
     private val _state = MutableStateFlow(TryOnUiState())
     val state: StateFlow<TryOnUiState> = _state.asStateFlow()
 
+    /** 一次性提示（字符串资源 id） */
+    private val _messages = Channel<Int>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
     init {
+        viewModelScope.launch { bodies.profiles.collect { list -> _state.update { it.copy(models = list) } } }
+        viewModelScope.launch { modelGenerator.jobs.collect { jobs -> _state.update { it.copy(modelJobs = jobs) } } }
+        viewModelScope.launch { generator.job.collect { job -> _state.update { it.copy(job = job) } } }
+        viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
         viewModelScope.launch {
-            bodyProfiles.profiles.collect { profiles -> _state.update { it.copy(profiles = profiles) } }
+            providers.providers.collect { list ->
+                _state.update { it.copy(hasImageProvider = list.any { p -> p.apiFormat.generatesImages }) }
+            }
         }
         viewModelScope.launch {
             combine(garmentRepository.summaries, taxonomyRepository.snapshot) { _, taxonomy -> taxonomy }
@@ -94,21 +125,23 @@ class TryOnViewModel @Inject constructor(
                         val selection = s.selection.filter { (slot, id) -> ids[id]?.slot == slot }
                         s.copy(loading = false, garments = garments, selection = selection)
                     }
-                    pendingGarmentId?.let { id ->
-                        garments.firstOrNull { it.id == id }?.let(::wear)
-                        pendingGarmentId = null
-                    }
+                    applyPendingGarments()
                 }
         }
+        route.outfitId?.let { id -> viewModelScope.launch { prefillFrom(id) } }
     }
 
-    fun selectProfile(id: String) = _state.update { it.copy(selectedProfileId = id) }
+    fun selectModel(id: String) = _state.update { it.copy(selectedModelId = id) }
 
     fun selectSlot(slot: TryOnSlot) = _state.update { it.copy(slot = slot) }
 
-    fun setAutoRotate(on: Boolean) = _state.update { it.copy(autoRotate = on) }
+    fun toggleView(view: TryOnView) = _state.update {
+        it.copy(views = if (view in it.views) it.views - view else it.views + view)
+    }
 
-    /** 穿上/脱下（同一件再点一次即脱下） */
+    fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
+
+    /** 选中/取消（同一件再点一次即取消） */
     fun toggle(garment: WearableGarment) {
         if (_state.value.selection[garment.slot] == garment.id) takeOff(garment.slot) else wear(garment)
     }
@@ -116,6 +149,26 @@ class TryOnViewModel @Inject constructor(
     fun takeOff(slot: TryOnSlot) = _state.update { it.copy(selection = it.selection - slot) }
 
     fun takeOffAll() = _state.update { it.copy(selection = emptyMap()) }
+
+    fun generate() {
+        val s = _state.value
+        val model = s.model
+        val problem = when {
+            model == null || model.frontImage == null -> R.string.tryon_need_model_image
+            s.worn.isEmpty() -> R.string.tryon_need_garment
+            s.views.isEmpty() -> R.string.tryon_need_view
+            else -> null
+        }
+        if (problem != null || model == null) {
+            _messages.trySend(problem ?: R.string.tryon_need_model_image)
+            return
+        }
+        if (!generator.start(model.id, s.worn.map { it.id }, s.views, s.note)) _messages.trySend(R.string.tryon_busy)
+    }
+
+    fun cancelJob() = generator.cancel()
+
+    fun dismissJob() = generator.dismiss()
 
     private fun wear(garment: WearableGarment) = _state.update { s ->
         // 连衣裙与上装/下装互斥
@@ -127,18 +180,25 @@ class TryOnViewModel @Inject constructor(
         s.copy(selection = cleared + (garment.slot to garment.id), slot = garment.slot)
     }
 
+    /** “重新试穿”：恢复记录中的模特、衣物与补充要求 */
+    private suspend fun prefillFrom(outfitId: String) {
+        val outfit = outfits.get(outfitId) ?: return
+        _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note) }
+        pendingGarmentIds = outfit.garmentIds
+        applyPendingGarments()
+    }
+
+    private fun applyPendingGarments() {
+        val s = _state.value
+        if (s.loading || pendingGarmentIds.isEmpty()) return
+        pendingGarmentIds.mapNotNull { id -> s.garments.firstOrNull { it.id == id } }.forEach(::wear)
+        pendingGarmentIds = emptyList()
+    }
+
     private fun Garment.toWearable(taxonomy: TaxonomySnapshot): WearableGarment? {
-        val categoryType = taxonomy.item(categoryId)?.garmentType
-        val resolved = TryOnResolver.resolve(tryOn, categoryType, tags)
-        if (!resolved.type.wearable) return null
-        val cover = coverImage
-        return WearableGarment(
-            id = id,
-            name = displayName,
-            thumbName = cover?.thumbName,
-            imageFile = cover?.fileName,
-            bbox = tryOn.bbox?.takeIf { it.isValid() },
-            resolved = resolved,
-        )
+        val type = TryOnResolver.resolveType(tryOn, taxonomy.item(categoryId)?.garmentType, tags)
+        val cover = coverImage ?: return null
+        if (!type.wearable) return null
+        return WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = type.slot)
     }
 }

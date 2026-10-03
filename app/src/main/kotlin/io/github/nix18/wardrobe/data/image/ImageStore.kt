@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.image
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -8,16 +9,22 @@ import android.graphics.Color
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.domain.ImageSignatures
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.ImageSignature
+import io.github.nix18.wardrobe.core.model.NormalizedRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -28,8 +35,10 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** 已保存到应用私有目录的图片 */
 data class StoredImage(
@@ -51,6 +60,9 @@ fun Throwable.importErrorMessage(): String = when (this) {
     is OutOfMemoryError -> "图片太大，内存不足"
     else -> message ?: javaClass.simpleName
 }
+
+/** 原图对应的缩略图路径（images/x.jpg → thumbs/x.jpg），由 [ImageStore] 保存时同时生成 */
+fun thumbPathOf(fileName: String): String = "${ImageStore.THUMB_DIR}/" + fileName.substringAfterLast('/')
 
 /** 待解码的图片来源 */
 internal sealed interface ImageSource {
@@ -111,6 +123,103 @@ class ImageStore @Inject constructor(
         val bitmap = decode(ImageSource.FromFile(file(fileName)), maxSide)
         val bytes = compress(bitmap, AI_QUALITY)
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
+    }
+
+    /** 保存 AI 生成的图片（PNG / WebP / JPEG 均可），返回原图相对路径；缩略图见 [thumbOf] */
+    suspend fun saveGenerated(bytes: ByteArray): String = importBytes(bytes).fileName
+
+    /**
+     * 读取衣物图片给 AI：有 [bbox]（AI 识别出的衣物位置）时外扩一圈后裁剪，
+     * 去掉照片里无关的部分，让试穿模型更容易分辨要换上的是哪件衣物。
+     */
+    suspend fun readGarmentForAi(fileName: String, bbox: NormalizedRect?, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
+        payloadOf(loadCropped(fileName, bbox, maxSide))
+    }
+
+    /**
+     * 把多件衣物拼成一张图（白底网格，按从左到右、从上到下排列），用于单次参考图数量受限的模型。
+     */
+    suspend fun garmentCollageForAi(items: List<Pair<String, NormalizedRect?>>, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
+        require(items.isNotEmpty())
+        val cols = ceil(sqrt(items.size.toDouble())).toInt()
+        val rows = ceil(items.size / cols.toDouble()).toInt()
+        val cell = (maxSide / max(cols, rows)).coerceAtLeast(256)
+        val gap = cell / 24
+        val canvasBitmap = Bitmap.createBitmap(cols * cell, rows * cell, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(canvasBitmap)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        items.forEachIndexed { index, (fileName, bbox) ->
+            val bitmap = loadCropped(fileName, bbox, cell)
+            val inner = cell - gap * 2
+            val scale = minOf(inner.toFloat() / bitmap.width, inner.toFloat() / bitmap.height)
+            val w = bitmap.width * scale
+            val h = bitmap.height * scale
+            val left = (index % cols) * cell + (cell - w) / 2f
+            val top = (index / cols) * cell + (cell - h) / 2f
+            canvas.drawBitmap(bitmap, null, RectF(left, top, left + w, top + h), paint)
+            bitmap.recycle()
+        }
+        payloadOf(canvasBitmap)
+    }
+
+    /** 原图对应的缩略图路径（images/x.jpg → thumbs/x.jpg） */
+    fun thumbOf(fileName: String): String = thumbPathOf(fileName)
+
+    /** 删除原图及其缩略图 */
+    suspend fun deleteWithThumbs(fileNames: Collection<String>) = delete(fileNames.flatMap { listOf(it, thumbOf(it)) })
+
+    /** 复制到缓存目录并返回可分享的 content:// 地址 */
+    suspend fun shareableUri(fileName: String, displayName: String): Uri = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L }?.forEach { it.delete() }
+        val target = File(dir, "$displayName.jpg")
+        file(fileName).copyTo(target, overwrite = true)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+    }
+
+    /** 保存到系统相册（Pictures/衣橱管家）；Android 10 以下需要存储权限，暂不支持，返回 false */
+    suspend fun saveToGallery(fileName: String, displayName: String): Boolean = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$displayName.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + GALLERY_DIR)
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+        try {
+            resolver.openOutputStream(uri)?.use { out -> file(fileName).inputStream().use { it.copyTo(out) } }
+                ?: throw IOException("无法写入相册")
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            true
+        } catch (e: IOException) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    }
+
+    private fun loadCropped(fileName: String, bbox: NormalizedRect?, maxSide: Int): Bitmap {
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val full = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
+        val rect = bbox?.takeIf { it.isValid() } ?: return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
+        // 外扩 6%，避免框得太紧切掉衣角
+        val margin = 0.06f
+        val left = ((rect.left - margin).coerceIn(0f, 1f) * full.width).roundToInt()
+        val top = ((rect.top - margin).coerceIn(0f, 1f) * full.height).roundToInt()
+        val right = ((rect.right + margin).coerceIn(0f, 1f) * full.width).roundToInt()
+        val bottom = ((rect.bottom + margin).coerceIn(0f, 1f) * full.height).roundToInt()
+        if (right - left < 16 || bottom - top < 16) return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
+        val cropped = Bitmap.createBitmap(full, left, top, right - left, bottom - top)
+        if (cropped !== full) full.recycle()
+        return scaleDown(cropped, maxSide).also { if (it !== cropped) cropped.recycle() }
+    }
+
+    private fun payloadOf(bitmap: Bitmap): ImagePayload {
+        val payload = ImagePayload(compress(bitmap, AI_QUALITY), "image/jpeg", bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return payload
     }
 
     /** 直接从 Uri 读取给 AI（以图查重时无需先入库） */
@@ -339,5 +448,6 @@ class ImageStore @Inject constructor(
         private const val ORIGINAL_QUALITY = 88
         private const val THUMB_QUALITY = 82
         private const val AI_QUALITY = 85
+        private const val GALLERY_DIR = "衣橱管家"
     }
 }

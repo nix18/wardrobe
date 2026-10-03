@@ -1,0 +1,27 @@
+package io.github.nix18.wardrobe.data.db
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * 数据库迁移。只做加列等向后兼容的变更，保证用户数据不丢失。
+ * 新增列的 NOT NULL 约束与默认值需与实体一致，Room 打开数据库时会校验表结构。
+ */
+object Migrations {
+
+    /** 1 → 2：AI 试穿。模特增加外貌描述与三视图底图，搭配增加生成的三视图 */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE body_profiles ADD COLUMN appearance TEXT NOT NULL DEFAULT ''")
+            listOf("sourceImage", "frontImage", "sideImage", "backImage").forEach {
+                db.execSQL("ALTER TABLE body_profiles ADD COLUMN $it TEXT")
+            }
+            listOf("frontImage", "sideImage", "backImage").forEach {
+                db.execSQL("ALTER TABLE outfits ADD COLUMN $it TEXT")
+            }
+            db.execSQL("ALTER TABLE outfits ADD COLUMN generatedBy TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2)
+}

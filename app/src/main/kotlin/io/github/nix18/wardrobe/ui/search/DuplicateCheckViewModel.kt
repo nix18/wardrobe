@@ -55,7 +55,7 @@ class DuplicateCheckViewModel @Inject constructor(
     private var job: Job? = null
 
     init {
-        viewModelScope.launch { providers.providers.collect { list -> _state.update { it.copy(aiConfigured = list.isNotEmpty()) } } }
+        viewModelScope.launch { providers.providers.collect { list -> _state.update { it.copy(aiConfigured = list.any { p -> !p.apiFormat.generatesImages }) } } }
     }
 
     fun check(uri: Uri) {

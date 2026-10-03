@@ -23,6 +23,7 @@ import io.github.nix18.wardrobe.ui.settings.prompt.PromptEditScreen
 import io.github.nix18.wardrobe.ui.settings.prompt.PromptTemplatesScreen
 import io.github.nix18.wardrobe.ui.tryon.BodyProfileEditScreen
 import io.github.nix18.wardrobe.ui.tryon.BodyProfilesScreen
+import io.github.nix18.wardrobe.ui.tryon.OutfitDetailScreen
 import io.github.nix18.wardrobe.ui.tryon.TryOnScreen
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeScreen
 
@@ -36,6 +37,13 @@ fun AppNavHost(
     val back: () -> Unit = { navController.popBackStack() }
     val openGarment: (String) -> Unit = { navController.navigate(GarmentDetailRoute(it)) }
     val openAiSettings: () -> Unit = { navController.navigate(AiProvidersRoute) }
+    // 切到“试穿”页并预选衣物；不恢复旧的试穿页状态，保证参数生效
+    val openTryOn: (TryOnRoute) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
+    }
 
     NavHost(navController = navController, startDestination = WardrobeRoute, modifier = modifier) {
         // ---- 顶级页面
@@ -58,9 +66,11 @@ fun AppNavHost(
         }
         composable<TryOnRoute> {
             TryOnScreen(
-                onManageBodies = { navController.navigate(BodyProfilesRoute) },
-                onEditBody = { id -> navController.navigate(BodyProfileEditRoute(id)) },
+                onManageModels = { navController.navigate(BodyProfilesRoute) },
+                onEditModel = { id -> navController.navigate(BodyProfileEditRoute(id)) },
+                onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
                 onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
+                onOpenAiSettings = openAiSettings,
             )
         }
         composable<SettingsRoute> {
@@ -72,13 +82,7 @@ fun AppNavHost(
             GarmentDetailScreen(
                 onBack = back,
                 onEdit = { id -> navController.navigate(GarmentEditRoute(id = id)) },
-                onTryOn = { id ->
-                    // 切到“试穿”页并预选这件衣物；不恢复旧的试穿页状态，保证参数生效
-                    navController.navigate(TryOnRoute(garmentId = id)) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                    }
-                },
+                onTryOn = { id -> openTryOn(TryOnRoute(garmentId = id)) },
             )
         }
         composable<GarmentEditRoute> { entry ->
@@ -101,7 +105,7 @@ fun AppNavHost(
             )
         }
 
-        // ---- 人体模型
+        // ---- 模特与试穿记录
         composable<BodyProfilesRoute> {
             BodyProfilesScreen(
                 onBack = back,
@@ -109,7 +113,14 @@ fun AppNavHost(
             )
         }
         composable<BodyProfileEditRoute> {
-            BodyProfileEditScreen(onBack = back)
+            BodyProfileEditScreen(onBack = back, onOpenAiSettings = openAiSettings)
+        }
+        composable<OutfitDetailRoute> {
+            OutfitDetailScreen(
+                onBack = back,
+                onOpenGarment = openGarment,
+                onTryAgain = { id -> openTryOn(TryOnRoute(outfitId = id)) },
+            )
         }
 
         // ---- 设置

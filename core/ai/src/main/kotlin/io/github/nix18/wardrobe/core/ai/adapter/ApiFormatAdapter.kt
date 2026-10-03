@@ -23,10 +23,11 @@ internal interface ApiFormatAdapter {
     fun parseResponse(root: JsonObject): ChatResult
 
     companion object {
+        /** 图像生成格式不走对话接口（由 ImageGenClient 处理），这里按 Chat Completions 兜底，调用前会被拦截 */
         fun of(format: ApiFormat): ApiFormatAdapter = when (format) {
-            ApiFormat.CHAT_COMPLETIONS -> ChatCompletionsAdapter
             ApiFormat.RESPONSES -> ResponsesAdapter
             ApiFormat.ANTHROPIC_MESSAGES -> AnthropicMessagesAdapter
+            else -> ChatCompletionsAdapter
         }
     }
 }

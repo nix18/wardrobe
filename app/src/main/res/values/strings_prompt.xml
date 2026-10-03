@@ -9,5 +9,6 @@
     <string name="prompt_variables">可用变量（点击插入到用户提示词光标处）</string>
     <string name="prompt_unknown_vars">以下变量不会被替换：%1$s</string>
     <string name="prompt_system">System 提示词</string>
+    <string name="prompt_system_image">前置说明（可选，与下方提示词合并后发送给图像模型）</string>
     <string name="prompt_user">User 提示词</string>
 </resources>

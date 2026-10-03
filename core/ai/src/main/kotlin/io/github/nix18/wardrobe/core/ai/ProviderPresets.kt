@@ -19,6 +19,8 @@ data class ProviderPreset(
     val note: String = "",
 ) {
     val defaultModel: String get() = exampleModels.firstOrNull().orEmpty()
+
+    val generatesImages: Boolean get() = format.generatesImages
 }
 
 object ProviderPresets {
@@ -108,6 +110,47 @@ object ProviderPresets {
             exampleModels = listOf("qwen2.5vl:7b", "gemma3:12b", "llava:13b"),
             authStyle = AuthStyle.NONE,
             note = "把地址改为运行 Ollama 的电脑 IP；需在电脑上设置 OLLAMA_HOST=0.0.0.0。",
+        ),
+        // ---- 图像生成（AI 试穿、生成模特）
+        ProviderPreset(
+            id = "seedream",
+            name = "豆包 Seedream（火山方舟）",
+            format = ApiFormat.ARK_IMAGES,
+            baseUrl = "https://ark.cn-beijing.volces.com/api/v3",
+            exampleModels = listOf("doubao-seedream-4-5-251128", "doubao-seedream-4-0-250828"),
+            note = "支持多张参考图，适合 AI 试穿与生成模特。需先在方舟控制台开通 Seedream 模型；模型名也可以填推理接入点 ID（ep-…）。",
+        ),
+        ProviderPreset(
+            id = "qwen-image",
+            name = "通义千问图像（阿里云百炼）",
+            format = ApiFormat.DASHSCOPE_IMAGE,
+            baseUrl = "https://dashscope.aliyuncs.com/api/v1",
+            exampleModels = listOf("qwen-image-edit-plus", "qwen-image-2.0-pro", "qwen-image-plus"),
+            note = "qwen-image-edit-plus 用于试穿与照片预处理（每次最多 3 张参考图，衣物较多时自动拼图）；“生成模特”是文生图，可在“任务分配”中改用 qwen-image-plus 等文生图模型。国际站使用 https://dashscope-intl.aliyuncs.com/api/v1 。",
+        ),
+        ProviderPreset(
+            id = "gemini-image",
+            name = "Gemini 图像（Nano Banana）",
+            format = ApiFormat.GEMINI_IMAGE,
+            baseUrl = "https://generativelanguage.googleapis.com",
+            exampleModels = listOf("gemini-2.5-flash-image", "gemini-3.1-flash-image", "gemini-3-pro-image"),
+            note = "Gemini 原生接口。使用中转平台时，若平台提供 Gemini 原生格式，把 Base URL 改为平台地址即可。",
+        ),
+        ProviderPreset(
+            id = "openai-image",
+            name = "OpenAI gpt-image",
+            format = ApiFormat.OPENAI_IMAGES,
+            baseUrl = "https://api.openai.com/v1",
+            exampleModels = listOf("gpt-image-2", "gpt-image-1.5", "gpt-image-1-mini"),
+            note = "有参考图时调用 /images/edits，否则调用 /images/generations。可在额外参数中加入 {\"quality\": \"high\"} 提高画质。",
+        ),
+        ProviderPreset(
+            id = "openrouter-image",
+            name = "OpenRouter 图像",
+            format = ApiFormat.CHAT_IMAGE,
+            baseUrl = "https://openrouter.ai/api/v1",
+            exampleModels = listOf("google/gemini-2.5-flash-image", "openai/gpt-5-image-mini"),
+            note = "通过 Chat Completions 输出图片，也适用于其他以同样方式返回图片的聚合平台。",
         ),
         ProviderPreset(
             id = "custom",

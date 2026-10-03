@@ -63,7 +63,7 @@ class SearchViewModel @Inject constructor(
     init {
         viewModelScope.launch { taxonomy.snapshot.collect { s -> _state.update { it.copy(taxonomy = s) } } }
         viewModelScope.launch { garments.allTags.collect { all -> _state.update { it.copy(vocabulary = TagVocabulary.build(all)) } } }
-        viewModelScope.launch { providers.providers.collect { list -> _state.update { it.copy(aiConfigured = list.isNotEmpty()) } } }
+        viewModelScope.launch { providers.providers.collect { list -> _state.update { it.copy(aiConfigured = list.any { p -> !p.apiFormat.generatesImages }) } } }
     }
 
     fun setText(value: String) {

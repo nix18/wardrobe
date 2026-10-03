@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.data.image.ImageStore
-import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.image.StoredImage
+import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
@@ -93,7 +93,7 @@ class WardrobeViewModel @Inject constructor(
             taxonomy = snapshot,
             filters = f,
             pendingAnalysis = pending,
-            aiConfigured = providerList.isNotEmpty(),
+            aiConfigured = providerList.any { !it.apiFormat.generatesImages },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WardrobeUiState())
 

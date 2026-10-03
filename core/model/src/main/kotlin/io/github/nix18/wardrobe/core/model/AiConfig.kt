@@ -2,11 +2,45 @@ package io.github.nix18.wardrobe.core.model
 
 import kotlinx.serialization.Serializable
 
-/** 接口协议格式 */
-enum class ApiFormat(val label: String, val description: String) {
+/**
+ * 接口协议格式。[generatesImages] 为 true 的是图像生成接口（用于 AI 试穿、生成模特），
+ * 其余是对话接口（识图打标、查重比对、搜索理解）。
+ */
+enum class ApiFormat(val label: String, val description: String, val generatesImages: Boolean = false) {
     CHAT_COMPLETIONS("Chat Completions", "OpenAI /v1/chat/completions，兼容面最广（DeepSeek、通义、智谱、豆包、Ollama 等）"),
     RESPONSES("Responses", "OpenAI /v1/responses，新一代接口（OpenAI、部分兼容平台）"),
     ANTHROPIC_MESSAGES("Messages", "Anthropic /v1/messages（Claude，以及提供 Anthropic 兼容端点的平台）"),
+    ARK_IMAGES(
+        "图像生成 · Seedream",
+        "POST /images/generations，参考图放在 image 字段（火山方舟 Seedream 4.x、BytePlus 及转发这类模型的平台）",
+        generatesImages = true,
+    ),
+    OPENAI_IMAGES(
+        "图像生成 · OpenAI Images",
+        "/v1/images/generations 与 /v1/images/edits（gpt-image 系列及兼容平台）",
+        generatesImages = true,
+    ),
+    GEMINI_IMAGE(
+        "图像生成 · Gemini",
+        "Gemini 原生 generateContent 接口输出图片（gemini-*-image 系列，即 Nano Banana）",
+        generatesImages = true,
+    ),
+    DASHSCOPE_IMAGE(
+        "图像生成 · 阿里云百炼",
+        "百炼原生 multimodal-generation 接口（通义千问 qwen-image 系列、万相 wan 系列）",
+        generatesImages = true,
+    ),
+    CHAT_IMAGE(
+        "图像生成 · Chat 输出图片",
+        "在 /chat/completions 中返回图片（OpenRouter 及部分聚合平台）",
+        generatesImages = true,
+    ),
+    ;
+
+    companion object {
+        val chatFormats: List<ApiFormat> get() = entries.filter { !it.generatesImages }
+        val imageFormats: List<ApiFormat> get() = entries.filter { it.generatesImages }
+    }
 }
 
 /** 鉴权头的写法 */
@@ -37,13 +71,13 @@ enum class ModelFamily(val label: String) {
     companion object {
         private val modelRules: List<Pair<ModelFamily, Regex>> = listOf(
             CLAUDE to Regex("claude"),
-            GEMINI to Regex("gemini"),
+            GEMINI to Regex("gemini|nano-?banana"),
             DEEPSEEK to Regex("deepseek"),
-            QWEN to Regex("qwen|qwq|qvq"),
+            QWEN to Regex("qwen|qwq|qvq|(^|/)wan\\d|wanx"),
             GLM to Regex("glm|cogvlm"),
-            DOUBAO to Regex("doubao|skylark|(^|/)seed-"),
+            DOUBAO to Regex("doubao|skylark|seedream|seededit|(^|/)seed-"),
             KIMI to Regex("kimi|moonshot"),
-            OPEN_SOURCE to Regex("llava|llama|minicpm|internvl|gemma|mistral|pixtral|phi-?\\d|(^|/)yi-|moondream|smolvlm|granite"),
+            OPEN_SOURCE to Regex("llava|llama|minicpm|internvl|gemma|mistral|pixtral|phi-?\\d|(^|/)yi-|moondream|smolvlm|granite|flux|kolors|stable-diffusion|sdxl"),
             GPT to Regex("gpt|chatgpt|(^|/)o\\d([-.]|$)|codex"),
         )
 
@@ -76,11 +110,18 @@ enum class ModelFamily(val label: String) {
     }
 }
 
-/** AI 任务类型；每种任务有独立的提示词，也可以分配给不同的服务 */
-enum class AiTask(val label: String, val needsVision: Boolean) {
+/**
+ * AI 任务类型；每种任务有独立的提示词，也可以分配给不同的服务。
+ * [generatesImage] 为 true 的任务需要图像生成服务（[ApiFormat.generatesImages]）。
+ */
+enum class AiTask(val label: String, val needsVision: Boolean, val generatesImage: Boolean = false) {
     ANALYZE("识图打标", true),
     COMPARE("查重比对", true),
     PARSE_QUERY("搜索理解", false),
+    TRY_ON("AI 试穿", false, generatesImage = true),
+    MODEL_CREATE("生成模特", false, generatesImage = true),
+    MODEL_CLEANUP("模特照片预处理", false, generatesImage = true),
+    MODEL_VIEWS("生成模特侧面/背面", false, generatesImage = true),
 }
 
 /**

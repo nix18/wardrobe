@@ -47,9 +47,9 @@ data class EmbeddingSettings(
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
-    /** 默认 AI 服务 */
+    /** 默认 AI 服务（对话类任务） */
     val defaultProviderId: String? = null,
-    /** 按任务指定的服务（覆盖默认） */
+    /** 按任务指定的服务（覆盖默认）；图像任务未指定时使用第一个图像生成服务 */
     val taskProviders: Map<AiTask, String> = emptyMap(),
     /** 添加衣物时自动识别 */
     val autoAnalyze: Boolean = true,
@@ -64,7 +64,7 @@ data class AppSettings(
     val defaultBodyProfileId: String? = null,
     val onboardingDone: Boolean = false,
 ) {
-    fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId
+    fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId.takeUnless { task.generatesImage }
 }
 
 /**

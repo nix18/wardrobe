@@ -2,7 +2,14 @@ package io.github.nix18.wardrobe.core.model
 
 import kotlinx.serialization.Serializable
 
-/** 3D 试穿中衣物的版型类别，决定用哪种几何外壳来模拟 */
+/** AI 试穿的三个视角 */
+enum class TryOnView(val label: String) {
+    FRONT("正面"),
+    SIDE("侧面"),
+    BACK("背面"),
+}
+
+/** 衣物的试穿类别：决定它在试穿时占用哪个位置（同一位置同时只穿一件） */
 enum class GarmentType(val label: String, val slot: TryOnSlot) {
     AUTO("自动", TryOnSlot.NONE),
     TOP("上装", TryOnSlot.TOP),
@@ -13,7 +20,7 @@ enum class GarmentType(val label: String, val slot: TryOnSlot) {
     SHORTS("短裤", TryOnSlot.BOTTOM),
     SHOES("鞋", TryOnSlot.SHOES),
     HAT("帽子", TryOnSlot.HAT),
-    ACCESSORY("配饰", TryOnSlot.NONE),
+    ACCESSORY("配饰", TryOnSlot.ACCESSORY),
     NONE("不参与试穿", TryOnSlot.NONE),
     ;
 
@@ -51,42 +58,8 @@ enum class TryOnSlot(val label: String) {
     DRESS("连衣裙"),
     SHOES("鞋"),
     HAT("帽子"),
+    ACCESSORY("配饰"),
     NONE("无"),
-}
-
-enum class SleeveLength(val label: String) { NONE("无袖"), SHORT("短袖"), ELBOW("五分袖"), THREE_QUARTER("七分袖"), LONG("长袖") ;
-
-    companion object {
-        fun parse(raw: String?): SleeveLength? {
-            val s = raw?.trim().orEmpty()
-            if (s.isEmpty()) return null
-            entries.firstOrNull { it.name.equals(s, true) || it.label == s }?.let { return it }
-            return when {
-                s.contains("无袖") || s.contains("吊带") || s.contains("背心") -> NONE
-                s.contains("短") -> SHORT
-                s.contains("五分") || s.contains("中袖") -> ELBOW
-                s.contains("七分") || s.contains("九分") -> THREE_QUARTER
-                s.contains("长") -> LONG
-                else -> null
-            }
-        }
-    }
-}
-
-enum class FitLevel(val label: String) { TIGHT("修身"), REGULAR("常规"), LOOSE("宽松") ;
-
-    companion object {
-        fun parse(raw: String?): FitLevel? {
-            val s = raw?.trim()?.lowercase().orEmpty()
-            if (s.isEmpty()) return null
-            entries.firstOrNull { it.name.equals(s, true) || it.label == s }?.let { return it }
-            return when {
-                s.contains("修身") || s.contains("紧") || s.contains("slim") -> TIGHT
-                s.contains("宽松") || s.contains("oversize") || s.contains("落肩") || s.contains("loose") -> LOOSE
-                else -> REGULAR
-            }
-        }
-    }
 }
 
 /** 归一化矩形（0..1），用于标记照片中衣物的位置 */
@@ -104,14 +77,11 @@ data class NormalizedRect(val left: Float, val top: Float, val right: Float, val
 }
 
 /**
- * 试穿参数。全部可选：为空时由类别、AI 标签推断。
- * [length] 为 0..1 的相对长度系数（含义随类型变化，如上衣 0=露脐 1=及臀）。
+ * 试穿参数。全部可选：[type] 为 AUTO 时由类别、AI 标签推断；
+ * [bbox] 是 AI 识别出的衣物在照片中的位置，试穿时据此裁出衣物作为参考图。
  */
 @Serializable
 data class TryOnSpec(
     val type: GarmentType = GarmentType.AUTO,
-    val sleeve: SleeveLength? = null,
-    val fit: FitLevel? = null,
-    val length: Float? = null,
     val bbox: NormalizedRect? = null,
 )

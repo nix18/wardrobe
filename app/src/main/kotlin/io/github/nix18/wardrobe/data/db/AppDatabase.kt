@@ -7,7 +7,7 @@ import androidx.room.TypeConverters
 /**
  * 应用数据库。修改表结构时：
  * 1. 提升 [version]；
- * 2. 在 `autoMigrations` 中添加 AutoMigration（简单变更）或手写 Migration；
+ * 2. 在 [Migrations] 中手写 Migration（或在 `autoMigrations` 中添加 AutoMigration）；
  * 3. 构建后 `app/schemas/` 会生成新版本的 schema JSON，请一并提交，便于校验迁移。
  */
 @Database(
@@ -21,7 +21,7 @@ import androidx.room.TypeConverters
         PromptOverrideEntity::class,
         GarmentVectorEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

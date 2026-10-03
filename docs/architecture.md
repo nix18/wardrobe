@@ -3,13 +3,12 @@
 ## 分层
 
 ```
-app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿 WebView）
- ├─ core:domain   业务规则（查重流程、检索排序、人体尺寸推荐、试穿参数推断）
- ├─ core:ai       大模型接入（三种接口格式、提示词模板、JSON 容错）
+app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿与模特形象生成任务）
+ ├─ core:domain   业务规则（查重流程、检索排序、人体尺寸推荐、预置模特、试穿类别推断）
+ ├─ core:ai       大模型接入（三种对话接口、五种图像生成接口、提示词模板、JSON 容错）
  ├─ core:vector   本地向量（离线哈希向量 + 余弦索引）
  ├─ core:sync     同步（远端存储抽象、快照与合并）
  └─ core:model    数据模型（可序列化、带同步字段）
-tryon-web（three.js 试穿场景，打包为 app 的 assets）
 ```
 
 `core:*` 都是纯 Kotlin/JVM 模块，不依赖 Android，可以在电脑上直接跑单元测试；平台相关的实现（数据库、文件、网络安全配置、后台任务）集中在 `app`。
@@ -20,7 +19,9 @@ tryon-web（three.js 试穿场景，打包为 app 的 assets）
   Schema 导出到 `app/schemas/`，升级时编写 Migration。
 - **同步字段**：所有可同步实体使用 UUID 主键，并带 `updatedAt` 与 `deletedAt`（软删除墓碑），不依赖设备自增 id，多设备合并不会冲突。
 - **图片**：应用私有目录 `images/`（原图，最长边 2048）与 `thumbs/`（缩略图）；数据库只存相对路径，同步时直接作为远端 blob 名。
-  导入时按 EXIF 方向校正，并计算 dHash 与颜色直方图指纹供查重使用。
+  导入时按 EXIF 方向校正，并计算 dHash 与颜色直方图指纹供查重使用。模特底图与 AI 试穿结果也保存在这里，随模特、搭配记录一起同步；
+  记录被修改或删除时，不再引用的图片文件同时删除（其他设备在同步时清理）。
+- **数据库迁移**：`Migrations.kt` 手写迁移，只做加列等向后兼容的变更（版本 2 为模特与搭配增加了三视图图片字段）。
 - **密钥**：API Key 与同步密码用 Android Keystore 中的 AES-GCM 密钥加密后再落盘（EncryptedSharedPreferences 已停止维护，未采用）。
 - **设置**：DataStore（主题、默认服务商、各任务使用的服务商、查重阈值、Embedding、同步配置等）。
 
@@ -34,7 +35,18 @@ tryon-web（three.js 试穿场景，打包为 app 的 assets）
 - **提示词模板**：按模型家族（GPT、Claude、Gemini、DeepSeek、Qwen、GLM、豆包、Kimi、开源/本地、通用）提供默认模板，
   根据所选模型名与 Base URL 自动识别家族；用户在“提示词模板”中修改后保存为覆盖项（`prompt_overrides`），可随时恢复默认。
   模板变量（如类别列表、已有标签词表）在渲染时注入，让模型尽量复用已有标签。
-- **任务路由**：识图打标、查重比对、搜索理解三类任务可以分别指定服务商（例如识图用视觉模型，搜索理解用便宜的文本模型）。
+- **任务路由**：识图打标、查重比对、搜索理解三类对话任务，以及 AI 试穿、生成模特、照片预处理、生成侧/背面四类图像任务，
+  都可以分别指定服务商（对话任务只能选对话服务，图像任务只能选图像生成服务）。
+- **图像生成**（`core:ai/image`）：`ImageGenClient` 用同一个请求模型（提示词 + 按顺序编号的参考图 + 画面比例）适配五种接口，
+  结果统一下载/解码为字节：
+
+  | 接口格式 | 请求 | 典型服务 |
+  | --- | --- | --- |
+  | Seedream | `POST /images/generations`，`image` 为 data URI（单张字符串、多张数组），`response_format=b64_json` | 火山方舟 Seedream 4.x |
+  | OpenAI Images | 有参考图 `POST /images/edits`（multipart，多张用 `image[]`），否则 `/images/generations` | gpt-image 系列 |
+  | Gemini | `POST /v1beta/models/{model}:generateContent`，图片为 `inlineData`，`responseModalities=[TEXT, IMAGE]` | gemini-*-image |
+  | 百炼 | `POST /api/v1/services/aigc/multimodal-generation/generation`，`messages` 中 `{image}` + `{text}` | qwen-image 系列、万相 |
+  | Chat 输出图片 | `/chat/completions` + `modalities=[image, text]`，从 `message.images`、内容片段或 Markdown 中取图 | OpenRouter 等 |
 - 调用记录保存在内存日志（设置 → AI 调用日志），便于排查。
 
 ## 标签与检索（core:vector + core:domain）
@@ -63,29 +75,37 @@ tryon-web（three.js 试穿场景，打包为 app 的 assets）
 - 合并：按记录 id 做“最后写入者胜”（比较 `updatedAt`），删除以墓碑形式参与合并，墓碑保留 90 天后清理；图片按需上传/下载。
 - 触发：手动同步，或由 WorkManager 周期执行（仅在联网时）。zip 备份使用同一快照格式，可以在设备间迁移。
 
-## 3D 试穿
+## AI 试穿
 
 ### 方案选择
 
-调研了现成方案后的结论：没有可以直接拿来、把单张商品照片变成 3D 衣服并贴合到人体上的成熟开源方案；
-生成式 2D 试穿（OutfitAnyone、可灵等）效果写实，但需要联网付费和全身照，且不是 3D；SMPL 系人体模型和多数开源试穿模型不允许商用。
-因此采用 **MakeHuman 人体（CC0）+ 随体型变形的模板化衣物 + 照片贴图**，完全离线、免费、可商用。
+用户希望不依赖 3D 模型、直接得到逼真的试穿照片。调研后的结论：
 
-### 数据流
+- 专用试衣模型（阿里云 OutfitAnyone / aitryon、可灵 Kolors 试衣、FASHN 等）效果好，但只输出单张正面图，
+  需要公网图片地址或专属接口，且不能控制视角；
+- 2025 年以来的多图参考编辑模型（Seedream 4.x、Gemini 2.5/3 Image、Qwen-Image-Edit、gpt-image）可以同时参考
+  “模特图 + 若干衣物图”生成换装结果，并能按提示词控制视角，各家都以虚拟试穿作为典型用例，接口也较统一。
+
+因此采用**通用多图编辑模型 + 模特底图**的方案：用户自选服务（国内可用 Seedream、通义千问图像），无需服务端。
+
+### 流程
 
 ```
-TryOnViewModel（人体模型 + 各槽位衣物）
-  → TryOnSceneJson（body 尺寸、garments 版型参数与照片 URL）
-  → WebView: window.WardrobeTryOn.setState(json)
-      → BodyFactory.create：拟合（缓存）→ 缩放落地 → 放低手臂
-      → buildOutfit：按层次生成衣物（内衣 → 下装/鞋 → 上装/连衣裙 → 外套 → 帽子）
-  ← AndroidTryOn.onRendered / onError / onSnapshot
+模特（BodyProfile）：身材数据 + 外貌描述 + 正/侧/背三张底图
+  预置模特 → [生成模特] 文生图得到正面 → [生成侧/背面] 以正面为参考生成侧面、背面
+  用户照片 → [照片预处理] 处理成标准站姿、基础衣着、纯色背景的正面全身照（也可直接使用）→ 同上生成侧面、背面
+
+试穿（TryOnGenerator）：
+  正面：图1=模特正面底图，图2…=衣物照片（按 AI 识别的 bbox 裁剪）→ 正面试穿图
+  侧面 / 背面（并行）：图1=对应视角底图（缺失时用正面并要求转身），衣物照片，最后一张=正面试穿结果（保持细节一致）
+  → 保存为搭配（Outfit）的三视图，第一张图生成后即入库，失败的视角单独提示
 ```
 
-- 网页与衣物照片都通过 `WebViewAssetLoader` 以 `https://appassets.androidplatform.net/` 同源加载，canvas 读取照片像素不会被跨域限制。
-- 版型参数（类型、袖长、松紧、长度）优先取用户在衣物编辑页的设置，其次取类别默认版型，最后取 AI 标签（`TryOnResolver`）。
-- 人体拟合约 0.1～0.2 秒、生成整套衣物约 0.1 秒；同一人体尺寸的拟合结果会缓存。
-- 详细实现见 [tryon-web/README.md](../tryon-web/README.md)。
+- 参考图数量按模型上限保守取值（通义千问图像编辑、万相、Gemini 2.5 Flash Image 为 3 张，Seedream 与 gpt-image 为 10 张），
+  超出时把多出来的衣物拼成一张网格图，提示词中按“从左到右、从上到下”逐件说明。
+- 生成任务运行在应用级协程中（`ModelImageGenerator`、`TryOnGenerator`），离开页面不会中断已经付费的请求；超时时间至少 180 秒，
+  只对限流与 5xx 重试一次，超时不重试（可能已在服务端生成并计费）。
+- 提示词：图像任务没有 system 角色，模板只用 user 段；GPT / Gemini / 开源模型用英文，国产模型用中文，参考图按“图1、图2…”编号说明用途。
 
 ## 扩展指南
 
@@ -95,5 +115,7 @@ TryOnViewModel（人体模型 + 各槽位衣物）
 | 新增/调整默认提示词 | `core/ai/.../prompt/DefaultPrompts.kt`（用户修改的版本存数据库，不受影响） |
 | 新增模型家族识别规则 | `core/model/.../AiConfig.kt` 中 `ModelFamily` 的规则 |
 | 新增同步后端 | 实现 `core/sync` 的 `RemoteStorage`，在 `SyncBackendType` 与 `RemoteStorageFactory` 中注册，补充设置界面 |
-| 新增衣物版型 | `core/model/.../TryOn.kt` 的 `GarmentType`，以及 `tryon-web/src/garments/` 中对应的构建函数 |
-| 更新人体数据 | 重新运行 `tryon-web/tools/bake_body.py` 并 `npm run build` |
+| 新增图像生成接口 | `ApiFormat` 增加格式，`core/ai/.../image/ImageFormatAdapters.kt` 实现适配器，`EndpointResolver.imageEndpoint` 补充地址规则 |
+| 调整试穿/模特提示词 | `core/ai/.../prompt/ImagePrompts.kt`（用户修改的版本存数据库，不受影响） |
+| 新增试穿位置 | `core/model/.../TryOn.kt` 的 `GarmentType` / `TryOnSlot`，以及 `TryOnUiState.SLOTS` |
+| 新增预置模特 | `core/domain/.../ModelPresets.kt` |

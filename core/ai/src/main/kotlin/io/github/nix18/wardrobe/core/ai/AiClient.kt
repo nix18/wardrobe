@@ -82,17 +82,18 @@ class AiClient(
         }
     }
 
-    /** 获取模型列表（OpenAI / Anthropic 均为 GET .../models，返回 data[].id） */
+    /** 获取模型列表（OpenAI / Anthropic 均为 GET .../models，返回 data[].id；Gemini 返回 models[].name）。图像服务也可使用 */
     suspend fun listModels(): List<String> {
-        validateConfig(requireModel = false)
+        EndpointResolver.validate(config.baseUrl)?.let { throw AiException(AiException.Kind.CONFIG, it) }
         val url = EndpointResolver.modelsEndpoint(config.baseUrl, config.apiFormat)
+            ?: throw AiException(AiException.Kind.UNSUPPORTED, "该接口没有模型列表，请参考服务商文档手动填写模型名")
         val request = Request.Builder().url(url).get().applyHeaders().build()
         val body = send(request)
         val root = parseRoot(body)
         val data = root["data"].asArrayOrNull() ?: root["models"].asArrayOrNull()
             ?: throw AiException(AiException.Kind.PARSE, "无法识别的模型列表格式")
         return data.mapNotNull { el ->
-            el.asObjectOrNull()?.firstOf("id", "name", "model").asStringOrNull() ?: el.asStringOrNull()
+            (el.asObjectOrNull()?.firstOf("id", "name", "model").asStringOrNull() ?: el.asStringOrNull())?.removePrefix("models/")
         }.distinct().sorted()
     }
 
@@ -152,32 +153,14 @@ class AiClient(
         return root
     }
 
-    private fun Request.Builder.applyHeaders(): Request.Builder = apply {
-        val key = config.apiKey.trim()
-        val style = when (config.authStyle) {
-            AuthStyle.AUTO -> if (config.apiFormat == ApiFormat.ANTHROPIC_MESSAGES) AuthStyle.X_API_KEY else AuthStyle.BEARER
-            else -> config.authStyle
-        }
-        if (key.isNotEmpty()) {
-            when (style) {
-                AuthStyle.BEARER -> header("Authorization", "Bearer $key")
-                AuthStyle.X_API_KEY -> header("x-api-key", key)
-                AuthStyle.API_KEY_HEADER -> header("api-key", key)
-                AuthStyle.NONE, AuthStyle.AUTO -> Unit
-            }
-        }
-        if (config.apiFormat == ApiFormat.ANTHROPIC_MESSAGES) {
-            header("anthropic-version", AnthropicMessagesAdapter.API_VERSION)
-        }
-        header("Accept", "application/json")
-        config.extraHeaders.forEach { (name, value) ->
-            if (name.isNotBlank()) header(name.trim(), value.trim())
-        }
-    }
+    private fun Request.Builder.applyHeaders(): Request.Builder = applyAuthHeaders(config)
 
-    private fun validateConfig(requireModel: Boolean = true) {
+    private fun validateConfig() {
         EndpointResolver.validate(config.baseUrl)?.let { throw AiException(AiException.Kind.CONFIG, it) }
-        if (requireModel && config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "请填写模型名")
+        if (config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "请填写模型名")
+        if (config.apiFormat.generatesImages) {
+            throw AiException(AiException.Kind.CONFIG, "“${config.name}”是图像生成服务，不能用于对话类任务，请在“任务分配”中更换")
+        }
     }
 
     companion object {
@@ -208,6 +191,33 @@ class AiClient(
             }
             return JsonObject(result)
         }
+    }
+}
+
+/**
+ * 写入鉴权头、Accept 与用户自定义请求头。自动模式下：Anthropic 用 x-api-key，Gemini 原生接口用 x-goog-api-key，其余用 Bearer。
+ */
+internal fun Request.Builder.applyAuthHeaders(config: AiProviderConfig): Request.Builder = apply {
+    val key = config.apiKey.trim()
+    if (key.isNotEmpty()) {
+        when (config.authStyle) {
+            AuthStyle.AUTO -> when (config.apiFormat) {
+                ApiFormat.ANTHROPIC_MESSAGES -> header("x-api-key", key)
+                ApiFormat.GEMINI_IMAGE -> header("x-goog-api-key", key)
+                else -> header("Authorization", "Bearer $key")
+            }
+            AuthStyle.BEARER -> header("Authorization", "Bearer $key")
+            AuthStyle.X_API_KEY -> header("x-api-key", key)
+            AuthStyle.API_KEY_HEADER -> header("api-key", key)
+            AuthStyle.NONE -> Unit
+        }
+    }
+    if (config.apiFormat == ApiFormat.ANTHROPIC_MESSAGES) {
+        header("anthropic-version", AnthropicMessagesAdapter.API_VERSION)
+    }
+    header("Accept", "application/json")
+    config.extraHeaders.forEach { (name, value) ->
+        if (name.isNotBlank()) header(name.trim(), value.trim())
     }
 }
 

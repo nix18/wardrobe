@@ -17,7 +17,7 @@
     <string name="settings_categories">类别</string>
     <string name="settings_styles">风格</string>
     <string name="settings_locations">存放位置</string>
-    <string name="settings_bodies">人体模型</string>
+    <string name="settings_bodies">模特</string>
     <string name="settings_count">%1$d 项</string>
     <string name="settings_sync">云同步与备份</string>
     <string name="settings_sync_off">未开启 · 支持 WebDAV / FTP，以及本地备份</string>
@@ -31,7 +31,9 @@
     <string name="provider_edit">编辑服务</string>
     <string name="provider_empty_title">还没有 AI 服务</string>
     <string name="provider_empty_message">添加一个支持图片输入的模型（如 GPT、Claude、通义千问 VL、豆包、GLM-V、DeepSeek 等），用于识别衣物标签与查重。</string>
-    <string name="provider_list_hint">第一个服务为默认服务；可以在“识别、查重与检索”中为不同任务指定不同的服务。</string>
+    <string name="provider_list_hint">对话服务用于识图打标、查重与搜索，第一个为默认；图像生成服务用于 AI 试穿与生成模特。可以在“识别、查重与检索 › 任务分配”中为每个任务指定服务。</string>
+    <string name="provider_section_chat">对话服务</string>
+    <string name="provider_section_image">图像生成服务</string>
     <string name="provider_default">默认</string>
     <string name="provider_vision">识图</string>
     <string name="provider_key_missing">API Key 为空或已失效，请重新填写</string>
@@ -68,4 +70,8 @@
     <string name="provider_extra_body_hint">深度合并进请求体；值为 null 表示删除该字段</string>
     <string name="provider_test">测试连接</string>
     <string name="provider_test_ok">连接成功（%1$d ms）：%2$s</string>
+    <string name="provider_test_image">生成测试图片</string>
+    <string name="provider_test_image_hint">会实际生成一张图片，可能产生一次生图费用</string>
+    <string name="provider_test_image_ok">生成成功（%1$d ms）</string>
+    <string name="provider_image_hint">图像生成服务会把模特底图与衣物照片作为参考图发送；生图通常需要 10～60 秒，超时时间至少按 180 秒计算。</string>
 </resources>

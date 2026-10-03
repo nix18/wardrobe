@@ -1,11 +1,5 @@
 package io.github.nix18.wardrobe.ui.tryon
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.util.Base64
-import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,282 +9,256 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.data.tryon.StepState
+import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.LocalImage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
+import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.SectionHeader
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun TryOnScreen(
-    onManageBodies: () -> Unit,
-    onEditBody: (String) -> Unit,
+    onManageModels: () -> Unit,
+    onEditModel: (String) -> Unit,
+    onOpenOutfit: (String) -> Unit,
     onOpenWardrobe: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     viewModel: TryOnViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val controller = remember { TryOnController() }
+    val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snapshotFailed = stringResource(R.string.tryon_snapshot_failed)
-    val shareTitle = stringResource(R.string.tryon_share_title)
-
-    DisposableEffect(controller) {
-        controller.onSnapshot = { dataUrl ->
-            scope.launch {
-                val ok = runCatching { shareSnapshot(context, dataUrl, shareTitle) }.getOrDefault(false)
-                if (!ok) Toast.makeText(context, snapshotFailed, Toast.LENGTH_SHORT).show()
-            }
-        }
-        onDispose { controller.onSnapshot = null }
-    }
-
-    // 人体或衣物变化时同步给网页（网页端会缓存已拟合的人体与已生成的衣物，只重建变化部分）
-    val background = MaterialTheme.colorScheme.surfaceContainerLowest.toArgb()
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val profile = state.profile
-    val worn = state.worn
-    LaunchedEffect(profile, worn, background, dark) {
-        if (profile != null) {
-            controller.setState(TryOnSceneJson.build(profile, worn, background, dark, state.autoRotate))
-        }
-    }
+    LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    BodySelector(
-                        state = state,
-                        onSelect = viewModel::selectProfile,
-                        onManage = onManageBodies,
-                    )
-                },
+                title = { Text(stringResource(R.string.tryon_title)) },
                 actions = {
-                    IconToggleButton(
-                        checked = state.autoRotate,
-                        onCheckedChange = { on ->
-                            viewModel.setAutoRotate(on)
-                            controller.setAutoRotate(on)
-                        },
-                    ) {
-                        AppIcon(R.drawable.ic_3d_rotation, stringResource(R.string.tryon_auto_rotate))
+                    IconButton(onClick = onManageModels) {
+                        AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))
                     }
-                    IconButton(onClick = controller::snapshot, enabled = controller.status == TryOnStatus.Ready) {
-                        AppIcon(R.drawable.ic_photo_camera, stringResource(R.string.tryon_snapshot))
-                    }
-                    OverflowMenu(
-                        canEditBody = profile != null,
-                        canTakeOff = worn.isNotEmpty(),
-                        onManage = onManageBodies,
-                        onEditBody = { profile?.let { onEditBody(it.id) } },
-                        onTakeOffAll = viewModel::takeOffAll,
-                    )
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-            ) {
-                TryOnWebView(controller, Modifier.fillMaxSize())
-                SceneOverlay(controller, wornCount = worn.size, onView = controller::setView)
-            }
-            HorizontalDivider()
-            GarmentPicker(
-                state = state,
-                onSlot = viewModel::selectSlot,
-                onToggle = viewModel::toggle,
-                onTakeOff = viewModel::takeOff,
-                onOpenWardrobe = onOpenWardrobe,
-            )
-        }
-    }
-}
-
-@Composable
-private fun BodySelector(state: TryOnUiState, onSelect: (String) -> Unit, onManage: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val profile = state.profile
-    Box {
-        TextButton(onClick = { expanded = true }) {
-            Column {
-                Text(
-                    profile?.name ?: stringResource(R.string.tryon_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (profile != null) {
-                    Text(
-                        stringResource(R.string.body_summary, profile.gender.label, profile.heightCm.format(), profile.weightKg.format()),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 32.dp),
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            if (!state.hasImageProvider) {
+                item(key = "provider") {
+                    NoticeCard(
+                        text = stringResource(R.string.body_need_image_provider),
+                        icon = R.drawable.ic_warning,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
                     )
                 }
             }
-            AppIcon(R.drawable.ic_expand_more, stringResource(R.string.tryon_body), size = 20.dp)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            state.profiles.forEach { p ->
-                DropdownMenuItem(
-                    text = { Text(p.name) },
-                    onClick = {
-                        expanded = false
-                        onSelect(p.id)
-                    },
-                    trailingIcon = { if (p.id == profile?.id) AppIcon(R.drawable.ic_check, null) },
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.tryon_manage_bodies)) },
-                leadingIcon = { AppIcon(R.drawable.ic_tune, null) },
-                onClick = {
-                    expanded = false
-                    onManage()
-                },
-            )
-        }
-    }
-}
 
-@Composable
-private fun OverflowMenu(
-    canEditBody: Boolean,
-    canTakeOff: Boolean,
-    onManage: () -> Unit,
-    onEditBody: () -> Unit,
-    onTakeOffAll: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }) {
-        AppIcon(R.drawable.ic_more_vert, stringResource(R.string.action_more))
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.tryon_edit_body)) },
-                enabled = canEditBody,
-                onClick = { expanded = false; onEditBody() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.tryon_manage_bodies)) },
-                onClick = { expanded = false; onManage() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.tryon_take_off_all)) },
-                enabled = canTakeOff,
-                onClick = { expanded = false; onTakeOffAll() },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SceneOverlay(controller: TryOnController, wornCount: Int, onView: (String) -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        when (val status = controller.status) {
-            TryOnStatus.Loading -> Column(
-                Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.tryon_loading), style = MaterialTheme.typography.bodyMedium)
-            }
-            is TryOnStatus.Error -> Text(
-                stringResource(R.string.tryon_webgl_error, status.message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(32.dp),
-            )
-            TryOnStatus.Ready -> if (controller.busy) {
-                CircularProgressIndicator(
-                    Modifier.align(Alignment.TopEnd).padding(16.dp).size(24.dp),
-                    strokeWidth = 2.dp,
-                )
-            }
-        }
-        if (controller.status == TryOnStatus.Ready) {
-            Row(
-                Modifier.align(Alignment.BottomStart).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf(
-                    "front" to R.string.tryon_view_front,
-                    "side" to R.string.tryon_view_side,
-                    "back" to R.string.tryon_view_back,
-                ).forEach { (view, label) ->
-                    Surface(
-                        onClick = { onView(view) },
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
-                    ) {
-                        Text(
-                            stringResource(label),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            item(key = "models") {
+                Column {
+                    SectionHeader(stringResource(R.string.tryon_model)) {
+                        TextButton(onClick = onManageModels) { Text(stringResource(R.string.tryon_manage_models)) }
+                    }
+                    ModelRow(state = state, onSelect = viewModel::selectModel, onManage = onManageModels)
+                    val model = state.model
+                    if (model != null && model.frontImage == null && state.modelJobs[model.id]?.running != true) {
+                        NoticeCard(
+                            text = stringResource(R.string.tryon_need_model_image),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                            action = { TextButton(onClick = { onEditModel(model.id) }) { Text(stringResource(R.string.tryon_model_generate)) } },
                         )
                     }
                 }
             }
-            if (wornCount > 0) {
+
+            item(key = "garments") {
+                Column {
+                    SectionHeader(
+                        stringResource(R.string.tryon_garments) +
+                            if (state.worn.isNotEmpty()) " · " + stringResource(R.string.tryon_wearing, state.worn.size) else "",
+                    ) {
+                        if (state.worn.isNotEmpty()) {
+                            TextButton(onClick = viewModel::takeOffAll) { Text(stringResource(R.string.action_clear)) }
+                        }
+                    }
+                    GarmentPicker(
+                        state = state,
+                        onSlot = viewModel::selectSlot,
+                        onToggle = viewModel::toggle,
+                        onTakeOff = viewModel::takeOff,
+                        onOpenWardrobe = onOpenWardrobe,
+                    )
+                }
+            }
+
+            item(key = "options") {
+                Column {
+                    SectionHeader(stringResource(R.string.tryon_views))
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TryOnView.entries.forEach { view ->
+                            FilterChip(
+                                selected = view in state.views,
+                                onClick = { viewModel.toggleView(view) },
+                                label = { Text(stringResource(view.labelRes())) },
+                                leadingIcon = if (view in state.views) {
+                                    { AppIcon(R.drawable.ic_check, null, size = 18.dp) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = state.note,
+                        onValueChange = viewModel::setNote,
+                        label = { Text(stringResource(R.string.tryon_note)) },
+                        placeholder = { Text(stringResource(R.string.tryon_note_placeholder)) },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                    Button(
+                        onClick = viewModel::generate,
+                        enabled = state.canGenerate,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    ) {
+                        AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.tryon_generate))
+                    }
+                    if (state.views.isNotEmpty()) {
+                        val rounds = (if (TryOnView.FRONT in state.views) 1 else 0) + (if ((state.views - TryOnView.FRONT).isNotEmpty()) 1 else 0)
+                        Text(
+                            stringResource(R.string.tryon_generate_cost, state.views.size, rounds * 15, rounds * 60),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            state.job?.let { job ->
+                item(key = "job") {
+                    JobCard(
+                        job = job,
+                        onCancel = viewModel::cancelJob,
+                        onDismiss = viewModel::dismissJob,
+                        onOpen = { job.outfitId?.let(onOpenOutfit) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
+            item(key = "history_header") { SectionHeader(stringResource(R.string.tryon_history)) }
+            if (state.history.isEmpty()) {
+                item(key = "history_empty") {
+                    Text(
+                        stringResource(R.string.tryon_history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            } else {
+                items(state.history.chunked(HISTORY_COLUMNS), key = { row -> row.first().id }) { row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        row.forEach { outfit ->
+                            HistoryTile(outfit, onClick = { onOpenOutfit(outfit.id) }, modifier = Modifier.weight(1f))
+                        }
+                        repeat(HISTORY_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val HISTORY_COLUMNS = 3
+
+@Composable
+private fun ModelRow(state: TryOnUiState, onSelect: (String) -> Unit, onManage: () -> Unit) {
+    val selectedId = state.model?.id
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(state.models, key = { it.id }) { profile ->
+            ModelTile(
+                profile = profile,
+                generating = state.modelJobs[profile.id]?.running == true,
+                selected = profile.id == selectedId,
+                onClick = { onSelect(profile.id) },
+            )
+        }
+        item(key = "manage") {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f)
+                        .clip(MaterialTheme.shapes.medium)
+                        .border(selectionBorder(false), MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(onClick = onManage),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(R.drawable.ic_person_add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
-                    stringResource(R.string.tryon_wearing, wornCount),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    stringResource(R.string.tryon_manage_models),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
@@ -305,67 +273,57 @@ private fun GarmentPicker(
     onTakeOff: (TryOnSlot) -> Unit,
     onOpenWardrobe: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            if (!state.loading && state.garments.isEmpty()) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(R.string.tryon_no_garments_title), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        stringResource(R.string.tryon_no_garments_message),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FilledTonalButton(onClick = onOpenWardrobe) { Text(stringResource(R.string.tryon_go_wardrobe)) }
-                }
-                return@Column
-            }
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(TryOnUiState.SLOTS, key = { it.name }) { slot ->
-                    val count = state.garmentsFor(slot).size
-                    FilterChip(
-                        selected = slot == state.slot,
-                        onClick = { onSlot(slot) },
-                        label = { Text(if (count > 0) "${slot.label} $count" else slot.label) },
-                        leadingIcon = if (state.selection.containsKey(slot)) {
-                            { AppIcon(R.drawable.ic_check, null, size = 18.dp) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
+    if (!state.loading && state.garments.isEmpty()) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(stringResource(R.string.tryon_no_garments_title), style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.tryon_no_garments_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.height(8.dp))
-            val items = state.garmentsFor(state.slot)
-            if (items.isEmpty()) {
-                Text(
-                    stringResource(R.string.tryon_slot_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 30.dp),
-                )
-            } else {
-                val selectedId = state.selection[state.slot]
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item(key = "none") {
-                        TakeOffTile(selected = selectedId == null, onClick = { onTakeOff(state.slot) })
-                    }
-                    items(items, key = { it.id }) { garment ->
-                        GarmentTile(garment, selected = garment.id == selectedId, onClick = { onToggle(garment) })
-                    }
-                }
-            }
+            FilledTonalButton(onClick = onOpenWardrobe) { Text(stringResource(R.string.tryon_go_wardrobe)) }
+        }
+        return
+    }
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(TryOnUiState.SLOTS, key = { it.name }) { slot ->
+            val count = state.garmentsFor(slot).size
+            FilterChip(
+                selected = slot == state.slot,
+                onClick = { onSlot(slot) },
+                label = { Text(if (count > 0) "${slot.label} $count" else slot.label) },
+                leadingIcon = if (state.selection.containsKey(slot)) {
+                    { AppIcon(R.drawable.ic_check, null, size = 18.dp) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    val items = state.garmentsFor(state.slot)
+    if (items.isEmpty()) {
+        Text(
+            stringResource(R.string.tryon_slot_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 30.dp),
+        )
+        return
+    }
+    val selectedId = state.selection[state.slot]
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "none") {
+            TakeOffTile(selected = selectedId == null, onClick = { onTakeOff(state.slot) })
+        }
+        items(items, key = { it.id }) { garment ->
+            GarmentTile(garment, selected = garment.id == selectedId, onClick = { onToggle(garment) })
         }
     }
 }
@@ -418,31 +376,66 @@ private fun GarmentTile(garment: WearableGarment, selected: Boolean, onClick: ()
 }
 
 @Composable
-private fun selectionBorder(selected: Boolean) = if (selected) {
-    BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
-} else {
-    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+private fun JobCard(
+    job: TryOnJob,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val done = job.views.values.count { it == StepState.Done }
+    val title = when {
+        job.running -> R.string.tryon_progress_running
+        job.error != null || done == 0 -> R.string.tryon_progress_failed
+        job.failedCount > 0 -> R.string.tryon_progress_partial
+        else -> R.string.tryon_progress_done
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (job.running) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            }
+            ViewProgressRows(job)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
+                if (job.running) {
+                    TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+                } else {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+                }
+                if (job.outfitId != null) {
+                    FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.tryon_view_result)) }
+                }
+            }
+        }
+    }
 }
 
-/** 保存截图到缓存目录并调起系统分享 */
-private suspend fun shareSnapshot(context: Context, dataUrl: String, title: String): Boolean {
-    val file = withContext(Dispatchers.IO) {
-        val base64 = dataUrl.substringAfter("base64,", missingDelimiterValue = "")
-        if (base64.isEmpty()) return@withContext null
-        val bytes = Base64.decode(base64, Base64.DEFAULT)
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        File(dir, "tryon_${System.currentTimeMillis()}.jpg").apply { writeBytes(bytes) }
-    } ?: return false
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "image/jpeg"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    return try {
-        context.startActivity(Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (e: ActivityNotFoundException) {
-        false
+@Composable
+private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
+        GeneratedImage(
+            path = outfit.views.firstOrNull()?.let(outfit::image),
+            modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(MaterialTheme.shapes.medium),
+        )
+        Text(
+            outfit.name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            format.format(Date(outfit.createdAt)) + " · " + outfit.views.joinToString("") { it.label.take(1) },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

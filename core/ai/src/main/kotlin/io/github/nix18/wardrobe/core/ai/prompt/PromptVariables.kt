@@ -30,7 +30,7 @@ object PromptVariables {
             CATEGORIES to "用户的衣物类别列表（顿号分隔）",
             STYLES to "用户的风格列表",
             DIMENSIONS to "标签维度及常用词（多行）",
-            GARMENT_TYPES to "3D 试穿版型可选值",
+            GARMENT_TYPES to "试穿类别可选值",
             JSON_EXAMPLE to "输出 JSON 示例",
             HINT to "用户补充说明（可能为空）",
         ),
@@ -44,7 +44,7 @@ object PromptVariables {
             STYLES to "用户的风格列表",
             DIMENSIONS to "标签维度及常用词",
         ),
-    )
+    ) + ImagePrompts.documentation
 
     fun forAnalyze(context: TaxonomyContext, hint: String?): Map<String, String> = mapOf(
         CATEGORIES to context.categories.joinOrNone(),

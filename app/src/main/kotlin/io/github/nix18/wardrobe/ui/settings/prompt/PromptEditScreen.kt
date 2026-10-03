@@ -41,14 +41,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptVariables
 import io.github.nix18.wardrobe.core.ai.prompt.TaxonomyContext
 import io.github.nix18.wardrobe.core.ai.prompt.TemplateRenderer
+import io.github.nix18.wardrobe.core.domain.ModelPresets
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.PromptTemplate
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.repo.PromptRepository
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -120,16 +124,40 @@ class PromptEditViewModel @Inject constructor(
     /** 用示例数据渲染，便于检查变量替换效果 */
     fun preview(): String {
         val s = _state.value
+        if (task.generatesImage) return previewImagePrompt(s)
         val vars = when (task) {
             AiTask.ANALYZE -> PromptVariables.forAnalyze(s.context, "（示例）这件是去年在商场买的")
             AiTask.COMPARE -> PromptVariables.forCompare(
                 PromptVariables.describe("白色纯棉T恤", "上衣", listOf("休闲"), GarmentTags.of(TagDimension.COLOR to listOf("白色"))),
                 PromptVariables.describe("米白色短袖T恤", "上衣", listOf("简约"), GarmentTags.of(TagDimension.COLOR to listOf("米白色"))),
             )
-            AiTask.PARSE_QUERY -> PromptVariables.forQuery("适合夏天约会的白色上衣", s.context)
+            else -> PromptVariables.forQuery("适合夏天约会的白色上衣", s.context)
         }
         return "【System】\n" + TemplateRenderer.render(s.system, vars) + "\n\n【User】\n" + TemplateRenderer.render(s.user, vars)
     }
+}
+
+/** 图像任务的预览：用示例模特与衣物渲染，system 与 user 合并为一段 */
+private fun PromptEditViewModel.previewImagePrompt(s: PromptEditUiState): String {
+    val english = ImagePrompts.isEnglish(family)
+    val sample = ModelPresets.toProfile(ModelPresets.all.first())
+    val vars = when (task) {
+        AiTask.TRY_ON -> ImagePrompts.forTryOn(
+            view = TryOnView.SIDE,
+            baseView = TryOnView.SIDE,
+            garments = listOf(
+                ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "白色短款夹克，棉"))),
+                ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "浅蓝色直筒牛仔裤"))),
+            ),
+            hasReference = true,
+            note = "（示例）外套敞开穿",
+            english = english,
+        )
+        AiTask.MODEL_CREATE -> ImagePrompts.forModelCreate(sample, "", english)
+        AiTask.MODEL_CLEANUP -> ImagePrompts.forModelCleanup(sample, "", english)
+        else -> ImagePrompts.forModelView(TryOnView.BACK, "", english)
+    }
+    return ImagePrompts.render(PromptTemplate(s.system, s.user), vars)
 }
 
 @Composable
@@ -202,9 +230,9 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
             OutlinedTextField(
                 value = state.system,
                 onValueChange = viewModel::setSystem,
-                label = { Text(stringResource(R.string.prompt_system)) },
+                label = { Text(stringResource(if (viewModel.task.generatesImage) R.string.prompt_system_image else R.string.prompt_system)) },
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                minLines = 3,
+                minLines = if (viewModel.task.generatesImage) 1 else 3,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(

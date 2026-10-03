@@ -28,7 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 把数据库实体与同步记录互相转换。参与同步的数据：分类、衣物、图片、人体模型、搭配。
+ * 把数据库实体与同步记录互相转换。参与同步的数据：分类、衣物、图片、模特（含三视图底图）、搭配（含试穿图）。
  * AI 服务配置与提示词含密钥/个人偏好，不参与同步。
  * 图片原图作为 blob 传输（名称为 `<图片id>.jpg`），缩略图在本地重新生成。
  */
@@ -59,6 +59,15 @@ class RoomSyncSource @Inject constructor(
         val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer())
         val garments = byType[TYPE_GARMENT].decodeAll(Garment.serializer())
 
+        // 模特、搭配被其他设备修改或删除后，本地不再引用的图片文件
+        val staleFiles = bodies.flatMap { incoming ->
+            val local = bodyDao.get(incoming.id)?.toDomain() ?: return@flatMap emptyList()
+            local.imageFiles - if (incoming.deletedAt == null) incoming.imageFiles.toSet() else emptySet()
+        } + outfits.flatMap { incoming ->
+            val local = outfitDao.get(incoming.id)?.toDomain() ?: return@flatMap emptyList()
+            local.imageFiles - if (incoming.deletedAt == null) incoming.imageFiles.toSet() else emptySet()
+        }
+
         db.withTransaction {
             if (taxonomyItems.isNotEmpty()) taxonomyDao.upsertAll(taxonomyItems.map { it.toEntity() })
             if (bodies.isNotEmpty()) bodyDao.upsertAll(bodies.map { it.toEntity() })
@@ -76,14 +85,24 @@ class RoomSyncSource @Inject constructor(
         }
         // 其他设备删除的图片，本地文件也一并清理
         imageStore.delete(images.filter { it.deletedAt != null }.flatMap { listOf(it.fileName, it.thumbName) })
+        imageStore.deleteWithThumbs(staleFiles)
     }
 
     override suspend fun localBlobNames(): Set<String> =
         imageStore.listOriginals().map { it.substringAfterLast('/') }.toSet()
 
     override fun referencedBlobNames(records: List<SyncRecord>): Set<String> = records
-        .filter { it.type == TYPE_IMAGE && it.deletedAt == null }
-        .mapNotNull { (it.payload as? JsonObject)?.get("fileName")?.jsonPrimitive?.contentOrNull }
+        .filter { it.deletedAt == null }
+        .flatMap { record ->
+            val fields = when (record.type) {
+                TYPE_IMAGE -> listOf("fileName")
+                TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage")
+                TYPE_OUTFIT -> listOf("frontImage", "sideImage", "backImage")
+                else -> emptyList()
+            }
+            val payload = record.payload as? JsonObject ?: return@flatMap emptyList()
+            fields.mapNotNull { payload[it]?.jsonPrimitive?.contentOrNull }
+        }
         .map { it.substringAfterLast('/') }
         .toSet()
 
@@ -96,6 +115,9 @@ class RoomSyncSource @Inject constructor(
         garmentDao.getAllImagesIncludingDeleted()
             .filter { it.deletedAt == null }
             .forEach { imageStore.ensureThumbnail(it.fileName, it.thumbName) }
+        val generated = bodyDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles } +
+            outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
+        generated.forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }
     }
 
     private fun blobPath(name: String): String {

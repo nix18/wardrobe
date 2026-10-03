@@ -49,6 +49,9 @@ interface BodyProfileDao {
     @Query("SELECT * FROM body_profiles WHERE id = :id")
     suspend fun get(id: String): BodyProfileEntity?
 
+    @Query("SELECT * FROM body_profiles WHERE id = :id")
+    fun observe(id: String): Flow<BodyProfileEntity?>
+
     @Query("SELECT COUNT(*) FROM body_profiles")
     suspend fun countAll(): Int
 
@@ -67,8 +70,14 @@ interface BodyProfileDao {
 
 @Dao
 interface OutfitDao {
-    @Query("SELECT * FROM outfits WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM outfits WHERE deletedAt IS NULL ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<OutfitEntity>>
+
+    @Query("SELECT * FROM outfits WHERE id = :id")
+    fun observe(id: String): Flow<OutfitEntity?>
+
+    @Query("SELECT * FROM outfits WHERE id = :id")
+    suspend fun get(id: String): OutfitEntity?
 
     @Query("SELECT * FROM outfits")
     suspend fun getAllIncludingDeleted(): List<OutfitEntity>

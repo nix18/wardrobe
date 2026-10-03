@@ -1,0 +1,361 @@
+package io.github.nix18.wardrobe.core.ai.prompt
+
+import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.ModelFamily
+import io.github.nix18.wardrobe.core.model.PromptTemplate
+import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.TryOnView
+import java.util.Locale
+
+/**
+ * 图像生成任务（AI 试穿、生成模特）的内置提示词与变量。
+ *
+ * 图像模型没有 system 角色，模板只使用 user 段；用户若填写了 system，会拼接在前面一起发送。
+ * GPT / Gemini / 开源模型（FLUX 等）用英文，国产模型（Seedream、通义千问图像、万相）用中文。
+ * 参考图按发送顺序称为“图1、图2…”（英文为 Image 1、Image 2…），与各家多图编辑模型的文档写法一致。
+ */
+object ImagePrompts {
+
+    const val VIEW = "view"
+    const val VIEW_RULE = "view_rule"
+    const val IMAGES = "images"
+    const val PERSON = "person"
+    const val BODY = "body"
+    const val NOTE = "note"
+
+    val documentation: Map<AiTask, List<Pair<String, String>>> = mapOf(
+        AiTask.TRY_ON to listOf(
+            VIEW to "要生成的视角（正面/侧面/背面）",
+            VIEW_RULE to "该视角的具体要求",
+            IMAGES to "参考图清单（图1 为模特，其后为衣物）",
+            NOTE to "用户补充要求（可能为空）",
+        ),
+        AiTask.MODEL_CREATE to listOf(
+            PERSON to "模特性别与外貌描述",
+            BODY to "身高体重三围等身材描述",
+            NOTE to "用户补充要求（可能为空）",
+        ),
+        AiTask.MODEL_CLEANUP to listOf(
+            PERSON to "模特性别与外貌描述",
+            BODY to "身材描述（仅供参考）",
+            NOTE to "用户补充要求（可能为空）",
+        ),
+        AiTask.MODEL_VIEWS to listOf(
+            VIEW to "要生成的视角（侧面/背面）",
+            VIEW_RULE to "该视角的姿势要求",
+            NOTE to "用户补充要求（可能为空）",
+        ),
+    )
+
+    fun isEnglish(family: ModelFamily): Boolean =
+        family == ModelFamily.GPT || family == ModelFamily.GEMINI || family == ModelFamily.CLAUDE || family == ModelFamily.OPEN_SOURCE
+
+    fun template(family: ModelFamily, task: AiTask): PromptTemplate {
+        val en = isEnglish(family)
+        val user = when (task) {
+            AiTask.TRY_ON -> if (en) EN_TRY_ON else ZH_TRY_ON
+            AiTask.MODEL_CREATE -> if (en) EN_MODEL_CREATE else ZH_MODEL_CREATE
+            AiTask.MODEL_CLEANUP -> if (en) EN_MODEL_CLEANUP else ZH_MODEL_CLEANUP
+            AiTask.MODEL_VIEWS -> if (en) EN_MODEL_VIEWS else ZH_MODEL_VIEWS
+            else -> error("$task 不是图像任务")
+        }
+        return PromptTemplate(system = "", user = user)
+    }
+
+    /** 图像接口只有一段提示词：system（若有）+ user */
+    fun render(template: PromptTemplate, variables: Map<String, String>): String = listOf(template.system, template.user)
+        .map { TemplateRenderer.render(it, variables) }
+        .filter { it.isNotBlank() }
+        .joinToString("\n\n")
+
+    // ---------------------------------------------------------------- 变量
+
+    /** 一张衣物参考图；[items] 多于一件时是拼图，按从左到右、从上到下的顺序排列 */
+    class GarmentImage(val items: List<GarmentInfo>)
+
+    class GarmentInfo(val slot: TryOnSlot, val description: String)
+
+    /**
+     * @param baseView 图1（模特底图）实际的视角；与 [view] 不同时（模特缺少该视角的底图）要求模型自行转身
+     * @param hasReference 最后一张图是否为已生成的正面试穿效果
+     */
+    fun forTryOn(
+        view: TryOnView,
+        baseView: TryOnView,
+        garments: List<GarmentImage>,
+        hasReference: Boolean,
+        note: String,
+        english: Boolean,
+    ): Map<String, String> {
+        val lines = mutableListOf<String>()
+        val label = if (english) "Image" else "图"
+        val sep = if (english) ": " else "："
+        lines += label + (if (english) " 1" else "1") + sep + baseRole(view, baseView, english)
+        var index = 2
+        garments.forEach { image ->
+            val n = if (english) " $index" else "$index"
+            lines += if (image.items.size == 1) {
+                label + n + sep + garmentLine(image.items.single(), english)
+            } else {
+                val intro = if (english) "a collage of ${image.items.size} items, left to right, top to bottom" else "拼图，共 ${image.items.size} 件，按从左到右、从上到下的顺序"
+                label + n + sep + intro + "\n" + image.items.mapIndexed { i, item -> "   ${i + 1}. " + garmentLine(item, english) }.joinToString("\n")
+            }
+            index++
+        }
+        if (hasReference) {
+            val n = if (english) " $index" else "$index"
+            lines += label + n + sep + if (english) {
+                "the same model already wearing these items, front view. Use it only to keep the garment details consistent; do not copy its viewpoint"
+            } else {
+                "同一模特穿着这些衣物的正面效果，只用于保持衣物细节一致，不要照搬它的视角"
+            }
+        }
+        return mapOf(
+            VIEW to viewName(view, english),
+            VIEW_RULE to tryOnViewRule(view, baseView, english),
+            IMAGES to lines.joinToString("\n"),
+            NOTE to noteLine(note, english),
+        )
+    }
+
+    fun forModelCreate(profile: BodyProfile, note: String, english: Boolean): Map<String, String> = mapOf(
+        PERSON to person(profile, english),
+        BODY to body(profile, english),
+        NOTE to noteLine(note, english),
+    )
+
+    fun forModelCleanup(profile: BodyProfile, note: String, english: Boolean): Map<String, String> = mapOf(
+        PERSON to person(profile, english),
+        BODY to body(profile, english),
+        NOTE to noteLine(note, english),
+    )
+
+    fun forModelView(view: TryOnView, note: String, english: Boolean): Map<String, String> = mapOf(
+        VIEW to viewName(view, english),
+        VIEW_RULE to modelViewRule(view, english),
+        NOTE to noteLine(note, english),
+    )
+
+    private fun viewName(view: TryOnView, english: Boolean) = if (english) {
+        when (view) {
+            TryOnView.FRONT -> "front"
+            TryOnView.SIDE -> "side"
+            TryOnView.BACK -> "back"
+        }
+    } else {
+        view.label
+    }
+
+    private fun baseRole(view: TryOnView, baseView: TryOnView, english: Boolean): String = when {
+        view == baseView && english -> "the model (${viewName(view, true)} view, full body). Keep this person's appearance, body and pose"
+        view == baseView -> "模特（${view.label}全身照），保持此人的外貌、身材与姿势"
+        english -> "front full-body photo of the model, for identity and body shape only"
+        else -> "模特的正面全身照，只用于确认人物外貌与身材"
+    }
+
+    private fun garmentLine(item: GarmentInfo, english: Boolean): String =
+        (if (english) slotName(item.slot) else item.slot.label) + (if (english) " — " else "——") + item.description
+
+    private fun slotName(slot: TryOnSlot): String = when (slot) {
+        TryOnSlot.TOP -> "top"
+        TryOnSlot.OUTER -> "outerwear"
+        TryOnSlot.BOTTOM -> "bottoms"
+        TryOnSlot.DRESS -> "dress"
+        TryOnSlot.SHOES -> "shoes"
+        TryOnSlot.HAT -> "hat"
+        TryOnSlot.ACCESSORY -> "accessory"
+        TryOnSlot.NONE -> "item"
+    }
+
+    private fun tryOnViewRule(view: TryOnView, baseView: TryOnView, english: Boolean): String {
+        val turned = view != baseView
+        return if (english) {
+            when (view) {
+                TryOnView.FRONT -> "Front view: the model faces the camera and the front of every garment is fully visible."
+                TryOnView.SIDE -> (if (turned) "Side view: turn the model 90° to the right into a standard profile stance. " else "Side view: keep the profile stance of Image 1. ") +
+                    "Show the side silhouette of the clothes, the sleeves and the side of the trousers or skirt."
+                TryOnView.BACK -> (if (turned) "Back view: turn the model around so their back faces the camera. " else "Back view: keep the back-facing stance of Image 1. ") +
+                    "Show the back of the clothes; infer back details that the references do not show from the style (front prints, text and buttons usually do not appear on the back)."
+            }
+        } else {
+            when (view) {
+                TryOnView.FRONT -> "正面视角：模特面向镜头，完整展示每件衣物的正面。"
+                TryOnView.SIDE -> (if (turned) "侧面视角：把模特转为身体向右转 90 度的标准侧身站姿，" else "侧面视角：保持图1中的侧身站姿，") +
+                    "展示衣物的侧面轮廓、袖子以及裤腿或裙摆的侧面形态。"
+                TryOnView.BACK -> (if (turned) "背面视角：让模特转身背对镜头，" else "背面视角：保持图1中背对镜头的站姿，") +
+                    "展示衣物背面；参考图中看不到的背面细节请按该款式的常见做法合理推断（正面的印花、文字、纽扣一般不会出现在背面）。"
+            }
+        }
+    }
+
+    private fun modelViewRule(view: TryOnView, english: Boolean): String = if (english) {
+        when (view) {
+            TryOnView.FRONT -> "Front view: the person faces the camera, standing naturally."
+            TryOnView.SIDE -> "Side view: the whole body turned 90° to the right in a standard profile stance, arms hanging naturally."
+            TryOnView.BACK -> "Back view: the person stands with their back to the camera (face not visible), arms hanging naturally slightly away from the body."
+        }
+    } else {
+        when (view) {
+            TryOnView.FRONT -> "正面视角：人物面向镜头自然站立。"
+            TryOnView.SIDE -> "侧面视角：人物整个身体向右转 90 度，呈标准侧身站姿，双臂自然下垂。"
+            TryOnView.BACK -> "背面视角：人物转身背对镜头站立，看不到脸部，双臂自然下垂并与身体略微分开。"
+        }
+    }
+
+    fun person(profile: BodyProfile, english: Boolean): String {
+        val appearance = profile.appearance.trim()
+        return if (english) {
+            val gender = when (profile.gender) {
+                BodyGender.FEMALE -> "female model"
+                BodyGender.MALE -> "male model"
+                BodyGender.NEUTRAL -> "model"
+            }
+            "$gender, " + appearance.ifEmpty { defaultAppearance(profile.gender, true) }
+        } else {
+            val gender = when (profile.gender) {
+                BodyGender.FEMALE -> "女性模特"
+                BodyGender.MALE -> "男性模特"
+                BodyGender.NEUTRAL -> "模特"
+            }
+            "$gender，" + appearance.ifEmpty { defaultAppearance(profile.gender, false) }
+        }
+    }
+
+    fun defaultAppearance(gender: BodyGender, english: Boolean): String = when (gender) {
+        BodyGender.FEMALE -> if (english) "an East Asian woman in her mid-20s with long black hair, soft features and natural makeup" else "25 岁左右的东亚女性，黑色长发，五官柔和，自然淡妆"
+        BodyGender.MALE -> if (english) "an East Asian man in his mid-20s with short black hair and clean features" else "25 岁左右的东亚男性，黑色短发，五官干净"
+        BodyGender.NEUTRAL -> if (english) "an East Asian young adult in their mid-20s with short black hair and an androgynous look" else "25 岁左右的东亚青年，黑色短发，中性气质"
+    }
+
+    /** 身材描述：数字 + 按 BMI（中国成人标准）给出的体型词，图像模型对体型词比对数字更敏感 */
+    fun body(profile: BodyProfile, english: Boolean): String {
+        val bmi = profile.bmi
+        val h = profile.heightCm.cm()
+        val w = profile.weightKg.cm()
+        return if (english) {
+            val build = when {
+                bmi < 18.5f -> "slim build"
+                bmi < 24f -> "average, well-proportioned build"
+                bmi < 28f -> "slightly heavy build"
+                else -> "plus-size build"
+            }
+            "height ${h}cm, weight ${w}kg, bust/waist/hip ${profile.bustCm.cm()}/${profile.waistCm.cm()}/${profile.hipCm.cm()}cm, shoulder width ${profile.shoulderCm.cm()}cm, $build"
+        } else {
+            val build = when {
+                bmi < 18.5f -> "体型偏瘦"
+                bmi < 24f -> "体型匀称"
+                bmi < 28f -> "体型微胖"
+                else -> "体型丰满"
+            }
+            "身高 ${h}cm，体重 ${w}kg，胸围 ${profile.bustCm.cm()}cm、腰围 ${profile.waistCm.cm()}cm、臀围 ${profile.hipCm.cm()}cm，肩宽 ${profile.shoulderCm.cm()}cm，$build"
+        }
+    }
+
+    private fun noteLine(note: String, english: Boolean): String {
+        val n = note.trim()
+        if (n.isEmpty()) return ""
+        return if (english) "Additional requirements: $n" else "补充要求：$n"
+    }
+
+    private fun Float.cm(): String = if (this % 1f == 0f) toInt().toString() else String.format(Locale.ROOT, "%.1f", this)
+
+    // ---------------------------------------------------------------- 模板
+
+    private const val ZH_TRY_ON = """虚拟试穿：让图1中的模特换上参考图中的衣物，生成一张{{view}}全身照。
+
+{{images}}
+
+要求：
+1. 保持模特的脸部、发型、肤色、身材比例和姿势不变，背景、光线与画面构图和图1一致，只更换衣物；
+2. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱和阴影与身体姿态相符；
+3. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
+4. 多件衣物按常理层叠穿着（外套在最外层）；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
+5. {{view_rule}}
+6. 头顶到鞋底完整入画，竖版 3:4 构图，写实摄影风格，细节清晰；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
+{{note}}"""
+
+    private const val EN_TRY_ON = """Virtual try-on: dress the model from Image 1 in the clothing from the reference images and produce one full-body {{view}} photo.
+
+{{images}}
+
+Requirements:
+1. Keep the model's face, hairstyle, skin tone, body proportions and pose unchanged, and keep the background, lighting and framing of Image 1. Only change the clothes.
+2. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and shadows that follow the body.
+3. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
+4. Layer multiple items naturally (outerwear on the outside). Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
+5. {{view_rule}}
+6. Show the whole body from head to feet, portrait 3:4, photorealistic with sharp detail. No text, watermark, border or collage; exactly one person in the image.
+{{note}}"""
+
+    private const val ZH_MODEL_CREATE = """生成一张用于虚拟试衣的模特全身照（正面）。
+
+模特：{{person}}
+身材：{{body}}
+
+要求：
+1. 模特面向镜头自然站立，身体挺直，双臂自然下垂并与身体略微分开，双脚与肩同宽，表情自然；
+2. 穿简洁贴身的浅灰色短袖T恤、黑色修身长裤和白色低帮运动鞋，不戴帽子、围巾、包等配饰，方便之后换装；
+3. 纯浅灰色摄影棚背景，柔和均匀的正面光线，画面中没有其他人物和物品；
+4. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，写实摄影风格，细节清晰，不要文字和水印。
+{{note}}"""
+
+    private const val EN_MODEL_CREATE = """Create a full-body front-view photo of a model for virtual try-on.
+
+Model: {{person}}
+Body: {{body}}
+
+Requirements:
+1. The model faces the camera and stands naturally upright, arms hanging slightly away from the body, feet shoulder-width apart, relaxed expression.
+2. Outfit: a plain fitted light-grey short-sleeve T-shirt, slim black trousers and white low-top sneakers; no hat, scarf, bag or other accessories, so the clothes can be swapped later.
+3. Plain light-grey studio background with soft, even front lighting; no other people or objects.
+4. Whole body from head to feet with a small margin, centred, portrait 3:4, photorealistic with sharp detail, no text or watermark.
+{{note}}"""
+
+    private const val ZH_MODEL_CLEANUP = """把图1中的人物处理成一张用于虚拟试衣的干净全身照（正面）。
+
+模特：{{person}}
+参考身材（以照片中人物的实际身材为准）：{{body}}
+
+要求：
+1. 保持人物的脸部特征、发型、肤色和身材比例不变，必须是同一个人；
+2. 改为面向镜头自然站立，身体挺直，双臂自然下垂并与身体略微分开，双脚与肩同宽；
+3. 衣着换成简洁贴身的浅灰色短袖T恤、黑色修身长裤和白色低帮运动鞋，去掉帽子、包、围巾等配饰；
+4. 背景换成纯浅灰色摄影棚背景，柔和均匀的光线，去掉其他人物、物品和文字；
+5. 如果原图只拍到半身或身体被遮挡，按人物的身材比例合理补全为完整全身；
+6. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，写实摄影风格，细节清晰。
+{{note}}"""
+
+    private const val EN_MODEL_CLEANUP = """Turn the person in Image 1 into a clean full-body front-view photo for virtual try-on.
+
+Model: {{person}}
+Reference body (the person's actual figure in the photo takes priority): {{body}}
+
+Requirements:
+1. Keep the person's facial features, hairstyle, skin tone and body proportions; it must clearly be the same person.
+2. Standing naturally upright facing the camera, arms hanging slightly away from the body, feet shoulder-width apart.
+3. Change the outfit to a plain fitted light-grey short-sleeve T-shirt, slim black trousers and white low-top sneakers; remove hats, bags, scarves and other accessories.
+4. Replace the background with a plain light-grey studio backdrop and soft, even lighting; remove other people, objects and text.
+5. If the original shows only part of the body or it is occluded, complete the full body plausibly according to the person's proportions.
+6. Whole body from head to feet with a small margin, centred, portrait 3:4, photorealistic with sharp detail.
+{{note}}"""
+
+    private const val ZH_MODEL_VIEWS = """图1是一位模特的正面全身照。请生成同一位模特的{{view}}全身照。
+
+要求：
+1. 人物身份、发型、肤色、身材比例和衣着（款式、颜色、细节）与图1完全一致；
+2. {{view_rule}}
+3. 背景、光线、画面比例、人物大小和镜头距离与图1一致，头顶到鞋底完整入画；
+4. 写实摄影风格，画面中只有一个人，不要拼图、文字或水印。
+{{note}}"""
+
+    private const val EN_MODEL_VIEWS = """Image 1 is a full-body front-view photo of a model. Generate a full-body {{view}}-view photo of the same model.
+
+Requirements:
+1. Same identity, hairstyle, skin tone, body proportions and clothing (style, colours, details) as Image 1.
+2. {{view_rule}}
+3. Same background, lighting, aspect ratio, figure size and camera distance as Image 1; whole body from head to feet.
+4. Photorealistic; exactly one person, no collage, text or watermark.
+{{note}}"""
+}

@@ -71,6 +71,45 @@ class EndpointResolverTest {
     }
 
     @Test
+    fun imageEndpoints() {
+        assertEquals(
+            "https://ark.cn-beijing.volces.com/api/v3/images/generations",
+            EndpointResolver.imageEndpoint("https://ark.cn-beijing.volces.com/api/v3", ApiFormat.ARK_IMAGES, "m", hasImages = true),
+        )
+        assertEquals(
+            "https://api.openai.com/v1/images/edits",
+            EndpointResolver.imageEndpoint("https://api.openai.com", ApiFormat.OPENAI_IMAGES, "gpt-image-1", hasImages = true),
+        )
+        assertEquals(
+            "https://api.openai.com/v1/images/generations",
+            EndpointResolver.imageEndpoint("https://api.openai.com/v1/images/edits", ApiFormat.OPENAI_IMAGES, "gpt-image-1", hasImages = false),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent",
+            EndpointResolver.imageEndpoint("https://generativelanguage.googleapis.com", ApiFormat.GEMINI_IMAGE, "models/gemini-2.5-flash-image", true),
+        )
+        assertEquals(
+            "https://proxy.example.com/gemini/v1beta/models/g:generateContent",
+            EndpointResolver.imageEndpoint("https://proxy.example.com/gemini/v1beta/", ApiFormat.GEMINI_IMAGE, "g", true),
+        )
+        val dashScope = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+        assertEquals(dashScope, EndpointResolver.imageEndpoint("https://dashscope.aliyuncs.com/api/v1", ApiFormat.DASHSCOPE_IMAGE, "m", true))
+        assertEquals(dashScope, EndpointResolver.imageEndpoint("https://dashscope.aliyuncs.com", ApiFormat.DASHSCOPE_IMAGE, "m", true))
+        // 用户填了对话用的兼容模式地址，也能换算到原生接口
+        assertEquals(dashScope, EndpointResolver.imageEndpoint("https://dashscope.aliyuncs.com/compatible-mode/v1", ApiFormat.DASHSCOPE_IMAGE, "m", true))
+        assertEquals(
+            "https://openrouter.ai/api/v1/chat/completions",
+            EndpointResolver.imageEndpoint("https://openrouter.ai/api/v1", ApiFormat.CHAT_IMAGE, "m", true),
+        )
+        assertEquals("https://gw.example.com/x", EndpointResolver.imageEndpoint("https://gw.example.com/x#", ApiFormat.ARK_IMAGES, "m", true))
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            EndpointResolver.modelsEndpoint("https://generativelanguage.googleapis.com", ApiFormat.GEMINI_IMAGE),
+        )
+        assertNull(EndpointResolver.modelsEndpoint("https://dashscope.aliyuncs.com/api/v1", ApiFormat.DASHSCOPE_IMAGE))
+    }
+
+    @Test
     fun validate() {
         assertNull(EndpointResolver.validate("https://api.openai.com/v1"))
         assertNotNull(EndpointResolver.validate(""))

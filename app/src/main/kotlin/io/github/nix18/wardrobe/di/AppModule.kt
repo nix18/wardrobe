@@ -12,6 +12,7 @@ import io.github.nix18.wardrobe.data.db.AiProviderDao
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.BodyProfileDao
 import io.github.nix18.wardrobe.data.db.GarmentDao
+import io.github.nix18.wardrobe.data.db.Migrations
 import io.github.nix18.wardrobe.data.db.OutfitDao
 import io.github.nix18.wardrobe.data.db.PromptOverrideDao
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
@@ -36,7 +37,9 @@ object AppModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME).build()
+        Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
+            .addMigrations(*Migrations.ALL)
+            .build()
 
     @Provides fun garmentDao(db: AppDatabase): GarmentDao = db.garmentDao()
 

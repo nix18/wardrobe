@@ -63,7 +63,7 @@ class AiProvidersViewModel @Inject constructor(
 ) : ViewModel() {
 
     val state: StateFlow<AiProvidersUiState> = combine(repository.providers, settings.settings) { list, s ->
-        AiProvidersUiState(false, list, s.defaultProviderId ?: list.firstOrNull()?.id)
+        AiProvidersUiState(false, list, s.defaultProviderId ?: list.firstOrNull { !it.apiFormat.generatesImages }?.id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiProvidersUiState())
 
     fun setDefault(id: String) {
@@ -115,14 +115,29 @@ fun AiProvidersScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            items(state.providers, key = { it.id }) { provider ->
-                ProviderCard(
-                    provider = provider,
-                    isDefault = provider.id == state.defaultId,
-                    onClick = { onEdit(provider.id) },
-                    onSetDefault = { viewModel.setDefault(provider.id) },
-                    onDelete = { deleting = provider },
-                )
+            val (imageProviders, chatProviders) = state.providers.partition { it.apiFormat.generatesImages }
+            listOf(
+                R.string.provider_section_chat to chatProviders,
+                R.string.provider_section_image to imageProviders,
+            ).forEach { (title, list) ->
+                if (list.isEmpty()) return@forEach
+                item(key = "header_$title") {
+                    Text(
+                        stringResource(title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(list, key = { it.id }) { provider ->
+                    ProviderCard(
+                        provider = provider,
+                        isDefault = provider.id == state.defaultId,
+                        onClick = { onEdit(provider.id) },
+                        onSetDefault = { viewModel.setDefault(provider.id) },
+                        onDelete = { deleting = provider },
+                    )
+                }
             }
         }
     }
@@ -170,7 +185,7 @@ private fun ProviderCard(
                 Text(provider.model, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     "${provider.apiFormat.label} · ${provider.effectiveFamily.label}" +
-                        if (provider.supportsVision) " · " + stringResource(R.string.provider_vision) else "",
+                        if (provider.supportsVision && !provider.apiFormat.generatesImages) " · " + stringResource(R.string.provider_vision) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -185,7 +200,7 @@ private fun ProviderCard(
             IconButton(onClick = { menu = true }) {
                 AppIcon(R.drawable.ic_more_vert, stringResource(R.string.action_more))
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (!isDefault) {
+                    if (!isDefault && !provider.apiFormat.generatesImages) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.provider_set_default)) },
                             onClick = { menu = false; onSetDefault() },

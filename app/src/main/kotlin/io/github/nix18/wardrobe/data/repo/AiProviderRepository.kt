@@ -24,7 +24,7 @@ class AiProviderRepository @Inject constructor(
 
     suspend fun get(id: String): AiProviderConfig? = dao.get(id)?.toConfig()
 
-    /** 保存（新建时 id 为空）。第一个服务自动设为默认 */
+    /** 保存（新建时 id 为空）。第一个对话服务自动设为默认 */
     suspend fun save(config: AiProviderConfig): AiProviderConfig {
         val now = System.currentTimeMillis()
         val existing = config.id.takeIf { it.isNotEmpty() }?.let { dao.get(it) }
@@ -38,7 +38,7 @@ class AiProviderRepository @Inject constructor(
             updatedAt = now,
         )
         dao.upsert(saved.toEntity())
-        if (settings.current().defaultProviderId == null) settings.setDefaultProvider(saved.id)
+        if (!saved.apiFormat.generatesImages && settings.current().defaultProviderId == null) settings.setDefaultProvider(saved.id)
         return saved
     }
 
@@ -46,14 +46,19 @@ class AiProviderRepository @Inject constructor(
         dao.delete(id)
         settings.forgetProvider(id)
         if (settings.current().defaultProviderId == null) {
-            dao.getAll().firstOrNull()?.let { settings.setDefaultProvider(it.id) }
+            dao.getAll().firstOrNull { !it.apiFormat.generatesImages }?.let { settings.setDefaultProvider(it.id) }
         }
     }
 
-    /** 某任务实际使用的服务：任务指定 > 默认 > 第一个 */
+    /**
+     * 某任务实际使用的服务：任务指定 > 默认（仅对话任务）> 第一个同类服务。
+     * 对话任务只会用对话服务，图像任务（试穿、生成模特）只会用图像生成服务。
+     */
     suspend fun resolveFor(task: AiTask): AiProviderConfig? {
+        val all = dao.getAll()
+        val suitable = all.filter { it.apiFormat.generatesImages == task.generatesImage }
         val id = settings.current().providerFor(task)
-        return id?.let { get(it) } ?: dao.getAll().firstOrNull()?.toConfig()
+        return (suitable.firstOrNull { it.id == id } ?: suitable.firstOrNull())?.toConfig()
     }
 
     private fun AiProviderEntity.toConfig() = AiProviderConfig(

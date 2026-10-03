@@ -13,6 +13,7 @@ import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.PromptTemplate
 import io.github.nix18.wardrobe.core.model.TagDimension
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -20,7 +21,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlinx.serialization.json.add
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
@@ -162,8 +162,8 @@ class GarmentAiServiceTest {
                 val known = PromptVariables.documentation.getValue(task).map { it.first }.toSet()
                 val used = TemplateRenderer.placeholders(template.system) + TemplateRenderer.placeholders(template.user)
                 assertTrue(known.containsAll(used), "$family/$task 使用了未登记的变量：${used - known}")
-                // DeepSeek / 通义的 JSON 模式要求提示词包含 json 字样
-                assertTrue((template.system + template.user).contains("json", ignoreCase = true))
+                // DeepSeek / 通义的 JSON 模式要求提示词包含 json 字样（图像任务不输出 JSON）
+                if (!task.generatesImage) assertTrue((template.system + template.user).contains("json", ignoreCase = true))
             }
         }
     }

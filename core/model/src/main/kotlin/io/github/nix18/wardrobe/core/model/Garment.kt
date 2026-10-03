@@ -75,7 +75,10 @@ enum class AnalysisStatus(val label: String) {
     FAILED("识别失败"),
 }
 
-/** 一套搭配（试穿页保存），记录所用人体模型与各槽位的衣物 */
+/**
+ * 一套搭配：所用模特、衣物，以及 AI 试穿生成的三视图（应用私有目录下的相对路径）。
+ * [generatedBy] 记录生成所用的服务与模型，便于追溯。
+ */
 @Serializable
 data class Outfit(
     override val id: String,
@@ -83,10 +86,31 @@ data class Outfit(
     val bodyProfileId: String? = null,
     val garmentIds: List<String> = emptyList(),
     val note: String = "",
+    val frontImage: String? = null,
+    val sideImage: String? = null,
+    val backImage: String? = null,
+    val generatedBy: String = "",
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
-) : SyncEntity
+) : SyncEntity {
+    fun image(view: TryOnView): String? = when (view) {
+        TryOnView.FRONT -> frontImage
+        TryOnView.SIDE -> sideImage
+        TryOnView.BACK -> backImage
+    }
+
+    fun withImage(view: TryOnView, path: String?): Outfit = when (view) {
+        TryOnView.FRONT -> copy(frontImage = path)
+        TryOnView.SIDE -> copy(sideImage = path)
+        TryOnView.BACK -> copy(backImage = path)
+    }
+
+    /** 已生成的视图（按正、侧、背顺序） */
+    val views: List<TryOnView> get() = TryOnView.entries.filter { image(it) != null }
+
+    val imageFiles: List<String> get() = listOfNotNull(frontImage, sideImage, backImage)
+}
 
 /** 列表页使用的精简投影，避免加载全部字段 */
 data class GarmentSummary(

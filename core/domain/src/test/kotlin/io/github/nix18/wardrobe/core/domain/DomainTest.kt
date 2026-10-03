@@ -2,12 +2,11 @@ package io.github.nix18.wardrobe.core.domain
 
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
-import io.github.nix18.wardrobe.core.model.FitLevel
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
-import io.github.nix18.wardrobe.core.model.SleeveLength
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -111,18 +110,13 @@ class DomainTest {
 
     @Test
     fun tryOnResolver_priority() {
-        val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("连衣裙"), TagDimension.SLEEVE to listOf("长袖"), TagDimension.FIT to listOf("宽松"))
-        val fromTags = TryOnResolver.resolve(TryOnSpec(), null, tags)
-        assertEquals(GarmentType.DRESS, fromTags.type)
-        assertEquals(SleeveLength.LONG, fromTags.sleeve)
-        assertEquals(FitLevel.LOOSE, fromTags.fit)
-
-        val fromCategory = TryOnResolver.resolve(TryOnSpec(), GarmentType.SKIRT, tags)
-        assertEquals(GarmentType.SKIRT, fromCategory.type)
-
-        val manual = TryOnResolver.resolve(TryOnSpec(type = GarmentType.TOP, sleeve = SleeveLength.SHORT), GarmentType.SKIRT, tags)
-        assertEquals(GarmentType.TOP, manual.type)
-        assertEquals(SleeveLength.SHORT, manual.sleeve)
+        val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("连衣裙"))
+        assertEquals(GarmentType.DRESS, TryOnResolver.resolveType(TryOnSpec(), null, tags))
+        assertEquals(GarmentType.SKIRT, TryOnResolver.resolveType(TryOnSpec(), GarmentType.SKIRT, tags))
+        assertEquals(GarmentType.TOP, TryOnResolver.resolveType(TryOnSpec(type = GarmentType.TOP), GarmentType.SKIRT, tags))
+        // 配饰也可以参与 AI 试穿
+        val bag = GarmentTags.of(TagDimension.CATEGORY to listOf("托特包"))
+        assertEquals(TryOnSlot.ACCESSORY, TryOnResolver.resolveType(TryOnSpec(), null, bag).slot)
     }
 
     @Test

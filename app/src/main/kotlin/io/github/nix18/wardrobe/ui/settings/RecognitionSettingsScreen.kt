@@ -21,9 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,12 +207,24 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             val defaultLabel = stringResource(R.string.recog_use_default)
+            val firstImageLabel = stringResource(R.string.recog_use_first_image)
+            val imageSuffix = stringResource(R.string.recog_needs_image_provider)
+            val visionSuffix = stringResource(R.string.recog_needs_vision)
             AiTask.entries.forEach { task ->
+                // 对话任务只能选对话服务，图像任务只能选图像生成服务
+                val candidates = state.providers.filter { it.apiFormat.generatesImages == task.generatesImage }
                 SelectField(
-                    label = task.label + if (task.needsVision) stringResource(R.string.recog_needs_vision) else "",
-                    value = s.taskProviders[task],
-                    options = listOf<String?>(null) + state.providers.map { it.id },
-                    optionLabel = { id -> id?.let { pid -> state.providers.firstOrNull { it.id == pid }?.name } ?: defaultLabel },
+                    label = task.label + when {
+                        task.generatesImage -> imageSuffix
+                        task.needsVision -> visionSuffix
+                        else -> ""
+                    },
+                    value = s.taskProviders[task]?.takeIf { id -> candidates.any { it.id == id } },
+                    options = listOf<String?>(null) + candidates.map { it.id },
+                    optionLabel = { id ->
+                        id?.let { pid -> candidates.firstOrNull { it.id == pid }?.name }
+                            ?: if (task.generatesImage) firstImageLabel else defaultLabel
+                    },
                     onSelect = { viewModel.setTaskProvider(task, it) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 )
@@ -272,7 +284,7 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
             EmbeddingSection(
                 applied = s.embedding,
                 draft = draft,
-                providers = state.providers,
+                providers = state.providers.filter { !it.apiFormat.generatesImages },
                 stats = stats,
                 reindex = state.reindex,
                 probing = probing,

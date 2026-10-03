@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.ProviderPresets
 import io.github.nix18.wardrobe.core.model.ApiFormat
@@ -106,8 +108,20 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PresetPicker(onPick = viewModel::applyPreset)
+            val imageKind = form.format.generatesImages
+            val chatLabel = stringResource(R.string.provider_section_chat)
+            val imageLabel = stringResource(R.string.provider_section_image)
+            SegmentedChoice(
+                options = listOf(false, true),
+                selected = imageKind,
+                label = { if (it) imageLabel else chatLabel },
+                onSelect = viewModel::setImageKind,
+            )
+            PresetPicker(image = imageKind, onPick = viewModel::applyPreset)
             state.presetNote?.let { NoticeCard(text = it) }
+            if (imageKind) {
+                Text(stringResource(R.string.provider_image_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
             OutlinedTextField(
                 value = form.name,
@@ -117,14 +131,14 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Text(stringResource(R.string.provider_format), style = MaterialTheme.typography.labelLarge)
-            SegmentedChoice(
-                options = ApiFormat.entries,
-                selected = form.format,
-                label = { it.label },
+            SelectField(
+                label = stringResource(R.string.provider_format),
+                value = form.format,
+                options = if (imageKind) ApiFormat.imageFormats else ApiFormat.chatFormats,
+                optionLabel = { it.label },
                 onSelect = { f -> viewModel.update { it.copy(format = f) } },
+                supportingText = form.format.description,
             )
-            Text(form.format.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             OutlinedTextField(
                 value = form.baseUrl,
@@ -190,41 +204,7 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 supportingText = stringResource(R.string.provider_family_hint),
             )
 
-            SwitchRow(stringResource(R.string.provider_vision_switch), stringResource(R.string.provider_vision_hint), form.supportsVision) { v ->
-                viewModel.update { it.copy(supportsVision = v) }
-            }
-            SwitchRow(stringResource(R.string.provider_json_switch), stringResource(R.string.provider_json_hint), form.jsonMode) { v ->
-                viewModel.update { it.copy(jsonMode = v) }
-            }
-
-            Text(stringResource(R.string.provider_image_size), style = MaterialTheme.typography.labelLarge)
-            SegmentedChoice(
-                options = listOf(768, 1024, 1536),
-                selected = form.imageMaxSide,
-                label = { "${it}px" },
-                onSelect = { s -> viewModel.update { it.copy(imageMaxSide = s) } },
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = form.temperature,
-                    onValueChange = { v -> viewModel.update { it.copy(temperature = v) } },
-                    label = { Text(stringResource(R.string.provider_temperature)) },
-                    placeholder = { Text(stringResource(R.string.provider_default_value)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = form.maxTokens,
-                    onValueChange = { v -> viewModel.update { it.copy(maxTokens = v) } },
-                    label = { Text(stringResource(R.string.provider_max_tokens)) },
-                    placeholder = { Text(stringResource(R.string.provider_default_value)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            if (!imageKind) ChatOptions(form = form, onUpdate = viewModel::update)
 
             AdvancedSection(state = state, onUpdate = viewModel::update)
 
@@ -235,17 +215,28 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(stringResource(R.string.provider_test))
+                    Text(stringResource(if (imageKind) R.string.provider_test_image else R.string.provider_test))
                 }
                 Button(onClick = viewModel::save, enabled = state.canSave && !state.saving) {
                     Text(stringResource(R.string.action_save))
                 }
+            }
+            if (imageKind && state.testResult == null) {
+                Text(stringResource(R.string.provider_test_image_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when (val result = state.testResult) {
                 is TestResult.Success -> NoticeCard(
                     text = stringResource(R.string.provider_test_ok, result.latencyMs, result.reply.ifBlank { "(空)" }),
                     icon = R.drawable.ic_done_all,
                 )
+                is TestResult.ImageSuccess -> {
+                    NoticeCard(text = stringResource(R.string.provider_test_image_ok, result.latencyMs), icon = R.drawable.ic_done_all)
+                    AsyncImage(
+                        model = result.image,
+                        contentDescription = null,
+                        modifier = Modifier.size(160.dp).clip(MaterialTheme.shapes.medium),
+                    )
+                }
                 is TestResult.Failure -> NoticeCard(text = result.message, icon = R.drawable.ic_error, isError = true)
                 null -> Unit
             }
@@ -264,8 +255,50 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
     }
 }
 
+/** 只对对话服务有意义的选项 */
 @Composable
-private fun PresetPicker(onPick: (io.github.nix18.wardrobe.core.ai.ProviderPreset) -> Unit) {
+private fun ChatOptions(form: ProviderForm, onUpdate: ((ProviderForm) -> ProviderForm) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SwitchRow(stringResource(R.string.provider_vision_switch), stringResource(R.string.provider_vision_hint), form.supportsVision) { v ->
+            onUpdate { it.copy(supportsVision = v) }
+        }
+        SwitchRow(stringResource(R.string.provider_json_switch), stringResource(R.string.provider_json_hint), form.jsonMode) { v ->
+            onUpdate { it.copy(jsonMode = v) }
+        }
+
+        Text(stringResource(R.string.provider_image_size), style = MaterialTheme.typography.labelLarge)
+        SegmentedChoice(
+            options = listOf(768, 1024, 1536),
+            selected = form.imageMaxSide,
+            label = { "${it}px" },
+            onSelect = { s -> onUpdate { it.copy(imageMaxSide = s) } },
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(
+                value = form.temperature,
+                onValueChange = { v -> onUpdate { it.copy(temperature = v) } },
+                label = { Text(stringResource(R.string.provider_temperature)) },
+                placeholder = { Text(stringResource(R.string.provider_default_value)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = form.maxTokens,
+                onValueChange = { v -> onUpdate { it.copy(maxTokens = v) } },
+                label = { Text(stringResource(R.string.provider_max_tokens)) },
+                placeholder = { Text(stringResource(R.string.provider_default_value)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PresetPicker(image: Boolean, onPick: (io.github.nix18.wardrobe.core.ai.ProviderPreset) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -274,7 +307,7 @@ private fun PresetPicker(onPick: (io.github.nix18.wardrobe.core.ai.ProviderPrese
             Text(stringResource(R.string.provider_preset))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ProviderPresets.all.forEach { preset ->
+            ProviderPresets.all.filter { it.generatesImages == image || it.id == "custom" }.forEach { preset ->
                 DropdownMenuItem(
                     text = {
                         Column {

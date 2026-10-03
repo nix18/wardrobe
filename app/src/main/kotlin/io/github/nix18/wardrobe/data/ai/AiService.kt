@@ -8,6 +8,8 @@ import io.github.nix18.wardrobe.core.ai.ConnectionTestResult
 import io.github.nix18.wardrobe.core.ai.GarmentAiService
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.ai.RemoteEmbedder
+import io.github.nix18.wardrobe.core.ai.image.ImageGenClient
+import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.TaxonomyContext
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
@@ -64,12 +66,22 @@ class AiService @Inject constructor(
     suspend fun providerFor(task: AiTask): AiProviderConfig =
         providers.resolveFor(task) ?: throw AiException(
             AiException.Kind.CONFIG,
-            "还没有配置 AI 服务，请到“设置 › AI 服务”添加",
+            if (task.generatesImage) {
+                "还没有配置图像生成服务，请到“设置 › AI 服务”添加（如豆包 Seedream、通义千问图像、Gemini）"
+            } else {
+                "还没有配置 AI 服务，请到“设置 › AI 服务”添加"
+            },
         )
 
-    suspend fun isConfigured(): Boolean = providers.getAll().isNotEmpty()
+    suspend fun isConfigured(): Boolean = providers.getAll().any { !it.apiFormat.generatesImages }
+
+    /** 是否已配置图像生成服务（AI 试穿、生成模特需要） */
+    suspend fun hasImageProvider(): Boolean = providers.getAll().any { it.apiFormat.generatesImages }
 
     private suspend fun service() = GarmentAiService(http, prompts.resolver(), log)
+
+    /** AI 试穿与模特形象生成（每次获取最新的提示词覆盖） */
+    suspend fun tryOnService() = TryOnAiService(http, prompts.resolver(), log)
 
     suspend fun taxonomyContext(): TaxonomyContext {
         val snapshot = taxonomy.current()
@@ -116,7 +128,11 @@ class AiService @Inject constructor(
         return service().testConnection(config)
     }
 
-    suspend fun listModels(config: AiProviderConfig): List<String> = service().client(config).listModels()
+    /** 测试图像生成服务：实际生成一张小图 */
+    suspend fun testImageProvider(config: AiProviderConfig): TryOnAiService.TestResult = tryOnService().testConnection(config)
+
+    suspend fun listModels(config: AiProviderConfig): List<String> =
+        if (config.apiFormat.generatesImages) ImageGenClient(config, http, log).listModels() else service().client(config).listModels()
 
     suspend fun probeEmbeddingDimension(config: AiProviderConfig, model: String): Int =
         RemoteEmbedder(config, model, dimension = 1, sendDimensions = false, httpClient = http).probeDimension()

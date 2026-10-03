@@ -48,31 +48,3 @@ jobs:
           name: build-reports
           path: '**/build/reports/**'
           retention-days: 7
-
-  tryon-web:
-    name: Try-on scene (three.js)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: tryon-web
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: tryon-web/package-lock.json
-
-      - run: npm ci
-
-      - name: Body fitting and garment tests
-        run: |
-          node test/fit.test.mjs
-          node test/garments.test.mjs
-
-      - name: Bundled assets are up to date
-        run: |
-          npm run build
-          git diff --exit-code -- ../app/src/main/assets/tryon/

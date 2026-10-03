@@ -105,6 +105,8 @@ data class ProviderForm(
 
 sealed interface TestResult {
     data class Success(val reply: String, val latencyMs: Long, val model: String?) : TestResult
+    /** 图像服务的测试结果：生成的图片 */
+    class ImageSuccess(val image: ByteArray, val latencyMs: Long) : TestResult
     data class Failure(val message: String) : TestResult
 }
 
@@ -124,7 +126,7 @@ data class AiProviderEditUiState(
     val detectedFamily: ModelFamily get() = ModelFamily.detect(form.model, form.baseUrl)
     val urlError: String? get() = if (form.baseUrl.isBlank()) null else EndpointResolver.validate(form.baseUrl)
     val endpointPreview: String?
-        get() = if (form.baseUrl.isBlank() || urlError != null) null else EndpointResolver.chatEndpoint(form.baseUrl, form.format)
+        get() = if (form.baseUrl.isBlank() || urlError != null) null else EndpointResolver.endpoint(form.baseUrl, form.format, form.model)
 
     /** http 明文且不是局域网地址时提醒 */
     val insecureUrl: Boolean
@@ -174,11 +176,19 @@ class AiProviderEditViewModel @Inject constructor(
     fun update(transform: (ProviderForm) -> ProviderForm) =
         _state.update { it.copy(form = transform(it.form), testResult = null) }
 
+    /** 切换“对话 / 图像生成”：格式改为该类的第一个，并清空模型列表 */
+    fun setImageKind(image: Boolean) {
+        if (_state.value.form.format.generatesImages == image) return
+        val format = if (image) ApiFormat.imageFormats.first() else ApiFormat.chatFormats.first()
+        _state.update { it.copy(form = it.form.copy(format = format), models = null, testResult = null, presetNote = null) }
+    }
+
     fun applyPreset(preset: ProviderPreset) = _state.update {
         it.copy(
             form = it.form.copy(
                 name = if (it.form.name.isBlank() || it.isNew) preset.name else it.form.name,
-                format = preset.format,
+                // “自定义”只清空地址，保留当前选择的服务类型与格式
+                format = if (preset.id == "custom") it.form.format else preset.format,
                 baseUrl = preset.baseUrl,
                 model = preset.defaultModel.ifBlank { it.form.model },
                 supportsVision = preset.supportsVision,
@@ -196,8 +206,13 @@ class AiProviderEditViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(testing = true, testResult = null) }
             val result = try {
-                val r = ai.testConnection(config)
-                TestResult.Success(r.reply, r.latencyMs, r.model)
+                if (config.apiFormat.generatesImages) {
+                    val r = ai.testImageProvider(config)
+                    TestResult.ImageSuccess(r.image.bytes, r.latencyMs)
+                } else {
+                    val r = ai.testConnection(config)
+                    TestResult.Success(r.reply, r.latencyMs, r.model)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AiException) {

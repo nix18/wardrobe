@@ -10,10 +10,8 @@ import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.domain.DedupeProgress
 import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
-import io.github.nix18.wardrobe.core.model.FitLevel
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentType
-import io.github.nix18.wardrobe.core.model.SleeveLength
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.dedupe.DuplicateCheckService
@@ -211,10 +209,6 @@ class GarmentEditViewModel @Inject constructor(
     fun setDescription(value: String) = editDraft { d -> d.copy(tags = d.tags.copy(description = value)) }
 
     fun setTryOnType(type: GarmentType) = editDraft { d -> d.copy(tryOn = d.tryOn.copy(type = type)) }
-
-    fun setSleeve(sleeve: SleeveLength?) = editDraft { d -> d.copy(tryOn = d.tryOn.copy(sleeve = sleeve)) }
-
-    fun setFit(fit: FitLevel?) = editDraft { d -> d.copy(tryOn = d.tryOn.copy(fit = fit)) }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
 

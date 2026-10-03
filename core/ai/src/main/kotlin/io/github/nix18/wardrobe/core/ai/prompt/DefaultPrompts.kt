@@ -20,6 +20,7 @@ object DefaultPrompts {
         AiTask.ANALYZE -> analyze(family)
         AiTask.COMPARE -> compare(family)
         AiTask.PARSE_QUERY -> query(family)
+        AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS -> ImagePrompts.template(family, task)
     }
 
     private fun style(family: ModelFamily): Style = when (family) {
@@ -55,13 +56,13 @@ object DefaultPrompts {
 
 【用户的衣物类别】{{categories}}
 【用户的风格列表】{{styles}}
-【试穿版型可选值】{{garment_types}}
+【试穿类别可选值】{{garment_types}}
 
 字段要求：
 1. name：10~20 字的简短名称，包含颜色、材质或显著特征与品类，例如“藏青色羊毛双排扣大衣”。
 2. category：从【用户的衣物类别】中选出最匹配的一项并原样输出；都不合适时输出 null。
 3. styles：从【用户的风格列表】中选出 0~3 项并原样输出。
-4. garment_type：从【试穿版型可选值】中选一个英文值。
+4. garment_type：从【试穿类别可选值】中选一个英文值。
 5. tags：多维标签对象，键为下列英文维度名，值为字符串数组；优先使用列出的常用词；看不出来的维度输出空数组 []；不要臆测品牌：
 {{dimensions}}
 6. description：一句话描述能区分相似单品的关键特征（颜色深浅、图案内容与位置、Logo、纽扣数量、特殊工艺等）。

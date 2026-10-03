@@ -58,9 +58,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.TagVocabulary
-import io.github.nix18.wardrobe.core.model.FitLevel
 import io.github.nix18.wardrobe.core.model.GarmentType
-import io.github.nix18.wardrobe.core.model.SleeveLength
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
@@ -260,18 +258,6 @@ fun GarmentEditScreen(
                         options = GarmentType.entries.map { it.name to it.label },
                         selected = setOf(state.draft.tryOn.type.name),
                         onToggle = { viewModel.setTryOnType(GarmentType.valueOf(it)) },
-                    )
-                    FieldLabel(stringResource(R.string.edit_try_on_sleeve))
-                    ChoiceChips(
-                        options = listOf("" to stringResource(R.string.edit_auto)) + SleeveLength.entries.map { it.name to it.label },
-                        selected = setOf(state.draft.tryOn.sleeve?.name.orEmpty()),
-                        onToggle = { viewModel.setSleeve(it.takeIf { v -> v.isNotEmpty() }?.let(SleeveLength::valueOf)) },
-                    )
-                    FieldLabel(stringResource(R.string.edit_try_on_fit))
-                    ChoiceChips(
-                        options = listOf("" to stringResource(R.string.edit_auto)) + FitLevel.entries.map { it.name to it.label },
-                        selected = setOf(state.draft.tryOn.fit?.name.orEmpty()),
-                        onToggle = { viewModel.setFit(it.takeIf { v -> v.isNotEmpty() }?.let(FitLevel::valueOf)) },
                     )
                 }
             }
