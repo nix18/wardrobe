@@ -33,11 +33,12 @@ class PromptRepository @Inject constructor(
 
     suspend fun save(family: ModelFamily, task: AiTask, template: PromptTemplate) {
         if (template == DefaultPrompts.get(family, task)) {
-            dao.delete(family, task)
+            reset(family, task)
         } else {
             dao.upsert(PromptOverrideEntity(family, task, template.system, template.user, System.currentTimeMillis()))
         }
     }
 
-    suspend fun reset(family: ModelFamily, task: AiTask) = dao.delete(family, task)
+    /** 恢复默认：标记删除用户的覆盖，以便同步到其他设备 */
+    suspend fun reset(family: ModelFamily, task: AiTask) = dao.softDelete(family, task, System.currentTimeMillis())
 }

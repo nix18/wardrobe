@@ -1,7 +1,7 @@
 # 衣橱管家
 
 一个本地优先的 Android 衣物管理应用：拍照或导入衣物照片，用多模态大模型自动打上多维标签，按标签/自然语言检索，
-上传照片查重；用图像生成模型让模特“穿上”衣橱里的衣物，生成正面、侧面、背面三视图。数据保存在本机，可通过 WebDAV / FTP 同步。
+上传照片查重；用图像生成模型让模特“穿上”衣橱里的衣物，生成正面、侧面、背面三视图。数据保存在本机，可通过谷歌云盘、WebDAV、FTP 同步。
 
 ## 功能
 
@@ -20,7 +20,11 @@
   - 图像服务：火山方舟 Seedream、阿里云百炼（通义千问图像 / 万相）、Gemini 原生接口（Nano Banana）、OpenAI Images（gpt-image）、
     以及在 Chat Completions 中输出图片的平台（OpenRouter 等）。参考图超过模型上限时自动把衣物拼成一张图。
   - 试穿、生成模特、照片预处理、生成侧/背面四类任务都有按模型家族区分的提示词模板，可以在应用里修改。
-- **同步与备份**：WebDAV（坚果云、Nextcloud、群晖等）、FTP / FTPS；记录级“最后写入者胜”合并、删除墓碑；也可以导出/导入 zip 备份。新增其他云存储只需实现一个 `RemoteStorage` 接口。
+- **同步与备份**：谷歌云盘（登录 Google 账号授权，数据放在云盘中应用专属的隐藏文件夹）、WebDAV（坚果云、Nextcloud、群晖等）、FTP / FTPS；
+  记录级“最后写入者胜”合并、删除墓碑；也可以导出/导入 zip 备份。新增其他云存储只需实现一个 `RemoteStorage` 接口。
+  - 同步范围：衣物、照片、分类、模特、试穿记录，以及 AI 服务配置、提示词模板和应用设置（外观、识别与查重、向量化、默认服务等）。
+    **API Key 只保存在本机，不会上传**（服务配置中的密钥与 Authorization、X-Api-Key 等鉴权请求头会被去掉），新设备上填写一次即可。
+  - 无感同步：开启“自动同步”后，数据或设置有改动时约半分钟后在后台同步，打开应用时获取其他设备的更改，另外每 6 小时在 Wi-Fi 下同步一次。
 
 ## 项目结构
 
@@ -30,7 +34,7 @@
 | `core/ai` | 三种对话接口与五种图像生成接口的客户端、端点解析、JSON 容错解析、提示词模板与渲染、服务商预设、远程 Embedding |
 | `core/vector` | 离线哈希向量（中文字/双字、英文词/三元组、同义词与颜色族扩展）与内存余弦索引 |
 | `core/domain` | 人体尺寸推荐、预置模特、图像指纹、查重流程、检索排序、标签词表、试穿类别推断 |
-| `core/sync` | 远端存储抽象（WebDAV / FTP / 本地目录）、快照格式与合并 |
+| `core/sync` | 远端存储抽象（谷歌云盘 / WebDAV / FTP / 本地目录）、快照格式与合并 |
 | `app` | Android 应用：Room、DataStore、WorkManager、Hilt、Jetpack Compose（Material 3）界面、试穿与模特形象生成任务 |
 
 更多设计说明见 [docs/architecture.md](docs/architecture.md)。
@@ -57,6 +61,24 @@ GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构�
 3. 搜索 → 以图查重：先查重再决定是否新建，识别结果会直接带入新建页面。
 4. 试穿：先在“管理模特”里选用预置模特或上传自己的照片生成三视图形象；回到试穿页选择模特、按部位选衣物、勾选视角后点“生成试穿”。
    生成在后台进行（每张图通常 10～60 秒，按服务商价格计费），离开页面不会中断，结果保存在“试穿记录”。
+5. 云同步：设置 → 云同步与备份 → 选择“谷歌云盘”→ 登录 Google 账号，之后自动同步。其他设备登录同一账号即可拿到全部数据，
+   只需在 AI 服务里重新填写 API Key。
+
+## 谷歌云盘同步的一次性配置
+
+Android 上调用 Google 授权需要在 Google Cloud 项目中登记应用的包名与签名证书（应用本身不需要内置任何密钥）：
+
+1. 打开 [Google Cloud 控制台](https://console.cloud.google.com/)，新建或选择一个项目，在“API 和服务 → 库”中启用 **Google Drive API**。
+2. “Google Auth Platform / OAuth 同意屏幕”：填写应用名称与联系邮箱，用户类型选“外部”；数据访问中添加范围
+   `https://www.googleapis.com/auth/drive.appdata`（属于非敏感范围，不需要 Google 审核）。
+   测试阶段需把自己的 Google 账号加入“测试用户”；建议发布为“正式版”，否则授权会定期失效。
+3. “客户端 → 创建客户端 → Android”，填写包名与 SHA-1：
+   - 调试包（CI 构建的 APK）：包名 `io.github.nix18.wardrobe.debug`，SHA-1 `94:B8:C6:1D:57:6C:0F:FA:37:C7:C9:B4:0E:97:D3:68:3D:F1:7C:90`
+     （即仓库内 `app/debug.keystore`，可用 `keytool -list -v -keystore app/debug.keystore -storepass android` 查看）；
+   - 发布版：包名 `io.github.nix18.wardrobe` 与你自己的发布签名的 SHA-1。
+
+未配置时登录会提示“Google 登录尚未配置”，并显示当前安装包的包名与 SHA-1。设备需要有 Google Play 服务并能访问 Google；
+没有的话可以改用 WebDAV（如坚果云）或 FTP。
 
 ## 许可
 

@@ -156,7 +156,7 @@ data class OutfitEntity(
     val deletedAt: Long?,
 )
 
-/** AI 服务配置；API Key 以 Android Keystore 加密后存储（不参与同步） */
+/** AI 服务配置；参与同步，但 API Key 以 Android Keystore 加密后只保存在本机（不参与同步） */
 @Entity(tableName = "ai_providers")
 data class AiProviderEntity(
     @PrimaryKey val id: String,
@@ -182,9 +182,11 @@ data class AiProviderEntity(
     val sortOrder: Int,
     val createdAt: Long,
     val updatedAt: Long,
+    /** 删除时间（墓碑，用于同步删除）；数据库版本 4 加入 */
+    val deletedAt: Long? = null,
 )
 
-/** 用户修改过的提示词模板（按模型家族 × 任务） */
+/** 用户修改过的提示词模板（按模型家族 × 任务）；恢复默认时标记删除，以便同步到其他设备 */
 @Entity(tableName = "prompt_overrides", primaryKeys = ["family", "task"])
 data class PromptOverrideEntity(
     val family: ModelFamily,
@@ -192,6 +194,8 @@ data class PromptOverrideEntity(
     val system: String,
     val user: String,
     val updatedAt: Long,
+    /** 数据库版本 4 加入 */
+    val deletedAt: Long? = null,
 )
 
 /** 衣物的标签向量（本地向量库的持久层） */

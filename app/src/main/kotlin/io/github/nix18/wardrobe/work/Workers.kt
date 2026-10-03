@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.work
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -20,6 +21,7 @@ import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.SyncService
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import kotlinx.coroutines.CancellationException
@@ -139,16 +141,31 @@ class ReindexWorker @AssistedInject constructor(
     }
 }
 
-/** 定时云同步 */
+/** 云同步（定时同步，以及数据改动、回到前台后的自动同步） */
 @HiltWorker
 class SyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val sync: SyncService,
+    private val settings: SettingsRepository,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result =
-        if (sync.syncNow().isSuccess) Result.success() else Result.retry()
+    override suspend fun doWork(): Result {
+        val s = settings.current()
+        // 排队后用户关闭了自动同步或退出了账号
+        if (!s.autoSync || !s.sync.isReady) return Result.success()
+        repeat(MAX_ROUNDS) {
+            if (sync.syncNow().isFailure) return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+            // 同步期间又有新的改动，接着再同步一次
+            if (!sync.hasUnsyncedChanges()) return Result.success()
+        }
+        return Result.success()
+    }
+
+    private companion object {
+        const val MAX_ROUNDS = 3
+        const val MAX_ATTEMPTS = 6
+    }
 }
 
 @Singleton
@@ -177,6 +194,19 @@ class WorkScheduler @Inject constructor(
     fun observeReindex(): Flow<WorkInfo?> =
         workManager.getWorkInfosForUniqueWorkFlow(REINDEX).map { it.lastOrNull() }
 
+    /** 请求一次后台同步；已有排队中的请求时不重复排队 */
+    fun requestSync(delaySeconds: Long) {
+        workManager.enqueueUniqueWork(
+            SYNC_SOON,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(network)
+                .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                .build(),
+        )
+    }
+
     fun schedulePeriodicSync(enabled: Boolean) {
         if (!enabled) {
             workManager.cancelUniqueWork(PERIODIC_SYNC)
@@ -195,5 +225,6 @@ class WorkScheduler @Inject constructor(
         const val ANALYZE = "analyze-pending"
         const val REINDEX = "vector-reindex"
         const val PERIODIC_SYNC = "periodic-sync"
+        const val SYNC_SOON = "sync-soon"
     }
 }

@@ -94,38 +94,74 @@ interface OutfitDao {
 
 @Dao
 interface AiProviderDao {
-    @Query("SELECT * FROM ai_providers ORDER BY sortOrder, createdAt")
+    @Query("SELECT * FROM ai_providers WHERE deletedAt IS NULL ORDER BY sortOrder, createdAt")
     fun observeAll(): Flow<List<AiProviderEntity>>
 
-    @Query("SELECT * FROM ai_providers ORDER BY sortOrder, createdAt")
+    @Query("SELECT * FROM ai_providers WHERE deletedAt IS NULL ORDER BY sortOrder, createdAt")
     suspend fun getAll(): List<AiProviderEntity>
 
-    @Query("SELECT * FROM ai_providers WHERE id = :id")
+    @Query("SELECT * FROM ai_providers")
+    suspend fun getAllIncludingDeleted(): List<AiProviderEntity>
+
+    @Query("SELECT * FROM ai_providers WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): AiProviderEntity?
 
-    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM ai_providers")
+    @Query("SELECT * FROM ai_providers WHERE id = :id")
+    suspend fun getIncludingDeleted(id: String): AiProviderEntity?
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM ai_providers WHERE deletedAt IS NULL")
     suspend fun maxSortOrder(): Int
 
     @Upsert
     suspend fun upsert(provider: AiProviderEntity)
 
-    @Query("DELETE FROM ai_providers WHERE id = :id")
-    suspend fun delete(id: String)
+    @Upsert
+    suspend fun upsertAll(providers: List<AiProviderEntity>)
+
+    /** 删除只做标记（同步到其他设备），同时清除本机保存的密钥 */
+    @Query("UPDATE ai_providers SET deletedAt = :now, updatedAt = :now, apiKeyEncrypted = '' WHERE id = :id")
+    suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
 interface PromptOverrideDao {
-    @Query("SELECT * FROM prompt_overrides")
+    @Query("SELECT * FROM prompt_overrides WHERE deletedAt IS NULL")
     fun observeAll(): Flow<List<PromptOverrideEntity>>
 
-    @Query("SELECT * FROM prompt_overrides")
+    @Query("SELECT * FROM prompt_overrides WHERE deletedAt IS NULL")
     suspend fun getAll(): List<PromptOverrideEntity>
+
+    @Query("SELECT * FROM prompt_overrides")
+    suspend fun getAllIncludingDeleted(): List<PromptOverrideEntity>
 
     @Upsert
     suspend fun upsert(entity: PromptOverrideEntity)
 
-    @Query("DELETE FROM prompt_overrides WHERE family = :family AND task = :task")
-    suspend fun delete(family: ModelFamily, task: AiTask)
+    @Upsert
+    suspend fun upsertAll(entities: List<PromptOverrideEntity>)
+
+    @Query("UPDATE prompt_overrides SET deletedAt = :now, updatedAt = :now WHERE family = :family AND task = :task AND deletedAt IS NULL")
+    suspend fun softDelete(family: ModelFamily, task: AiTask, now: Long)
+}
+
+/** 一张表的变化指纹：行数与时间戳之和，任何新增、修改、删除都会改变它 */
+data class TableStamp(val n: Int, val updatedSum: Long, val deletedSum: Long)
+
+@Dao
+interface SyncStampDao {
+    /** 参与同步的各表的指纹；任一表变化时重新发出（用于检测本地改动、触发自动同步） */
+    @Query(
+        """
+        SELECT COUNT(*) AS n, COALESCE(SUM(updatedAt), 0) AS updatedSum, COALESCE(SUM(deletedAt), 0) AS deletedSum FROM garments
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM garment_images
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM taxonomy
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM body_profiles
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM outfits
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM ai_providers
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM prompt_overrides
+        """,
+    )
+    fun observe(): Flow<List<TableStamp>>
 }
 
 @Dao

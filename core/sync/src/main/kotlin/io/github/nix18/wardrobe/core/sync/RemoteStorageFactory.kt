@@ -33,7 +33,7 @@ object RemoteStorageFactory {
         }
         SyncBackendType.GOOGLE_DRIVE -> {
             if (googleTokens == null || config.googleAccount.isBlank()) throw SyncException("尚未登录 Google 账号")
-            GoogleDriveStorage(googleTokens, config.remoteDir, httpClient)
+            GoogleDriveStorage(googleTokens, GoogleDriveStorage.ROOT_DIR, httpClient)
         }
         SyncBackendType.NONE -> throw SyncException("尚未启用云同步")
     }

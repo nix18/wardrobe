@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -41,6 +42,7 @@ class SyncService @Inject constructor(
     private val http: OkHttpClient,
     private val vectorIndex: VectorIndexManager,
     private val googleAuth: GoogleDriveAuth,
+    private val fingerprint: LocalChangeFingerprint,
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -62,7 +64,7 @@ class SyncService @Inject constructor(
 
     /** 用刚授权得到的令牌查询 Google 账号（登录时确认是哪个账号） */
     suspend fun googleAccount(token: String): DriveAccount =
-        GoogleDriveStorage(AccessTokenProvider { token }, SyncConfig().remoteDir, http).about()
+        GoogleDriveStorage(AccessTokenProvider { token }, GoogleDriveStorage.ROOT_DIR, http).about()
 
     suspend fun syncNow(): Result<SyncReport> = mutex.withLock {
         val config = settings.current().sync
@@ -88,6 +90,8 @@ class SyncService @Inject constructor(
             }
         }
         val now = System.currentTimeMillis()
+        // 记录同步后的本地数据指纹（先于状态更新，避免自动同步把同步写入的数据当成新改动）
+        if (result.isSuccess) source.mergedFingerprint?.let { settings.setSyncedFingerprint(it) }
         result.onSuccess { report ->
             _state.value = SyncState.Succeeded(report)
             settings.setLastSync(now, "成功：共 ${report.totalRecords} 条记录，拉取 ${report.pulledRecords}，上传图片 ${report.uploadedBlobs}，下载图片 ${report.downloadedBlobs}")
@@ -98,6 +102,9 @@ class SyncService @Inject constructor(
         }
         result
     }
+
+    /** 上次同步成功后本地是否又有改动 */
+    suspend fun hasUnsyncedChanges(): Boolean = fingerprint.current() != settings.syncedFingerprint.first()
 
     private fun DriveAccount.describe(): String {
         val usage = usageBytes?.let { used -> "已用 ${formatBytes(used)}" + (limitBytes?.let { " / ${formatBytes(it)}" } ?: "") }

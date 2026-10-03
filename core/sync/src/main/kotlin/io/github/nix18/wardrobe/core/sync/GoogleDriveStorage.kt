@@ -274,6 +274,9 @@ class GoogleDriveStorage(
     companion object {
         /** 只访问应用专属文件夹，不需要读取用户的其他文件 */
         const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+
+        /** 固定的文件名前缀：应用专属文件夹本来就只属于本应用，不让用户配置，保证各设备读写同一份数据 */
+        const val ROOT_DIR = "wardrobe"
         private const val APP_DATA = "appDataFolder"
         private const val FILE_FIELDS = "id,name,size,version,modifiedTime"
         private val JSON_TYPE = "application/json; charset=UTF-8".toMediaType()

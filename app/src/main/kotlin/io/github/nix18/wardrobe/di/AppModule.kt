@@ -15,6 +15,7 @@ import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.Migrations
 import io.github.nix18.wardrobe.data.db.OutfitDao
 import io.github.nix18.wardrobe.data.db.PromptOverrideDao
+import io.github.nix18.wardrobe.data.db.SyncStampDao
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
 import io.github.nix18.wardrobe.data.db.VectorDao
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,8 @@ object AppModule {
     @Provides fun aiProviderDao(db: AppDatabase): AiProviderDao = db.aiProviderDao()
 
     @Provides fun promptOverrideDao(db: AppDatabase): PromptOverrideDao = db.promptOverrideDao()
+
+    @Provides fun syncStampDao(db: AppDatabase): SyncStampDao = db.syncStampDao()
 
     @Provides fun vectorDao(db: AppDatabase): VectorDao = db.vectorDao()
 

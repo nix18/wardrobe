@@ -22,8 +22,9 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
   导入时按 EXIF 方向校正，并计算 dHash 与颜色直方图指纹供查重使用。模特底图与 AI 试穿结果也保存在这里，随模特、搭配记录一起同步；
   记录被修改或删除时，不再引用的图片文件同时删除（其他设备在同步时清理）。
 - **数据库迁移**：`Migrations.kt` 手写迁移，只做加列等向后兼容的变更（版本 2 为模特与搭配增加了三视图图片字段）。
-- **密钥**：API Key 与同步密码用 Android Keystore 中的 AES-GCM 密钥加密后再落盘（EncryptedSharedPreferences 已停止维护，未采用）。
-- **设置**：DataStore（主题、默认服务商、各任务使用的服务商、查重阈值、Embedding、同步配置等）。
+- **密钥**：API Key 与同步密码用 Android Keystore 中的 AES-GCM 密钥加密后再落盘（EncryptedSharedPreferences 已停止维护，未采用），
+  只保存在本机，不参与同步与备份。
+- **设置**：DataStore（主题、默认服务商、各任务使用的服务商、查重阈值、Embedding、同步配置等），除同步配置外都参与同步。
 
 ## AI 接入（core:ai）
 
@@ -73,11 +74,26 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 
 ## 同步（core:sync）
 
-- `RemoteStorage` 接口只包含列目录、读写文件、删除、创建目录等基本操作；已实现 WebDAV（OkHttp，支持 ETag 条件写入）与 FTP/FTPS（Apache Commons Net），
-  另有本地目录实现用于测试。新增其他云存储只需实现该接口并在 `RemoteStorageFactory` 中注册。
+- `RemoteStorage` 接口只包含列目录、读写文件、删除、创建目录等基本操作；已实现 WebDAV（OkHttp，支持 ETag 条件写入）、FTP/FTPS（Apache Commons Net）
+  与谷歌云盘，另有本地目录实现用于测试。新增其他云存储只需实现该接口并在 `RemoteStorageFactory` 中注册。
+- 谷歌云盘（`GoogleDriveStorage`）：Drive REST v3，只申请 `drive.appdata` 权限，数据放在应用专属的隐藏文件夹 appDataFolder
+  （用户在云盘中看不到，也不会读取用户的其他文件）。云盘按文件 id 寻址，这里把相对路径作为文件名（如 `wardrobe/blobs/x.jpg`），
+  用文件的 `version` 做乐观锁，超过 4MB 的文件用可续传上传；令牌过期（401）时刷新一次重试。
+  授权在应用层（`GoogleDriveAuth`）用 Google Identity Services 的 Authorization API：首次登录弹出系统的账号选择与授权界面，
+  之后按已登录的账号静默获取访问令牌，后台同步同样可用；授权被撤销时提示用户重新登录。
 - 远端布局：`snapshot.json`（全部记录的快照）+ `blobs/`（图片）。
+- 记录类型：分类、衣物、图片、模特、搭配，以及 AI 服务配置、提示词覆盖、应用设置。
+  - AI 服务配置上传前清空 API Key、去掉鉴权类请求头（名称含 authorization / api-key / token / secret 等），写入本地时保留本机的密钥与这些请求头；
+    删除改为墓碑（数据库版本 4 为 `ai_providers`、`prompt_overrides` 增加 `deletedAt`）。
+  - 设置每项一条记录（id 为偏好键名），时间戳是用户最后一次修改该项的时间；从未修改过的设置不导出，因此新设备的默认值不会覆盖其他设备的选择。
+    自动选择（如第一个服务自动设为默认）不算修改。同步方式与账号、设备 id 等与设备相关的设置不同步。
 - 合并：按记录 id 做“最后写入者胜”（比较 `updatedAt`），删除以墓碑形式参与合并，墓碑保留 90 天后清理；图片按需上传/下载。
-- 触发：手动同步，或由 WorkManager 周期执行（仅在联网时）。zip 备份使用同一快照格式，可以在设备间迁移。
+- 触发：手动同步；WorkManager 周期同步（6 小时，Wi-Fi）；开启自动同步后还有“无感同步”（`AutoSyncTrigger`）：
+  - 本地数据指纹（参与同步的各表的行数与 `updatedAt`/`deletedAt` 之和 + 各设置项的修改时间，由 Room 查询 Flow 实时计算）
+    与上次同步成功时保存的指纹不同 → 30 秒后在后台同步（WorkManager 唯一任务，期间的修改合并为一次）；
+  - 同步写入的数据计入同步后的指纹，不会再次触发；同步期间又有修改时，任务结束前再同步一轮；
+  - 应用回到前台且距上次同步超过 10 分钟 → 同步一次，获取其他设备的更改。
+- zip 备份使用同一快照格式（同样不含 API Key），可以在设备间迁移。
 
 ## AI 试穿
 

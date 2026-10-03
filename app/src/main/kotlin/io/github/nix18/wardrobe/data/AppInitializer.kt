@@ -6,6 +6,7 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.sync.AutoSyncTrigger
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import io.github.nix18.wardrobe.di.ApplicationScope
 import io.github.nix18.wardrobe.work.WorkScheduler
@@ -27,10 +28,13 @@ class AppInitializer @Inject constructor(
     private val vectorIndex: VectorIndexManager,
     private val settings: SettingsRepository,
     private val scheduler: WorkScheduler,
+    private val autoSync: AutoSyncTrigger,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
+    /** 在 Application.onCreate（主线程）中调用 */
     @OptIn(FlowPreview::class)
     fun start() {
+        autoSync.start()
         scope.launch {
             runCatching {
                 taxonomy.seedDefaultsIfEmpty()

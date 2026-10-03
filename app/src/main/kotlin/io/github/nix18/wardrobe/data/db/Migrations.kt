@@ -32,5 +32,13 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /** 3 → 4：AI 服务与提示词参与同步，删除改为标记删除（墓碑） */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE ai_providers ADD COLUMN deletedAt INTEGER")
+            db.execSQL("ALTER TABLE prompt_overrides ADD COLUMN deletedAt INTEGER")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

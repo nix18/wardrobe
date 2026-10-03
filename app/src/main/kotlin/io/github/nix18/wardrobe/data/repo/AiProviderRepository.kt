@@ -38,15 +38,19 @@ class AiProviderRepository @Inject constructor(
             updatedAt = now,
         )
         dao.upsert(saved.toEntity())
-        if (!saved.apiFormat.generatesImages && settings.current().defaultProviderId == null) settings.setDefaultProvider(saved.id)
+        // 自动选择的默认值不算用户修改，不覆盖其他设备同步过来的选择
+        if (!saved.apiFormat.generatesImages && settings.current().defaultProviderId == null) {
+            settings.setDefaultProvider(saved.id, userChange = false)
+        }
         return saved
     }
 
+    /** 删除（标记删除，同步到其他设备） */
     suspend fun delete(id: String) {
-        dao.delete(id)
+        dao.softDelete(id, System.currentTimeMillis())
         settings.forgetProvider(id)
         if (settings.current().defaultProviderId == null) {
-            dao.getAll().firstOrNull { !it.apiFormat.generatesImages }?.let { settings.setDefaultProvider(it.id) }
+            dao.getAll().firstOrNull { !it.apiFormat.generatesImages }?.let { settings.setDefaultProvider(it.id, userChange = false) }
         }
     }
 
