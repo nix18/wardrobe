@@ -18,6 +18,7 @@ import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.dedupe.DuplicateCheckService
 import io.github.nix18.wardrobe.data.image.ImageStore
+import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.repo.AnalysisMerger
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.repo.GarmentDraft
@@ -148,13 +149,20 @@ class GarmentEditViewModel @Inject constructor(
 
     private suspend fun importImages(uris: List<Uri>) {
         _state.update { it.copy(importing = true) }
-        val imported = uris.mapNotNull { uri -> runCatching { imageStore.import(uri) }.getOrNull() }
+        val failures = mutableListOf<String>()
+        val imported = uris.mapNotNull { uri ->
+            runCatching { imageStore.import(uri) }.onFailure { failures += it.importErrorMessage() }.getOrNull()
+        }
         _state.update {
             it.copy(
                 importing = false,
                 dirty = it.dirty || imported.isNotEmpty(),
                 draft = it.draft.copy(images = it.draft.images + imported.map { stored -> DraftImage.New(stored) }),
-                message = if (imported.size < uris.size) "有 ${uris.size - imported.size} 张图片读取失败" else it.message,
+                message = if (failures.isNotEmpty()) {
+                    "有 ${failures.size} 张图片读取失败：${failures.distinct().joinToString("；")}"
+                } else {
+                    it.message
+                },
             )
         }
     }

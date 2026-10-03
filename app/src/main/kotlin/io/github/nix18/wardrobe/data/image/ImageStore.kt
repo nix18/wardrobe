@@ -3,8 +3,15 @@ package io.github.nix18.wardrobe.data.image
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.nix18.wardrobe.core.ai.ImagePayload
@@ -15,8 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -32,6 +41,23 @@ data class StoredImage(
     val height: Int,
     val signature: ImageSignature,
 )
+
+/** 图片无法导入，[message] 是可以直接展示给用户的原因 */
+class ImageImportException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** 导入失败时展示给用户的原因 */
+fun Throwable.importErrorMessage(): String = when (this) {
+    is ImageImportException -> message ?: "无法读取图片"
+    is OutOfMemoryError -> "图片太大，内存不足"
+    else -> message ?: javaClass.simpleName
+}
+
+/** 待解码的图片来源 */
+internal sealed interface ImageSource {
+    data class FromUri(val uri: Uri) : ImageSource
+    data class FromFile(val file: File) : ImageSource
+    class FromBytes(val bytes: ByteArray) : ImageSource
+}
 
 /**
  * 图片存储：原图压缩到最长边 [MAX_SIDE] 后保存，同时生成缩略图与查重指纹。
@@ -49,15 +75,12 @@ class ImageStore @Inject constructor(
 
     /** 从相册 / 相机 / 分享的 Uri 导入 */
     suspend fun import(uri: Uri): StoredImage = withContext(Dispatchers.IO) {
-        val bitmap = decodeOriented(MAX_SIDE) { context.contentResolver.openInputStream(uri) }
-            ?: throw IOException("无法读取图片：$uri")
-        saveBitmap(bitmap)
+        saveBitmap(decode(ImageSource.FromUri(uri), MAX_SIDE))
     }
 
     /** 导入原始字节（同步下载、备份恢复时使用） */
     suspend fun importBytes(bytes: ByteArray): StoredImage = withContext(Dispatchers.IO) {
-        val bitmap = decodeOriented(MAX_SIDE) { bytes.inputStream() } ?: throw IOException("无法解码图片")
-        saveBitmap(bitmap)
+        saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE))
     }
 
     private fun saveBitmap(bitmap: Bitmap): StoredImage {
@@ -77,23 +100,22 @@ class ImageStore @Inject constructor(
     /** 同步下载的原图写回后，补生成缩略图 */
     suspend fun ensureThumbnail(fileName: String, thumbName: String) = withContext(Dispatchers.IO) {
         if (exists(thumbName) || !exists(fileName)) return@withContext
-        val bitmap = decodeOriented(THUMB_SIDE) { file(fileName).inputStream() } ?: return@withContext
+        val bitmap = runCatching { decode(ImageSource.FromFile(file(fileName)), THUMB_SIDE) }.getOrNull() ?: return@withContext
         writeJpeg(bitmap, file(thumbName), THUMB_QUALITY)
         bitmap.recycle()
     }
 
     /** 读取并压缩为发送给 AI 的图片 */
     suspend fun readForAi(fileName: String, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
-        val bitmap = decodeOriented(maxSide) { file(fileName).inputStream() }
-            ?: throw IOException("图片不存在：$fileName")
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val bitmap = decode(ImageSource.FromFile(file(fileName)), maxSide)
         val bytes = compress(bitmap, AI_QUALITY)
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
 
     /** 直接从 Uri 读取给 AI（以图查重时无需先入库） */
     suspend fun readUriForAi(uri: Uri, maxSide: Int): Pair<ImagePayload, ImageSignature> = withContext(Dispatchers.IO) {
-        val bitmap = decodeOriented(maxSide) { context.contentResolver.openInputStream(uri) }
-            ?: throw IOException("无法读取图片：$uri")
+        val bitmap = decode(ImageSource.FromUri(uri), maxSide)
         val payload = ImagePayload(compress(bitmap, AI_QUALITY), "image/jpeg", bitmap.width, bitmap.height)
         val thumb = scaleDown(bitmap, THUMB_SIDE)
         val signature = signatureOf(thumb)
@@ -136,11 +158,58 @@ class ImageStore @Inject constructor(
     // ------------------------------------------------------------------ 解码与压缩
 
     /**
-     * 两次读取：先读尺寸计算采样率，再解码，最后根据 EXIF 旋转。
+     * 解码为最长边不超过 [maxSide] 的 ARGB_8888 位图（已按 EXIF 方向摆正、透明部分铺白底）。
+     *
+     * Android 9+ 优先用 ImageDecoder：支持 HEIC/HEIF、AVIF、10 位 HDR 等格式，按文件描述符随机读取，
+     * 解码时直接缩放到目标尺寸并自动应用 EXIF 方向。失败或旧系统上退回 BitmapFactory。
+     * 失败时抛出 [ImageImportException]，消息可直接展示给用户。
      */
-    private fun decodeOriented(maxSide: Int, open: () -> InputStream?): Bitmap? {
+    private fun decode(source: ImageSource, maxSide: Int): Bitmap {
+        var firstError: Throwable? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                return normalize(decodeWithImageDecoder(source, maxSide))
+            } catch (e: OutOfMemoryError) {
+                firstError = e
+            } catch (e: Exception) {
+                firstError = e
+            }
+        }
+        val bitmap = try {
+            decodeWithBitmapFactory(source, maxSide)
+        } catch (e: OutOfMemoryError) {
+            throw failure(source, e)
+        } catch (e: Exception) {
+            throw failure(source, firstError ?: e)
+        }
+        return bitmap?.let(::normalize) ?: throw failure(source, firstError)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun decodeWithImageDecoder(source: ImageSource, maxSide: Int): Bitmap {
+        val src = when (source) {
+            is ImageSource.FromUri -> ImageDecoder.createSource(context.contentResolver, source.uri)
+            is ImageSource.FromFile -> ImageDecoder.createSource(source.file)
+            is ImageSource.FromBytes -> ImageDecoder.createSource(ByteBuffer.wrap(source.bytes))
+        }
+        return ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+            // 软件位图：后续要读像素、压缩 JPEG（硬件位图不支持）
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            val w = info.size.width
+            val h = info.size.height
+            val longest = max(w, h)
+            if (longest > maxSide) {
+                val scale = maxSide.toFloat() / longest
+                decoder.setTargetSize((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
+            }
+        }
+    }
+
+    /** 先读尺寸算采样率，再解码，缩放后按 EXIF 方向旋转（先缩放再旋转，内存占用更小） */
+    private fun decodeWithBitmapFactory(source: ImageSource, maxSide: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        open()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        decodeRaw(source, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         var sample = 1
@@ -149,12 +218,67 @@ class ImageStore @Inject constructor(
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = open()?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        val decoded = decodeRaw(source, options) ?: return null
+        val scaled = scaleDown(decoded, maxSide).also { if (it !== decoded) decoded.recycle() }
         val orientation = runCatching {
-            open()?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+            openStream(source)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
         }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
-        val rotated = applyOrientation(decoded, orientation)
-        return scaleDown(rotated, maxSide).also { if (it !== rotated) rotated.recycle() }
+        return applyOrientation(scaled, orientation)
+    }
+
+    /** 文件与 Uri 优先用文件描述符解码（可随机读取，部分格式从流中无法解码） */
+    private fun decodeRaw(source: ImageSource, options: BitmapFactory.Options): Bitmap? = when (source) {
+        is ImageSource.FromBytes -> BitmapFactory.decodeByteArray(source.bytes, 0, source.bytes.size, options)
+        is ImageSource.FromFile -> BitmapFactory.decodeFile(source.file.path, options)
+        is ImageSource.FromUri -> {
+            val fd = runCatching { context.contentResolver.openFileDescriptor(source.uri, "r") }.getOrNull()
+            if (fd != null) {
+                fd.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, options) }
+            } else {
+                openStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
+            }
+        }
+    }
+
+    private fun openStream(source: ImageSource): InputStream? = when (source) {
+        is ImageSource.FromBytes -> source.bytes.inputStream()
+        is ImageSource.FromFile -> source.file.inputStream()
+        is ImageSource.FromUri -> context.contentResolver.openInputStream(source.uri)
+    }
+
+    /** 统一为不透明的 ARGB_8888：HDR/广色域解码结果转为 8 位，透明背景铺白（JPEG 不支持透明，否则会变黑） */
+    private fun normalize(bitmap: Bitmap): Bitmap {
+        val argb = if (bitmap.config == Bitmap.Config.ARGB_8888) {
+            bitmap
+        } else {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false).also { bitmap.recycle() }
+                ?: throw ImageImportException("图片颜色格式无法转换")
+        }
+        if (!argb.hasAlpha()) return argb
+        val opaque = Bitmap.createBitmap(argb.width, argb.height, Bitmap.Config.ARGB_8888)
+        Canvas(opaque).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(argb, 0f, 0f, null)
+        }
+        argb.recycle()
+        return opaque
+    }
+
+    /** 把底层异常转换为用户能看懂的原因，并记录日志便于排查 */
+    private fun failure(source: ImageSource, cause: Throwable?): ImageImportException {
+        val mime = (source as? ImageSource.FromUri)?.let { runCatching { context.contentResolver.getType(it.uri) }.getOrNull() }
+        val reason = when {
+            cause is OutOfMemoryError -> "图片太大，内存不足"
+            cause is FileNotFoundException || cause is SecurityException ->
+                "无法打开图片文件（可能是云端照片尚未下载，或访问授权已失效，请重新选择）"
+            mime != null && !mime.startsWith("image/") -> "不是图片文件（$mime）"
+            mime != null && (mime.contains("heic") || mime.contains("heif")) && Build.VERSION.SDK_INT < Build.VERSION_CODES.P ->
+                "当前系统不支持 HEIC 格式，请先在相册中转换为 JPG"
+            mime != null -> "无法解码该图片（$mime）"
+            else -> "无法解码该图片"
+        }
+        Log.w(TAG, "decode failed: $source, mime=$mime", cause)
+        return ImageImportException(reason, cause)
     }
 
     private fun applyOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
@@ -206,6 +330,7 @@ class ImageStore @Inject constructor(
         }
 
     companion object {
+        private const val TAG = "ImageStore"
         const val IMAGE_DIR = "images"
         const val THUMB_DIR = "thumbs"
         private const val MAX_SIDE = 2048

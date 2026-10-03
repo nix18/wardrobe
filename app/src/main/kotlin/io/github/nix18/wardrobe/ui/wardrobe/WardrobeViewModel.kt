@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.data.image.ImageStore
+import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.image.StoredImage
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
@@ -117,10 +118,10 @@ class WardrobeViewModel @Inject constructor(
         if (uris.isEmpty() || _importProgress.value != null) return
         viewModelScope.launch {
             val stored = mutableListOf<StoredImage>()
-            var failed = 0
+            val failures = mutableListOf<String>()
             uris.forEachIndexed { index, uri ->
                 _importProgress.value = ImportProgress(index, uris.size)
-                runCatching { imageStore.import(uri) }.onSuccess { stored += it }.onFailure { failed++ }
+                runCatching { imageStore.import(uri) }.onSuccess { stored += it }.onFailure { failures += it.importErrorMessage() }
             }
             val autoAnalyze = state.value.aiConfigured && settings.current().autoAnalyze
             garments.createFromImages(stored, pendingAnalysis = autoAnalyze)
@@ -128,7 +129,7 @@ class WardrobeViewModel @Inject constructor(
             _importProgress.value = null
             _messages.value = buildString {
                 append("已导入 ${stored.size} 件")
-                if (failed > 0) append("，$failed 张图片读取失败")
+                if (failures.isNotEmpty()) append("，${failures.size} 张图片读取失败：${failures.distinct().joinToString("；")}")
                 if (autoAnalyze) append("，正在后台识别")
             }
         }
