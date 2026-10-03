@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
+import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.Garment
@@ -57,7 +58,8 @@ data class TryOnJob(
  * 生成顺序：先生成正面；侧面与背面并行生成，并把正面结果作为额外参考图，让三张图中的衣物细节保持一致。
  * 模特缺少某个视角的底图时，用正面底图并在提示词中要求模型转身。
  * 参考图数量超过模型上限时，把多出来的衣物拼成一张图。
- * 选择了动作时，正面把动作骨骼图作为第 2 张参考图；侧面与背面跟随正面结果的动作（没有正面结果时同样附带骨骼图）。
+ * 选择了动作时，正面把动作骨骼图作为第 2 张参考图；侧面与背面以正面结果为图1（人物、衣物、动作都以它为准）只转换视角，
+ * 并附带由带深度的骨骼推算出的该视角骨骼——不能在模特的侧面/背面站姿底图上换装，否则编辑模型会沿用底图的站姿。
  */
 @Singleton
 class TryOnGenerator @Inject constructor(
@@ -141,16 +143,22 @@ class TryOnGenerator @Inject constructor(
 
         val limit = TryOnAiService.maxInputImages(provider)
         if (limit < 2) throw IllegalStateException("“${provider.model}”只支持一张参考图，无法用于试穿，请换用支持多图参考的模型")
-        // 动作骨骼图占一张参考图（至少还要给衣物留一张）；放不下时只发送动作的文字说明
+        // 衣物参考图：只附带底图时可用 limit-1 张；再附带一张（正面结果或动作骨骼）时可用 limit-2 张
+        val oneExtra = limit - 2 >= 1
+        val refsAlone = references(items, limit - 1)
+        val refsWithExtra = if (oneExtra) references(items, limit - 2) else refsAlone
+        // 动作：各视角的骨骼图（侧面、背面需要骨骼带深度才能推算）；参考图放不下时只发送文字说明
         val pose = poses.guide(poseId)
-        val skeleton = if (pose != null && limit >= 3) withContext(Dispatchers.Default) { PoseRenderer.renderForAi(pose.skeleton) } else null
-        val frontRefs = references(items, limit - 1 - (if (skeleton != null) 1 else 0))
-        // 侧面/背面还要附带正面结果，衣物可用的图片数少一张；不够时就不带正面结果
-        val withReference = limit - 2 >= 1
-        val otherRefs = if (withReference) references(items, limit - 2) else frontRefs
-        // 有正面结果可参考时，侧面/背面直接跟随它的动作，不再发送骨骼图
-        fun poseFor(reference: ImagePayload?) =
-            pose?.let { TryOnAiService.PoseInput(if (reference == null) skeleton else null, it.description, it.descriptionEn) }
+        val skeletons: Map<TryOnView, ImagePayload> = if (pose != null && oneExtra) {
+            withContext(Dispatchers.Default) {
+                // 三个视角都准备好：只重试侧面/背面且骨骼没有深度时，要退回正面骨骼
+                TryOnView.entries.mapNotNull { view -> PoseViews.project(pose.skeleton, view)?.let { view to PoseRenderer.renderForAi(it) } }.toMap()
+            }
+        } else {
+            emptyMap()
+        }
+        fun poseInput(skeleton: ImagePayload?, skeletonView: TryOnView) =
+            pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) }
 
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
@@ -165,7 +173,16 @@ class TryOnGenerator @Inject constructor(
         if (TryOnView.FRONT in views) {
             val ok = step(TryOnView.FRONT) {
                 val base = imageStore.readForAi(frontBase, BASE_SIDE)
-                val image = service.tryOn(provider, TryOnView.FRONT, base, TryOnView.FRONT, frontRefs, null, note, poseFor(null))
+                val skeleton = skeletons[TryOnView.FRONT]
+                val image = service.tryOn(
+                    config = provider,
+                    view = TryOnView.FRONT,
+                    base = base,
+                    baseView = TryOnView.FRONT,
+                    garments = if (skeleton != null) refsWithExtra else refsAlone,
+                    note = note,
+                    pose = poseInput(skeleton, TryOnView.FRONT),
+                )
                 val file = imageStore.saveGenerated(image.bytes)
                 saver.attach(TryOnView.FRONT, file)
                 frontResult = imageStore.readForAi(file, BASE_SIDE)
@@ -180,19 +197,38 @@ class TryOnGenerator @Inject constructor(
             (views - TryOnView.FRONT).sorted().map { view ->
                 async {
                     step(view) {
-                        val own = model.image(view)?.takeIf { imageStore.exists(it) }
-                        val base = imageStore.readForAi(own ?: frontBase, BASE_SIDE)
-                        val reference = frontResult.takeIf { withReference }
-                        val image = service.tryOn(
-                            config = provider,
-                            view = view,
-                            base = base,
-                            baseView = if (own != null) view else TryOnView.FRONT,
-                            garments = if (reference != null) otherRefs else frontRefs,
-                            reference = reference,
-                            note = note,
-                            pose = poseFor(reference),
-                        )
+                        val front = frontResult
+                        val image = if (pose != null && front != null) {
+                            // 有动作：以穿好衣物、摆好动作的正面结果为图1只转换视角，附带该视角的骨骼
+                            val skeleton = skeletons[view]
+                            service.tryOn(
+                                config = provider,
+                                view = view,
+                                base = front,
+                                baseView = TryOnView.FRONT,
+                                garments = if (skeleton != null) refsWithExtra else refsAlone,
+                                note = note,
+                                pose = poseInput(skeleton, view),
+                                baseIsResult = true,
+                            )
+                        } else {
+                            val own = model.image(view)?.takeIf { imageStore.exists(it) }
+                            val base = imageStore.readForAi(own ?: frontBase, BASE_SIDE)
+                            // 有动作但没有正面结果（只生成侧面/背面）：附带该视角的骨骼，没有深度时退回正面骨骼
+                            val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
+                            val skeleton = if (pose != null) skeletons[skeletonView] else null
+                            val reference = front.takeIf { oneExtra && skeleton == null }
+                            service.tryOn(
+                                config = provider,
+                                view = view,
+                                base = base,
+                                baseView = if (own != null) view else TryOnView.FRONT,
+                                garments = if (reference != null || skeleton != null) refsWithExtra else refsAlone,
+                                reference = reference,
+                                note = note,
+                                pose = poseInput(skeleton, skeletonView),
+                            )
+                        }
                         saver.attach(view, imageStore.saveGenerated(image.bytes))
                     }
                 }

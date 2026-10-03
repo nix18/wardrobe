@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.core.domain
 
 import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
+import io.github.nix18.wardrobe.core.model.TryOnView
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -37,7 +38,9 @@ class PoseTest {
             // 骨骼坐标以画布高度为单位：x 先换回高度单位
             val x = p.x * PoseSkeleton.ASPECT * h * scale + dx
             val y = p.y * h * scale + dy
-            list[index] = PoseFitter.Landmark(x.coerceIn(0f, w), y.coerceIn(0f, h), 0.99f)
+            // ML Kit 的深度以两髋中点为原点、与 x 同尺度；这里额外加一个偏移，验证会被归零
+            val z = p.z?.let { it * h * scale + 37f }
+            list[index] = PoseFitter.Landmark(x.coerceIn(0f, w), y.coerceIn(0f, h), 0.99f, z)
         }
         // 两个不用的点（如手指）不应影响结果
         list[19] = PoseFitter.Landmark(1f, 1f, 0.99f)
@@ -56,7 +59,39 @@ class PoseTest {
                 assertTrue(pt.x in 0f..1f && pt.y in 0f..1f, "${p.id} 超出画布：$pt")
             }
             assertTrue(p.description.isNotBlank() && p.descriptionEn.isNotBlank(), p.id)
+            assertTrue(p.skeleton.hasDepth, "${p.id} 需要深度才能推算侧面、背面")
+            TryOnView.entries.forEach { view ->
+                val projected = assertNotNull(PoseViews.project(p.skeleton, view), "${p.id}/$view")
+                projected.points.filterNotNull().forEach { pt -> assertTrue(pt.x in 0f..1f && pt.y in 0f..1f, "${p.id}/$view 超出画布：$pt") }
+            }
         }
+    }
+
+    @Test
+    fun sideAndBackViewsAreRotationsOfTheFrontSkeleton() {
+        val walk = PosePresets.get("pose-walk")!!.skeleton
+        val side = PoseViews.project(walk, TryOnView.SIDE)!!
+        // 侧面朝画面左侧：在前面的右脚比在后面的左脚更靠左，鼻尖在颈部左边
+        assertTrue(side[PoseJoint.RIGHT_ANKLE]!!.x < side[PoseJoint.LEFT_ANKLE]!!.x)
+        assertTrue(side[PoseJoint.NOSE]!!.x < side[PoseJoint.NECK]!!.x)
+        assertNull(side[PoseJoint.RIGHT_EAR], "背对镜头一侧的耳朵被挡住")
+        // 高度不变
+        assertEquals(walk[PoseJoint.LEFT_KNEE]!!.y, side[PoseJoint.LEFT_KNEE]!!.y)
+
+        val handOnHip = PosePresets.get("pose-hand-hip")!!.skeleton
+        val back = PoseViews.project(handOnHip, TryOnView.BACK)!!
+        // 背面左右镜像：叉腰的右手肘从画面左侧到了右侧，看不到脸
+        assertTrue(handOnHip[PoseJoint.RIGHT_ELBOW]!!.x < 0.5f && back[PoseJoint.RIGHT_ELBOW]!!.x > 0.5f)
+        assertNull(back[PoseJoint.NOSE])
+        assertNotNull(back[PoseJoint.LEFT_EAR])
+    }
+
+    @Test
+    fun skeletonsWithoutDepthOnlyHaveAFrontView() {
+        val flat = PoseSkeleton(PosePresets.get("pose-stand")!!.skeleton.points.map { it?.copy(z = null) })
+        assertEquals(flat, PoseViews.project(flat, TryOnView.FRONT))
+        assertNull(PoseViews.project(flat, TryOnView.SIDE))
+        assertNull(PoseViews.project(flat, TryOnView.BACK))
     }
 
     @Test
@@ -66,6 +101,8 @@ class PoseTest {
         val landmarks = photoOf(stand, 1200f, 1600f, scale = 0.7f, dx = -180f, dy = 120f)
         val fitted = assertNotNull(PoseFitter.fromBlazePose(landmarks))
         assertTrue(PoseFitter.distance(stand, fitted) < 0.01f, "距离 ${PoseFitter.distance(stand, fitted)}")
+        // 深度按同一比例缩放并以髋部为原点
+        assertTrue(abs(fitted[PoseJoint.NOSE]!!.z!! - stand[PoseJoint.NOSE]!!.z!!) < 0.003f)
         // 颈部由两肩中点得到
         val neck = fitted[PoseJoint.NECK]!!
         assertTrue(abs(neck.y - 0.232f) < 0.005f)

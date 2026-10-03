@@ -20,7 +20,7 @@ class PoseNotFoundException : Exception("照片中没有识别到清晰的人物
 
 /**
  * 从照片识别人体动作：ML Kit 姿态检测（精确模式，模型随应用打包，完全在本机离线运行，不需要 Google Play 服务），
- * 得到 33 个关键点后转换成 OpenPose 18 点骨骼并居中到 3:4 画布。
+ * 得到 33 个关键点（含深度）后转换成 OpenPose 18 点骨骼并居中到 3:4 画布。
  */
 @Singleton
 class PoseDetector @Inject constructor(private val imageStore: ImageStore) {
@@ -44,7 +44,8 @@ class PoseDetector @Inject constructor(private val imageStore: ImageStore) {
                 val list = MutableList<PoseFitter.Landmark?>(PoseFitter.BLAZEPOSE_LANDMARKS) { null }
                 pose.allPoseLandmarks.forEach { l ->
                     if (l.landmarkType in list.indices) {
-                        list[l.landmarkType] = PoseFitter.Landmark(l.position.x, l.position.y, l.inFrameLikelihood)
+                        // position3D.z：以两髋中点为原点的深度，与 x 同尺度，用于推算侧面、背面骨骼
+                        list[l.landmarkType] = PoseFitter.Landmark(l.position.x, l.position.y, l.inFrameLikelihood, l.position3D.z)
                     }
                 }
                 list

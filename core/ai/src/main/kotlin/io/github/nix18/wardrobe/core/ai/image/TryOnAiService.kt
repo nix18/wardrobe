@@ -32,10 +32,15 @@ class TryOnAiService(
     data class TestResult(val image: GeneratedImage, val latencyMs: Long, val text: String?)
 
     /**
-     * 试穿动作：[skeleton] 为渲染好的动作骨骼图（null 表示只发送文字说明），
+     * 试穿动作：[skeleton] 为渲染好的动作骨骼图（null 表示只发送文字说明），[skeletonView] 是骨骼所画的视角；
      * [description] / [descriptionEn] 为中英文说明（英文为空时用中文）。
      */
-    class PoseInput(val skeleton: ImagePayload?, val description: String, val descriptionEn: String = "") {
+    class PoseInput(
+        val skeleton: ImagePayload?,
+        val description: String,
+        val descriptionEn: String = "",
+        val skeletonView: TryOnView = TryOnView.FRONT,
+    ) {
         fun text(english: Boolean): String = if (english) descriptionEn.ifBlank { description } else description
     }
 
@@ -44,6 +49,7 @@ class TryOnAiService(
      * @param base 模特底图；[baseView] 是它实际的视角（缺少该视角底图时用正面代替）
      * @param reference 已生成的正面试穿效果（生成侧面、背面时传入）
      * @param pose 动作要求；null 表示保持模特底图的姿势
+     * @param baseIsResult [base] 是已经穿好衣物、摆好动作的正面结果（选择了动作时生成侧面、背面用）
      */
     suspend fun tryOn(
         config: AiProviderConfig,
@@ -54,6 +60,7 @@ class TryOnAiService(
         reference: ImagePayload? = null,
         note: String = "",
         pose: PoseInput? = null,
+        baseIsResult: Boolean = false,
     ): GeneratedImage {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
         val english = ImagePrompts.isEnglish(config.effectiveFamily)
@@ -72,7 +79,8 @@ class TryOnAiService(
             hasReference = reference != null,
             note = note,
             english = english,
-            pose = effectivePose?.let { ImagePrompts.PoseHint(hasImage = skeleton != null, description = it.text(english)) },
+            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = it.skeletonView.takeIf { skeleton != null }, description = it.text(english)) },
+            baseIsResult = baseIsResult,
         )
         val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(reference)
         logger.log("AI 试穿（${view.label}${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")

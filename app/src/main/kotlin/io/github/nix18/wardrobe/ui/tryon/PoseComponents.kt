@@ -48,8 +48,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
+import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.NoticeCard
@@ -163,10 +165,7 @@ fun PosePreviewDialog(
         title = { Text(if (pose.isPreset) pose.name else stringResource(R.string.pose_custom_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PoseSkeletonView(
-                    pose.skeleton,
-                    Modifier.fillMaxWidth(0.6f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.medium).align(Alignment.CenterHorizontally),
-                )
+                PoseViewsPreview(pose.skeleton)
                 if (pose.isPreset) {
                     Text(pose.description, style = MaterialTheme.typography.bodyMedium)
                 } else {
@@ -249,6 +248,7 @@ fun PoseCreateDialog(
                             Modifier.weight(1f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small),
                         )
                     }
+                    if (creation.skeleton.hasDepth) PoseViewsPreview(creation.skeleton)
                     Text(
                         stringResource(R.string.pose_create_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -284,6 +284,26 @@ fun PoseCreateDialog(
             }
         },
     )
+}
+
+/** 正面、侧面、背面三个视角的骨骼（侧面、背面由深度推算，与生成时发送给模型的一致）；没有深度时只显示正面 */
+@Composable
+fun PoseViewsPreview(skeleton: PoseSkeleton) {
+    val views = remember(skeleton) { TryOnView.entries.mapNotNull { v -> PoseViews.project(skeleton, v)?.let { v to it } } }
+    if (views.size == 1) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            PoseSkeletonView(skeleton, Modifier.fillMaxWidth(0.6f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.medium))
+        }
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        views.forEach { (view, projected) ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                PoseSkeletonView(projected, Modifier.fillMaxWidth().aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small))
+                Text(stringResource(view.labelRes()), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
 }
 
 @Composable

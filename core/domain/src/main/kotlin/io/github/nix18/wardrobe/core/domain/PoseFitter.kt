@@ -13,8 +13,11 @@ import kotlin.math.min
  */
 object PoseFitter {
 
-    /** 检测到的一个关键点：像素坐标与“在画面内”的可信度（0~1） */
-    data class Landmark(val x: Float, val y: Float, val confidence: Float)
+    /**
+     * 检测到的一个关键点：像素坐标与“在画面内”的可信度（0~1）。
+     * [z] 为深度（与 x 同一尺度，负值朝向镜头），ML Kit 以两髋中点为原点；没有时为 null。
+     */
+    data class Landmark(val x: Float, val y: Float, val confidence: Float, val z: Float? = null)
 
     const val BLAZEPOSE_LANDMARKS = 33
     const val DEFAULT_MIN_CONFIDENCE = 0.5f
@@ -58,11 +61,18 @@ object PoseFitter {
         val points = mutableMapOf<PoseJoint, PosePoint>()
         FROM_BLAZEPOSE.forEach { (joint, index) ->
             val l = landmarks.getOrNull(index) ?: return@forEach
-            if (l.confidence >= minConfidence && l.x.isFinite() && l.y.isFinite()) points[joint] = PosePoint(l.x, l.y)
+            if (l.confidence >= minConfidence && l.x.isFinite() && l.y.isFinite()) {
+                points[joint] = PosePoint(l.x, l.y, l.z?.takeIf { it.isFinite() })
+            }
         }
         val rs = points[PoseJoint.RIGHT_SHOULDER]
         val ls = points[PoseJoint.LEFT_SHOULDER]
-        if (rs != null && ls != null) points[PoseJoint.NECK] = PosePoint((rs.x + ls.x) / 2, (rs.y + ls.y) / 2)
+        if (rs != null && ls != null) {
+            val rz = rs.z
+            val lz = ls.z
+            val z = if (rz != null && lz != null) (rz + lz) / 2 else null
+            points[PoseJoint.NECK] = PosePoint((rs.x + ls.x) / 2, (rs.y + ls.y) / 2, z)
+        }
         return points
     }
 
@@ -88,6 +98,7 @@ object PoseFitter {
 
         // 水平居中；垂直方向把颈部放在与内置动作相同的高度，再保证整体不出画
         val centerX = (minX + maxX) / 2
+        val hipZ = listOfNotNull(points[PoseJoint.RIGHT_HIP]?.z, points[PoseJoint.LEFT_HIP]?.z).let { if (it.isEmpty()) 0f else it.average().toFloat() }
         val anchorY = points[PoseJoint.NECK]?.y
         var offsetY = if (anchorY != null) NECK_Y - anchorY * scale else MARGIN - minY * scale
         offsetY = offsetY.coerceAtLeast(MARGIN - minY * scale)
@@ -95,9 +106,11 @@ object PoseFitter {
 
         return PoseSkeleton.of(
             points.mapValues { (_, p) ->
+                // 深度与 x、y 同比例缩放，原点移到两髋中点
+                val z = p.z?.let { (it - hipZ) * scale }
                 val x = (PoseSkeleton.ASPECT / 2 + (p.x - centerX) * scale) / PoseSkeleton.ASPECT
                 val y = p.y * scale + offsetY
-                PosePoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+                PosePoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), z)
             },
         )
     }

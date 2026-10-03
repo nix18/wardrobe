@@ -27,9 +27,12 @@ enum class PoseJoint(val label: String) {
     LEFT_EAR("左耳"),
 }
 
-/** 归一化坐标：x 相对画布宽度、y 相对画布高度，取值 0~1，原点在左上角 */
+/**
+ * 归一化坐标：x 相对画布宽度、y 相对画布高度，取值 0~1，原点在左上角。
+ * [z] 为深度（以画布高度为单位，原点在两髋中点，负值朝向镜头），用于推算侧面、背面的骨骼；没有深度信息时为 null。
+ */
 @Serializable
-data class PosePoint(val x: Float, val y: Float)
+data class PosePoint(val x: Float, val y: Float, val z: Float? = null)
 
 /**
  * 一个动作骨骼：[points] 按 [PoseJoint] 顺序排列，看不到的关节为 null。
@@ -41,6 +44,9 @@ data class PoseSkeleton(val points: List<PosePoint?>) {
     operator fun get(joint: PoseJoint): PosePoint? = points.getOrNull(joint.ordinal)
 
     val visibleJoints: Int get() = points.count { it != null }
+
+    /** 所有关节都有深度信息时，可以推算侧面、背面的骨骼 */
+    val hasDepth: Boolean get() = points.any { it != null } && points.all { it == null || it.z != null }
 
     /** 是否有足够的关节构成可用的动作参考（至少要看到躯干与一侧手臂或腿） */
     val isUsable: Boolean
@@ -82,6 +88,19 @@ data class PoseSkeleton(val points: List<PosePoint?>) {
         )
 
         fun of(points: Map<PoseJoint, PosePoint>): PoseSkeleton = PoseSkeleton(PoseJoint.entries.map { points[it] })
+
+        /** 由 18 组 (x, y, z) 构造，NaN 表示缺失 */
+        fun of3(vararg xyz: Float): PoseSkeleton {
+            require(xyz.size == PoseJoint.entries.size * 3) { "需要 ${PoseJoint.entries.size} 组坐标" }
+            return PoseSkeleton(
+                PoseJoint.entries.indices.map { i ->
+                    val x = xyz[i * 3]
+                    val y = xyz[i * 3 + 1]
+                    val z = xyz[i * 3 + 2]
+                    if (x.isNaN() || y.isNaN()) null else PosePoint(x, y, z.takeUnless { it.isNaN() })
+                },
+            )
+        }
 
         /** 由 18 对坐标构造，NaN 表示缺失 */
         fun of(vararg xy: Float): PoseSkeleton {

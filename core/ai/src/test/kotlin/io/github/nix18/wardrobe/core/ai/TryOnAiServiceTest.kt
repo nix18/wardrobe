@@ -92,7 +92,7 @@ class TryOnAiServiceTest {
             config(), TryOnView.FRONT, ImagePayload(byteArrayOf(1)), TryOnView.FRONT, listOf(garment(TryOnSlot.TOP, "白T")),
         )
         val prompt = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["prompt"]!!.jsonPrimitive.content
-        assertTrue(prompt.contains("2. 姿势与图1保持一致。"))
+        assertTrue(prompt.contains("2. 姿势与图1保持一致，只更换衣物。"))
         assertTrue(prompt.contains("保持此人的外貌、身材与姿势"))
         assertFalse(prompt.contains("骨骼"))
     }
@@ -130,12 +130,54 @@ class TryOnAiServiceTest {
             hasReference = true,
             note = "",
             english = true,
-            pose = ImagePrompts.PoseHint(hasImage = false, description = "arms crossed"),
+            pose = ImagePrompts.PoseHint(imageView = null, description = "arms crossed"),
         )
         val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON), vars)
         assertTrue(prompt.contains("Image 3: the same model already wearing these items, front view. Use it only to keep the garment details and the pose consistent"))
         assertTrue(prompt.contains("Pose: the same pose as the model in Image 3 (arms crossed), shown from the side view."))
         assertFalse(prompt.contains("standard profile stance"), "有动作时不要求标准侧身站姿")
+    }
+
+    /** 选择了动作时，侧面以正面结果为图1、附带侧面骨骼，避免沿用侧面底图的站姿 */
+    @Test
+    fun posedSideViewStartsFromTheFrontResultWithASideSkeleton() = runTest {
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+            config = config(),
+            view = TryOnView.SIDE,
+            base = ImagePayload(byteArrayOf(5)),
+            baseView = TryOnView.FRONT,
+            garments = listOf(garment(TryOnSlot.TOP, "白色衬衫")),
+            pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(7), "image/png"), "行走", skeletonView = TryOnView.SIDE),
+            baseIsResult = true,
+        )
+        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals(3, body["image"]!!.jsonArray.size)
+        val prompt = body["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.contains("图1：同一模特已经穿好这些衣物、摆好动作的正面效果"))
+        assertTrue(prompt.contains("图2：动作骨骼图（OpenPose 风格"))
+        assertTrue(prompt.contains("侧面视角：身体向右转 90 度、面朝画面左侧"))
+        assertTrue(prompt.contains("动作与图1完全相同（行走）；转到侧面视角后的样子如图2骨骼所示"))
+        assertFalse(prompt.contains("只更换衣物"), "转换视角时不能要求只更换衣物")
+        assertFalse(prompt.contains("标准侧身站姿"))
+    }
+
+    @Test
+    fun posedBackViewWithoutSkeletonStillKeepsThePose() {
+        val vars = ImagePrompts.forTryOn(
+            view = TryOnView.BACK,
+            baseView = TryOnView.FRONT,
+            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
+            hasReference = false,
+            note = "",
+            english = true,
+            pose = ImagePrompts.PoseHint(imageView = null, description = "hands on hips"),
+            baseIsResult = true,
+        )
+        val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GEMINI, AiTask.TRY_ON), vars)
+        assertTrue(prompt.contains("Image 1: the same model already wearing these items in the requested pose"))
+        assertTrue(prompt.contains("Pose: exactly the same pose as in Image 1 (hands on hips), only seen from the back view."))
+        assertTrue(prompt.contains("Image 2: top — white shirt"))
     }
 
     @Test

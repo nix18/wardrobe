@@ -86,7 +86,7 @@
     <string name="pose_default">默认</string>
     <string name="pose_from_photo">从照片生成</string>
     <string name="pose_hint_default">默认保持模特形象图的站姿。长按动作可以查看大图；也可以用照片生成自己的动作模板。</string>
-    <string name="pose_hint_selected">按“%1$s”的骨骼摆姿势（正面）；侧面、背面跟随正面结果的动作。</string>
+    <string name="pose_hint_selected">按“%1$s”摆姿势：正面参考正面骨骼；侧面、背面以正面结果为准转换视角，并参考推算出的侧面、背面骨骼。</string>
     <string name="pose_use">使用这个动作</string>
     <string name="pose_custom_title">我的动作</string>
     <string name="pose_name">名称</string>
@@ -96,7 +96,7 @@
     <string name="pose_delete_confirm">删除这个动作模板？已生成的试穿记录不受影响。</string>
     <string name="pose_create_title">从照片生成动作</string>
     <string name="pose_detecting">正在识别照片中的人体动作…（在本机离线完成）</string>
-    <string name="pose_create_hint">左边是在照片上识别出的关节，右边是生成的动作模板。手臂或腿被遮挡时对应的骨骼会缺失，模型会自行补全。</string>
+    <string name="pose_create_hint">上面是在照片上识别出的关节与生成的动作模板，下面是由关节深度推算的三个视角。手臂或腿被遮挡时对应的骨骼会缺失，模型会自行补全。</string>
     <string name="pose_save">保存模板</string>
     <string name="pose_saved">已保存动作模板，并选为本次试穿的动作</string>
     <string name="tryon_views">生成视角</string>

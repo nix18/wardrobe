@@ -30,7 +30,7 @@ object ImagePrompts {
         AiTask.TRY_ON to listOf(
             VIEW to "要生成的视角（正面/侧面/背面）",
             VIEW_RULE to "该视角的具体要求",
-            POSE_RULE to "动作要求（未选择动作时为“姿势与图1保持一致”）",
+            POSE_RULE to "动作要求（未选择动作时为“姿势与图1保持一致，只更换衣物”）",
             IMAGES to "参考图清单（图1 为模特，选择了动作时图2 为动作骨骼，其后为衣物）",
             NOTE to "用户补充要求（可能为空）",
         ),
@@ -80,15 +80,19 @@ object ImagePrompts {
     class GarmentInfo(val slot: TryOnSlot, val description: String)
 
     /**
-     * 试穿动作：[hasImage] 为 true 时动作骨骼图紧跟在模特底图之后发送；
-     * 参考图数量不够时只用文字说明 [description]。
+     * 试穿动作。[imageView] 非空时动作骨骼图紧跟在图1之后发送，值为骨骼所画的视角
+     * （正面骨骼，或由带深度的骨骼推算出的侧面/背面骨骼）；参考图数量不够时只用文字说明 [description]。
      */
-    class PoseHint(val hasImage: Boolean, val description: String)
+    class PoseHint(val imageView: TryOnView?, val description: String) {
+        val hasImage: Boolean get() = imageView != null
+    }
 
     /**
      * @param baseView 图1（模特底图）实际的视角；与 [view] 不同时（模特缺少该视角的底图）要求模型自行转身
      * @param hasReference 最后一张图是否为已生成的正面试穿效果
      * @param pose 选择的动作；null 表示保持模特底图的姿势（默认）
+     * @param baseIsResult 图1 是已经穿好衣物、摆好动作的正面试穿结果（选择了动作时生成侧面、背面用）：
+     *   以它为准转换视角，而不是在模特的侧面/背面站姿底图上换装——否则编辑模型会沿用底图的站姿
      */
     fun forTryOn(
         view: TryOnView,
@@ -98,20 +102,20 @@ object ImagePrompts {
         note: String,
         english: Boolean,
         pose: PoseHint? = null,
+        baseIsResult: Boolean = false,
     ): Map<String, String> {
         val lines = mutableListOf<String>()
         val label = if (english) "Image" else "图"
         val sep = if (english) ": " else "："
-        lines += label + (if (english) " 1" else "1") + sep + baseRole(view, baseView, english, posed = pose != null)
+        lines += label + (if (english) " 1" else "1") + sep + if (baseIsResult) {
+            resultRole(view, english)
+        } else {
+            baseRole(view, baseView, english, posed = pose != null)
+        }
         var index = 2
-        val poseIndex = if (pose?.hasImage == true) index++ else null
+        val poseIndex = if (pose?.imageView != null) index++ else null
         if (poseIndex != null) {
-            lines += label + (if (english) " $poseIndex" else "$poseIndex") + sep + if (english) {
-                "pose skeleton (OpenPose style: coloured lines join the head, shoulders, elbows, wrists, hips, knees and ankles; " +
-                    "the figure faces the camera, so its right side is on the left of the image). It only defines the pose"
-            } else {
-                "动作骨骼图（OpenPose 风格：彩色线条连接头、肩、肘、腕、髋、膝、踝等关节；骨骼面向镜头，画面左侧是人物的右手边），只用来确定姿势"
-            }
+            lines += label + (if (english) " $poseIndex" else "$poseIndex") + sep + skeletonRole(pose!!.imageView!!, english)
         }
         garments.forEach { image ->
             val n = if (english) " $index" else "$index"
@@ -136,35 +140,76 @@ object ImagePrompts {
         return mapOf(
             VIEW to viewName(view, english),
             VIEW_RULE to tryOnViewRule(view, baseView, english, posed = pose != null),
-            POSE_RULE to poseRule(view, pose, poseIndex, referenceIndex, english),
+            POSE_RULE to poseRule(view, pose, poseIndex, referenceIndex, english, baseIsResult),
             IMAGES to lines.joinToString("\n"),
             NOTE to noteLine(note, english),
         )
     }
 
-    /** 动作要求；未选择动作时保持模特底图的姿势（与之前的默认行为一致） */
-    fun poseRule(view: TryOnView, pose: PoseHint?, poseIndex: Int?, referenceIndex: Int?, english: Boolean): String {
-        if (pose == null) return if (english) "Keep the pose of Image 1." else "姿势与图1保持一致。"
+    private fun resultRole(view: TryOnView, english: Boolean): String = if (english) {
+        "the same model already wearing these items in the requested pose, front view. Identity, body, clothing and pose all come from this image; " +
+            "only the viewpoint changes to the ${viewName(view, true)} view"
+    } else {
+        "同一模特已经穿好这些衣物、摆好动作的正面效果：人物外貌、身材、衣物和动作都以它为准，只把视角转到${view.label}"
+    }
+
+    private fun skeletonRole(skeletonView: TryOnView, english: Boolean): String = if (english) {
+        val how = when (skeletonView) {
+            TryOnView.FRONT -> "front view: the figure faces the camera, so its right side is on the left of the image"
+            TryOnView.SIDE -> "side view: the body is turned 90° to the right and faces the left of the image; only the eye and ear facing the camera are drawn"
+            TryOnView.BACK -> "back view: the figure has its back to the camera, so no face points are drawn and its left side is on the left of the image"
+        }
+        "pose skeleton (OpenPose style: coloured lines join the head, shoulders, elbows, wrists, hips, knees and ankles; $how). It only defines the pose"
+    } else {
+        val how = when (skeletonView) {
+            TryOnView.FRONT -> "正面视角：骨骼面向镜头，画面左侧是人物的右手边"
+            TryOnView.SIDE -> "侧面视角：身体向右转 90 度、面朝画面左侧，只画出朝向镜头一侧的眼睛和耳朵"
+            TryOnView.BACK -> "背面视角：人物背对镜头，没有画五官，画面左侧是人物的左手边"
+        }
+        "动作骨骼图（OpenPose 风格：彩色线条连接头、肩、肘、腕、髋、膝、踝等关节；$how），只用来确定姿势"
+    }
+
+    /** 动作要求；未选择动作时保持模特底图的姿势、只更换衣物（与之前的默认行为一致） */
+    fun poseRule(
+        view: TryOnView,
+        pose: PoseHint?,
+        poseIndex: Int?,
+        referenceIndex: Int?,
+        english: Boolean,
+        baseIsResult: Boolean = false,
+    ): String {
+        if (pose == null) return if (english) "Keep the pose of Image 1 and only change the clothes." else "姿势与图1保持一致，只更换衣物。"
         val description = pose.description.trim()
+        val skeletonView = pose.imageView
         return if (english) {
             val desc = if (description.isNotEmpty()) " ($description)" else ""
+            val v = viewName(view, true)
             val noLines = " The skeleton is only a guide: no skeleton lines, coloured dots or black background may appear in the photo."
             when {
+                baseIsResult && poseIndex != null ->
+                    "Pose: exactly the same pose as in Image 1$desc. Seen from the $v view it looks like the skeleton in Image $poseIndex: " +
+                        "the torso, arms, hands, legs and feet must match the skeleton, not a neutral standing pose.$noLines"
+                baseIsResult ->
+                    "Pose: exactly the same pose as in Image 1$desc, only seen from the $v view. Keep where the arms, hands, legs and head are relative to the body; do not change it into a neutral standing pose."
                 view != TryOnView.FRONT && referenceIndex != null ->
-                    "Pose: the same pose as the model in Image $referenceIndex$desc, shown from the ${viewName(view, true)} view."
-                poseIndex != null && view == TryOnView.FRONT ->
+                    "Pose: the same pose as the model in Image $referenceIndex$desc, shown from the $v view."
+                poseIndex != null && skeletonView == view ->
                     "Pose: change the model's pose to the one shown by the skeleton in Image $poseIndex$desc. Match the position and direction of the head, arms, hands and legs as closely as possible, with the figure at a similar size and position.$noLines"
                 poseIndex != null ->
-                    "Pose: the pose shown by the front-view skeleton in Image $poseIndex$desc, seen from the ${viewName(view, true)} view.$noLines"
-                else -> "Pose: $description" + if (view != TryOnView.FRONT) ", seen from the ${viewName(view, true)} view." else "."
+                    "Pose: the pose shown by the front-view skeleton in Image $poseIndex$desc, seen from the $v view.$noLines"
+                else -> "Pose: $description" + if (view != TryOnView.FRONT) ", seen from the $v view." else "."
             }
         } else {
             val desc = if (description.isNotEmpty()) "（$description）" else ""
             val noLines = "骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"
             when {
+                baseIsResult && poseIndex != null ->
+                    "动作与图1完全相同$desc；转到${view.label}视角后的样子如图${poseIndex}骨骼所示：躯干、手臂、手、腿和脚的位置必须与骨骼一致，不要变回普通站姿。$noLines"
+                baseIsResult ->
+                    "动作与图1完全相同$desc，只是视角转到${view.label}：手臂、手、腿和头部相对身体的位置保持不变，不要变回普通站姿。"
                 view != TryOnView.FRONT && referenceIndex != null ->
                     "动作与图${referenceIndex}（正面效果）中模特的姿势一致$desc，按${view.label}视角呈现同一个姿势。"
-                poseIndex != null && view == TryOnView.FRONT ->
+                poseIndex != null && skeletonView == view ->
                     "动作改为图${poseIndex}骨骼所示的姿势$desc：头部、手臂、手和腿的位置与朝向尽量与骨骼一致，人物大小和位置与骨骼相近。$noLines"
                 poseIndex != null ->
                     "动作参考图${poseIndex}骨骼（正面视角）所示的姿势$desc，按${view.label}视角呈现同一个姿势。$noLines"
@@ -333,7 +378,7 @@ object ImagePrompts {
 {{images}}
 
 要求：
-1. 保持模特的脸部、发型、肤色和身材比例不变，背景、光线与画面构图和图1一致，只更换衣物；
+1. 保持模特的脸部、发型、肤色和身材比例不变，背景、光线与画面构图和图1一致；
 2. {{pose_rule}}
 3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱和阴影与身体姿态相符；
 4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
@@ -347,7 +392,7 @@ object ImagePrompts {
 {{images}}
 
 Requirements:
-1. Keep the model's face, hairstyle, skin tone and body proportions unchanged, and keep the background, lighting and framing of Image 1. Only change the clothes.
+1. Keep the model's face, hairstyle, skin tone and body proportions unchanged, and keep the background, lighting and framing of Image 1.
 2. {{pose_rule}}
 3. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and shadows that follow the body.
 4. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
