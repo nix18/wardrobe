@@ -99,6 +99,7 @@
     <string name="tryon_step_running">生成中…</string>
     <string name="tryon_step_done">完成</string>
     <string name="tryon_view_result">查看结果</string>
+    <string name="tryon_retry_failed">重试失败的 %1$d 个视角</string>
     <string name="tryon_history">试穿记录</string>
     <string name="tryon_history_empty">生成的试穿效果会保存在这里</string>
 

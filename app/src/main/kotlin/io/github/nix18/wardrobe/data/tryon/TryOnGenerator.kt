@@ -40,6 +40,7 @@ data class TryOnJob(
     val modelId: String,
     val garmentIds: List<String>,
     override val views: Map<TryOnView, StepState>,
+    val note: String = "",
     val outfitId: String? = null,
     override val error: String? = null,
 ) : ViewsProgress
@@ -71,10 +72,26 @@ class TryOnGenerator @Inject constructor(
     /** 开始生成；已有任务在运行时返回 false */
     fun start(modelId: String, garmentIds: List<String>, views: Set<TryOnView>, note: String): Boolean {
         if (isRunning || garmentIds.isEmpty() || views.isEmpty()) return false
-        _job.value = TryOnJob(modelId, garmentIds, views.sorted().associateWith { StepState.Pending })
+        val job = TryOnJob(modelId, garmentIds, views.sorted().associateWith { StepState.Pending }, note.trim())
+        launch(job, views)
+        return true
+    }
+
+    /** 重试上一次任务中失败的视角，结果写入同一条试穿记录；没有可重试的视角或任务仍在运行时返回 false */
+    fun retryFailed(): Boolean {
+        val job = _job.value ?: return false
+        if (isRunning) return false
+        val views = job.retryableViews
+        if (views.isEmpty()) return false
+        launch(job.copy(error = null, views = job.views + views.associateWith { StepState.Pending }), views)
+        return true
+    }
+
+    private fun launch(job: TryOnJob, views: Set<TryOnView>) {
+        _job.value = job
         running = scope.launch {
             try {
-                run(modelId, garmentIds, views, note.trim())
+                run(job.modelId, job.garmentIds, views, job.note, job.outfitId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -82,7 +99,6 @@ class TryOnGenerator @Inject constructor(
                 _job.update { it?.copy(error = e.toUserMessage()) }
             }
         }
-        return true
     }
 
     fun cancel() {
@@ -96,7 +112,8 @@ class TryOnGenerator @Inject constructor(
         if (!isRunning) _job.value = null
     }
 
-    private suspend fun run(modelId: String, garmentIds: List<String>, views: Set<TryOnView>, note: String) {
+    /** @param existingOutfitId 重试时写入的已有试穿记录 */
+    private suspend fun run(modelId: String, garmentIds: List<String>, views: Set<TryOnView>, note: String, existingOutfitId: String?) {
         val provider = ai.providerFor(AiTask.TRY_ON)
         val service = ai.tryOnService()
         val model = bodies.get(modelId) ?: throw IllegalStateException("模特不存在")
@@ -116,9 +133,14 @@ class TryOnGenerator @Inject constructor(
 
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
-        val saver = OutfitSaver(modelId, garmentIds, outfitName, note, generatedBy)
+        val saver = OutfitSaver(modelId, garmentIds, outfitName, note, generatedBy, existingOutfitId)
 
-        var frontResult: ImagePayload? = null
+        // 只重试侧面/背面时，用已生成的正面作为参考
+        var frontResult: ImagePayload? = existingOutfitId
+            ?.takeIf { TryOnView.FRONT !in views }
+            ?.let { outfits.get(it)?.frontImage }
+            ?.takeIf { imageStore.exists(it) }
+            ?.let { imageStore.readForAi(it, BASE_SIDE) }
         if (TryOnView.FRONT in views) {
             val ok = step(TryOnView.FRONT) {
                 val base = imageStore.readForAi(frontBase, BASE_SIDE)
@@ -188,15 +210,17 @@ class TryOnGenerator @Inject constructor(
         private val name: String,
         private val note: String,
         private val generatedBy: String,
+        existingId: String?,
     ) {
-        private var outfitId: String? = null
+        private var outfitId: String? = existingId
 
         suspend fun attach(view: TryOnView, file: String) {
             outfitLock.withLock { attachLocked(view, file) }
         }
 
         private suspend fun attachLocked(view: TryOnView, file: String) {
-            val id = outfitId
+            // 已有记录被删除时重新创建
+            val id = outfitId?.takeIf { outfits.get(it) != null }
             if (id == null) {
                 val saved = outfits.save(
                     Outfit(

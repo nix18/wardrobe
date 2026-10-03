@@ -68,6 +68,10 @@ class WardrobeViewModel @Inject constructor(
     private val _messages = MutableStateFlow<String?>(null)
     val messages: StateFlow<String?> = _messages.asStateFlow()
 
+    /** AI 识别失败的衣物数量 */
+    val failedAnalysis: StateFlow<Int> = garments.failedAnalysisCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     val state: StateFlow<WardrobeUiState> = combine(
         garments.summaries,
         taxonomy.snapshot,
@@ -111,6 +115,17 @@ class WardrobeViewModel @Inject constructor(
 
     fun consumeMessage() {
         _messages.value = null
+    }
+
+    /** 识别失败的衣物重新排队识别 */
+    fun retryFailedAnalysis() {
+        viewModelScope.launch {
+            val count = garments.requeueFailed()
+            if (count > 0) {
+                scheduler.enqueuePendingAnalysis()
+                _messages.value = "已重新识别 $count 件衣物"
+            }
+        }
     }
 
     /** 批量导入：每张照片创建一件衣物，有 AI 服务时排队后台识别 */

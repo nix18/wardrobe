@@ -175,6 +175,10 @@ data class AiProviderEntity(
     val extraBody: String,
     val timeoutSeconds: Int,
     val imageMaxSide: Int,
+    // 以下字段在数据库版本 3 加入（并发与重试）
+    val maxConcurrency: Int,
+    val maxRetries: Int?,
+    val retryOnTimeout: Boolean?,
     val sortOrder: Int,
     val createdAt: Long,
     val updatedAt: Long,

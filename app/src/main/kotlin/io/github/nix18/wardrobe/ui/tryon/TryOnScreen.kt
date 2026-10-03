@@ -193,6 +193,7 @@ fun TryOnScreen(
                         job = job,
                         onCancel = viewModel::cancelJob,
                         onDismiss = viewModel::dismissJob,
+                        onRetry = viewModel::retryFailedViews,
                         onOpen = { job.outfitId?.let(onOpenOutfit) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
@@ -380,6 +381,7 @@ private fun JobCard(
     job: TryOnJob,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
+    onRetry: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -408,6 +410,9 @@ private fun JobCard(
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
                 } else {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+                    if (job.retryableViews.isNotEmpty()) {
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.tryon_retry_failed, job.retryableViews.size)) }
+                    }
                 }
                 if (job.outfitId != null) {
                     FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.tryon_view_result)) }

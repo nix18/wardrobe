@@ -46,6 +46,10 @@ data class ProviderForm(
     val extraBody: String = "",
     val timeoutSeconds: String = "120",
     val imageMaxSide: Int = 1024,
+    val maxConcurrency: Int = AiProviderConfig.DEFAULT_CONCURRENCY,
+    /** null 表示按服务类型取默认值 */
+    val maxRetries: Int? = null,
+    val retryOnTimeout: Boolean? = null,
     val sortOrder: Int = 0,
     val createdAt: Long = 0,
 ) {
@@ -66,6 +70,9 @@ data class ProviderForm(
         extraBody = extraBody.trim(),
         timeoutSeconds = timeoutSeconds.trim().toIntOrNull()?.coerceIn(10, 600) ?: 120,
         imageMaxSide = imageMaxSide,
+        maxConcurrency = maxConcurrency,
+        maxRetries = maxRetries,
+        retryOnTimeout = retryOnTimeout,
         sortOrder = sortOrder,
         createdAt = createdAt,
     )
@@ -88,6 +95,9 @@ data class ProviderForm(
             extraBody = config.extraBody,
             timeoutSeconds = config.timeoutSeconds.toString(),
             imageMaxSide = config.imageMaxSide,
+            maxConcurrency = config.maxConcurrency,
+            maxRetries = config.maxRetries,
+            retryOnTimeout = config.retryOnTimeout,
             sortOrder = config.sortOrder,
             createdAt = config.createdAt,
         )

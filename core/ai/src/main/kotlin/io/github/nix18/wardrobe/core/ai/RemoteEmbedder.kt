@@ -32,6 +32,7 @@ class RemoteEmbedder(
     override val dimension: Int,
     private val sendDimensions: Boolean,
     httpClient: OkHttpClient,
+    private val limiter: RequestLimiter = RequestLimiter.Shared,
 ) : DocumentEmbedder {
 
     override val id: String = "remote-$model-$dimension"
@@ -55,8 +56,13 @@ class RemoteEmbedder(
     /** 实际调用一次，返回模型输出的维度（用于设置页“自动探测”） */
     suspend fun probeDimension(): Int = request(listOf("dimension probe"), sendDimensions = false).first().size
 
-    /** 读取响应体与解析在 IO 线程（await() 恢复在调用方线程） */
-    private suspend fun request(texts: List<String>, sendDimensions: Boolean): List<FloatArray> = withContext(Dispatchers.IO) {
+    /** 按服务的并发与重试设置调用；读取响应体与解析在 IO 线程（await() 恢复在调用方线程） */
+    private suspend fun request(texts: List<String>, sendDimensions: Boolean): List<FloatArray> =
+        provider.withRetries(AiLogger.NONE) {
+            limiter.withPermit(provider) { withContext(Dispatchers.IO) { requestOnce(texts, sendDimensions) } }
+        }
+
+    private suspend fun requestOnce(texts: List<String>, sendDimensions: Boolean): List<FloatArray> {
         val body = buildJsonObject {
             put("model", model)
             putJsonArray("input") { texts.forEach { add(it) } }
@@ -98,7 +104,7 @@ class RemoteEmbedder(
         if (sorted.size != texts.size) {
             throw AiException(AiException.Kind.PARSE, "Embedding 数量 ${sorted.size} 与输入 ${texts.size} 不一致")
         }
-        sorted.map { item ->
+        return sorted.map { item ->
             val arr = item["embedding"].asArrayOrNull()
                 ?: throw AiException(AiException.Kind.PARSE, "Embedding 不是浮点数组（请确认 encoding_format=float）")
             FloatArray(arr.size) { i -> arr[i].asDoubleOrNull()?.toFloat() ?: 0f }

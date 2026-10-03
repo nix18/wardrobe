@@ -16,20 +16,28 @@ import androidx.work.workDataOf
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import io.github.nix18.wardrobe.core.ai.AiException
+import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.sync.SyncService
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 后台识别：依次处理状态为 PENDING 的衣物（批量导入时使用）。
+ * 后台识别：处理状态为 PENDING 的衣物（批量导入时使用），按识图服务的“最大并发数”同时识别多件。
+ * 单件失败会按服务设置自动重试；仍失败时标记为 FAILED，可在衣橱页一键重试。
  * 遇到鉴权/配置类错误时停止整批，剩余衣物保持 PENDING，等用户修好配置后重新开始。
  */
 @HiltWorker
@@ -42,31 +50,56 @@ class AnalyzeWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         if (!ai.isConfigured()) return Result.success()
-        var processed = 0
-        while (true) {
-            val id = garments.pendingAnalysisIds().firstOrNull() ?: break
+        val parallelism = runCatching { ai.providerFor(AiTask.ANALYZE).effectiveConcurrency }.getOrDefault(1)
+        val claimLock = Mutex()
+        val processed = AtomicInteger()
+        val stopError = AtomicReference<String?>(null)
+
+        /** 取下一件待识别的衣物并标记为识别中；需要停止时返回 null */
+        suspend fun claim(): String? = claimLock.withLock {
+            if (stopError.get() != null) return@withLock null
+            val id = garments.pendingAnalysisIds().firstOrNull() ?: return@withLock null
             garments.setAiStatus(id, AnalysisStatus.RUNNING)
-            val cover = garments.get(id)?.coverImage
-            if (cover == null) {
-                garments.setAiStatus(id, AnalysisStatus.NONE)
-                continue
-            }
-            try {
-                val analysis = ai.analyzeFile(cover.fileName)
-                garments.applyAnalysis(id, analysis, overwrite = false)
-            } catch (e: CancellationException) {
-                garments.setAiStatus(id, AnalysisStatus.PENDING)
-                throw e
-            } catch (e: AiException) {
-                garments.setAiStatus(id, AnalysisStatus.FAILED, e.userMessage)
-                if (e.kind in STOP_KINDS) return Result.success(workDataOf(KEY_ERROR to e.userMessage))
-            } catch (e: Exception) {
-                garments.setAiStatus(id, AnalysisStatus.FAILED, e.message ?: e.javaClass.simpleName)
-            }
-            processed++
-            setProgress(workDataOf(KEY_PROCESSED to processed))
+            id
         }
-        return Result.success(workDataOf(KEY_PROCESSED to processed))
+
+        coroutineScope {
+            repeat(parallelism) {
+                launch {
+                    while (true) {
+                        val id = claim() ?: break
+                        analyze(id)?.let { stopError.compareAndSet(null, it) }
+                        setProgress(workDataOf(KEY_PROCESSED to processed.incrementAndGet()))
+                    }
+                }
+            }
+        }
+        val error = stopError.get()
+        return Result.success(
+            if (error != null) workDataOf(KEY_PROCESSED to processed.get(), KEY_ERROR to error) else workDataOf(KEY_PROCESSED to processed.get()),
+        )
+    }
+
+    /** 识别一件衣物；遇到需要停止整批的错误时返回错误信息 */
+    private suspend fun analyze(id: String): String? {
+        val cover = garments.get(id)?.coverImage
+        if (cover == null) {
+            garments.setAiStatus(id, AnalysisStatus.NONE)
+            return null
+        }
+        try {
+            val analysis = ai.analyzeFile(cover.fileName)
+            garments.applyAnalysis(id, analysis, overwrite = false)
+        } catch (e: CancellationException) {
+            garments.setAiStatus(id, AnalysisStatus.PENDING)
+            throw e
+        } catch (e: AiException) {
+            garments.setAiStatus(id, AnalysisStatus.FAILED, e.userMessage)
+            if (e.kind in STOP_KINDS) return e.userMessage
+        } catch (e: Exception) {
+            garments.setAiStatus(id, AnalysisStatus.FAILED, e.message ?: e.javaClass.simpleName)
+        }
+        return null
     }
 
     companion object {

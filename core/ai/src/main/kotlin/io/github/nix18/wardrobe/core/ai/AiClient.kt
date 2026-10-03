@@ -6,7 +6,6 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
@@ -39,14 +38,14 @@ fun interface AiLogger {
  *
  * 特性：
  * - 自定义 Base URL、API Key、鉴权头、额外请求头与请求体（深度合并，值为 null 表示删除该字段）；
- * - 429 / 5xx / 网络错误自动重试（指数退避，遵守 Retry-After）；
+ * - 按服务设置限制并发（[RequestLimiter]），429 / 5xx / 网络错误按服务设置的次数重试（指数退避，遵守 Retry-After）；
  * - 服务不支持 JSON 模式（返回 400）时自动去掉 JSON 模式重试一次。
  */
 class AiClient(
     private val config: AiProviderConfig,
     httpClient: OkHttpClient,
     private val logger: AiLogger = AiLogger.NONE,
-    private val maxRetries: Int = 2,
+    private val limiter: RequestLimiter = RequestLimiter.Shared,
 ) {
     private val http: OkHttpClient = httpClient.newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -62,24 +61,14 @@ class AiClient(
     suspend fun chat(request: ChatRequest): ChatResult {
         validateConfig()
         var jsonMode = request.jsonMode && config.jsonMode
-        var attempt = 0
-        while (true) {
+        return config.withRetries(logger) {
             try {
-                return execute(request.copy(jsonMode = jsonMode))
+                execute(request.copy(jsonMode = jsonMode))
             } catch (e: AiException) {
-                if (jsonMode && e.kind == AiException.Kind.BAD_REQUEST) {
-                    logger.log("JSON 模式被拒绝（${e.message}），关闭 JSON 模式后重试")
-                    jsonMode = false
-                    continue
-                }
-                if (e.retryable && attempt < maxRetries) {
-                    attempt++
-                    val wait = (e.retryAfterMs ?: (1000L * (1 shl attempt))).coerceAtMost(15_000L)
-                    logger.log("第 $attempt 次重试（${e.kind}），等待 ${wait}ms")
-                    delay(wait)
-                    continue
-                }
-                throw e
+                if (!jsonMode || e.kind != AiException.Kind.BAD_REQUEST) throw e
+                logger.log("JSON 模式被拒绝（${e.message}），关闭 JSON 模式后重试")
+                jsonMode = false
+                execute(request.copy(jsonMode = false))
             }
         }
     }
@@ -100,7 +89,9 @@ class AiClient(
     }
 
     /** 读取响应体与解析都在 IO 线程：await() 恢复在调用方线程（可能是主线程），较大的响应体此时还在网络上 */
-    private suspend fun execute(request: ChatRequest): ChatResult = withContext(Dispatchers.IO) {
+    private suspend fun execute(request: ChatRequest): ChatResult = limiter.withPermit(config) { withContext(Dispatchers.IO) { executeNow(request) } }
+
+    private suspend fun executeNow(request: ChatRequest): ChatResult {
         val body = adapter.buildBody(
             config = config,
             request = request,
@@ -124,7 +115,7 @@ class AiClient(
         if (result.text.isBlank() && result.reasoning.isNullOrBlank()) {
             throw AiException(AiException.Kind.EMPTY_RESPONSE, "finish_reason=${result.finishReason}", responseBody = text.take(2000))
         }
-        result.copy(latencyMs = latency)
+        return result.copy(latencyMs = latency)
     }
 
     private suspend fun send(request: Request): String = withContext(Dispatchers.IO) {

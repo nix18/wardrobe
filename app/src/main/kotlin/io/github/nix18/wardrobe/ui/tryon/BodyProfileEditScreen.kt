@@ -287,6 +287,12 @@ class BodyProfileEditViewModel @Inject constructor(
         _state.value.profile?.id?.let(generator::dismiss)
     }
 
+    /** 重试失败的视角 */
+    fun retryFailed() {
+        val id = _state.value.profile?.id ?: return
+        start(generator.retryFailed(id))
+    }
+
     private fun start(started: Boolean) =
         _state.update { it.copy(message = if (started) R.string.body_generation_started else R.string.body_busy) }
 
@@ -419,10 +425,16 @@ fun BodyProfileEditScreen(
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(Modifier.padding(12.dp)) {
                                 ViewProgressRows(job)
-                                TextButton(
-                                    onClick = if (job.running) viewModel::cancelJob else viewModel::dismissJob,
-                                    modifier = Modifier.align(Alignment.End),
-                                ) { Text(stringResource(if (job.running) R.string.action_cancel else R.string.action_close)) }
+                                Row(Modifier.align(Alignment.End)) {
+                                    TextButton(onClick = if (job.running) viewModel::cancelJob else viewModel::dismissJob) {
+                                        Text(stringResource(if (job.running) R.string.action_cancel else R.string.action_close))
+                                    }
+                                    if (job.retryableViews.isNotEmpty() && state.hasImageProvider) {
+                                        TextButton(onClick = viewModel::retryFailed) {
+                                            Text(stringResource(R.string.tryon_retry_failed, job.retryableViews.size))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

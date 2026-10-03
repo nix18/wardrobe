@@ -126,6 +126,9 @@ class GarmentRepository @Inject constructor(
     val pendingAnalysisCount: Flow<Int> =
         dao.observeCountWithStatus(listOf(AnalysisStatus.PENDING, AnalysisStatus.RUNNING))
 
+    /** AI 识别失败的数量 */
+    val failedAnalysisCount: Flow<Int> = dao.observeCountWithStatus(listOf(AnalysisStatus.FAILED))
+
     val allTags: Flow<List<GarmentTags>> = dao.observeAllActive().map { list -> list.map { it.tags } }
 
     fun observe(id: String): Flow<Garment?> = dao.observe(id).map { it?.takeIf { g -> g.garment.deletedAt == null }?.toDomain() }
@@ -219,6 +222,13 @@ class GarmentRepository @Inject constructor(
     suspend fun pendingAnalysisIds(): List<String> = dao.idsWithStatus(AnalysisStatus.PENDING)
 
     /** 应用被杀时可能残留 RUNNING 状态，重新排队 */
+    /** 把识别失败的衣物重新排队，返回数量 */
+    suspend fun requeueFailed(): Int {
+        val ids = dao.idsWithStatus(AnalysisStatus.FAILED)
+        ids.forEach { dao.setAiStatus(it, AnalysisStatus.PENDING, null) }
+        return ids.size
+    }
+
     suspend fun requeueInterrupted() {
         dao.idsWithStatus(AnalysisStatus.RUNNING).forEach { dao.setAiStatus(it, AnalysisStatus.PENDING, null) }
     }

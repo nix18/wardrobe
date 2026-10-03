@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.ProviderPresets
+import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.model.ModelFamily
@@ -206,6 +207,8 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
 
             if (!imageKind) ChatOptions(form = form, onUpdate = viewModel::update)
 
+            ConcurrencyAndRetry(form = form, onUpdate = viewModel::update)
+
             AdvancedSection(state = state, onUpdate = viewModel::update)
 
             HorizontalDivider()
@@ -252,6 +255,41 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
             onPick = { m -> viewModel.update { it.copy(model = m) }; showModels = false },
             onDismiss = { showModels = false },
         )
+    }
+}
+
+/** 并发上限与失败重试（对话与图像服务都适用） */
+@Composable
+private fun ConcurrencyAndRetry(form: ProviderForm, onUpdate: ((ProviderForm) -> ProviderForm) -> Unit) {
+    val imageKind = form.format.generatesImages
+    val defaultRetries = AiProviderConfig.defaultMaxRetries(form.format)
+    val defaultLabel = stringResource(R.string.provider_retries_default, defaultRetries)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.provider_section_concurrency), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.provider_concurrency_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(stringResource(R.string.provider_concurrency), style = MaterialTheme.typography.labelLarge)
+        SegmentedChoice(
+            options = listOf(1, 2, 3, 4, 6, 8),
+            selected = form.maxConcurrency.coerceIn(1, AiProviderConfig.MAX_CONCURRENCY),
+            label = { "$it" },
+            onSelect = { n -> onUpdate { it.copy(maxConcurrency = n) } },
+        )
+        Text(stringResource(R.string.provider_retries), style = MaterialTheme.typography.labelLarge)
+        SegmentedChoice(
+            options = listOf<Int?>(null, 0, 1, 2, 3, 5),
+            selected = form.maxRetries,
+            label = { it?.toString() ?: defaultLabel },
+            onSelect = { n -> onUpdate { it.copy(maxRetries = n) } },
+        )
+        SwitchRow(
+            stringResource(R.string.provider_retry_timeout),
+            stringResource(if (imageKind) R.string.provider_retry_timeout_image_hint else R.string.provider_retry_timeout_hint),
+            form.retryOnTimeout ?: !imageKind,
+        ) { v -> onUpdate { it.copy(retryOnTimeout = v) } }
     }
 }
 

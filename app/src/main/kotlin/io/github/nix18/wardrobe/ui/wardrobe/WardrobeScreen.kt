@@ -32,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +65,7 @@ fun WardrobeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
     val message by viewModel.messages.collectAsStateWithLifecycle()
+    val failedAnalysis by viewModel.failedAnalysis.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showAddSheet by remember { mutableStateOf(false) }
 
@@ -117,6 +119,14 @@ fun WardrobeScreen(
                     text = stringResource(R.string.wardrobe_pending_analysis, state.pendingAnalysis),
                     icon = R.drawable.ic_auto_awesome,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            if (failedAnalysis > 0 && state.pendingAnalysis == 0) {
+                NoticeCard(
+                    text = stringResource(R.string.wardrobe_failed_analysis, failedAnalysis),
+                    icon = R.drawable.ic_error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    action = { TextButton(onClick = viewModel::retryFailedAnalysis) { Text(stringResource(R.string.action_retry)) } },
                 )
             }
             when {

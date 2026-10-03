@@ -70,6 +70,14 @@
     <string name="provider_extra_body_hint">深度合并进请求体；值为 null 表示删除该字段</string>
     <string name="provider_test">测试连接</string>
     <string name="provider_test_ok">连接成功（%1$d ms）：%2$s</string>
+    <string name="provider_section_concurrency">并发与重试</string>
+    <string name="provider_concurrency_hint">同一服务同时进行的请求数上限，识图、试穿、向量化等所有任务共用；批量识别、试穿的多个视角会按此并行。遇到限流（429）、服务端错误（5xx）或网络中断时自动重试，等待时间逐次加倍，服务端要求等待时按其要求。</string>
+    <string name="provider_concurrency">最大并发数</string>
+    <string name="provider_retries">失败重试次数</string>
+    <string name="provider_retries_default">默认 %1$d</string>
+    <string name="provider_retry_timeout">超时后也重试</string>
+    <string name="provider_retry_timeout_hint">请求超时后重新发送</string>
+    <string name="provider_retry_timeout_image_hint">生图超时时服务端可能已经生成并扣费，重试可能重复计费</string>
     <string name="provider_test_image">生成测试图片</string>
     <string name="provider_test_image_hint">会实际生成一张图片，可能产生一次生图费用</string>
     <string name="provider_test_image_ok">生成成功（%1$d ms）</string>

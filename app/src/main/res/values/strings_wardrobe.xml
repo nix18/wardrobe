@@ -16,6 +16,7 @@
     <string name="wardrobe_sort">排序</string>
     <string name="wardrobe_importing">正在导入 %1$d / %2$d</string>
     <string name="wardrobe_pending_analysis">AI 正在后台识别 %1$d 件衣物…</string>
+    <string name="wardrobe_failed_analysis">%1$d 件衣物识别失败</string>
     <string name="wardrobe_empty_title">衣橱还是空的</string>
     <string name="wardrobe_empty_message">拍照或从相册导入衣物，AI 会自动识别类别、颜色、风格等标签</string>
     <string name="wardrobe_empty_message_no_ai">拍照或从相册导入衣物。配置 AI 服务后，可以自动识别类别、颜色、风格等标签</string>

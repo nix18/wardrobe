@@ -23,5 +23,14 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2)
+    /** 2 → 3：AI 服务增加并发上限与重试设置（空值表示按服务类型取默认值） */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE ai_providers ADD COLUMN maxConcurrency INTEGER NOT NULL DEFAULT 2")
+            db.execSQL("ALTER TABLE ai_providers ADD COLUMN maxRetries INTEGER")
+            db.execSQL("ALTER TABLE ai_providers ADD COLUMN retryOnTimeout INTEGER")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

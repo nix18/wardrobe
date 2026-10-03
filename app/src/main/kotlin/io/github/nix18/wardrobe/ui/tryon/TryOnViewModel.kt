@@ -168,6 +168,11 @@ class TryOnViewModel @Inject constructor(
 
     fun cancelJob() = generator.cancel()
 
+    /** 重试失败的视角（结果写入同一条试穿记录） */
+    fun retryFailedViews() {
+        if (!generator.retryFailed()) _messages.trySend(R.string.tryon_busy)
+    }
+
     fun dismissJob() = generator.dismiss()
 
     private fun wear(garment: WearableGarment) = _state.update { s ->

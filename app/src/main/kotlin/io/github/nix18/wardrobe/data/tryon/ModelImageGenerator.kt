@@ -69,6 +69,12 @@ class ModelImageGenerator @Inject constructor(
         }
     }
 
+    /** 重试上一次生成中失败的视角；没有可重试的视角或仍在生成时返回 false */
+    fun retryFailed(modelId: String, note: String = ""): Boolean {
+        val views = _jobs.value[modelId]?.retryableViews.orEmpty()
+        return views.isNotEmpty() && generate(modelId, views, note)
+    }
+
     /** 直接用照片作为某个视角的底图（不经过 AI） */
     suspend fun setViewPhoto(modelId: String, view: TryOnView, photo: Uri) {
         val stored = imageStore.import(photo)

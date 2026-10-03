@@ -150,11 +150,31 @@ data class AiProviderConfig(
     val timeoutSeconds: Int = 120,
     /** 发送给模型前图片最长边（像素），越小越省 token */
     val imageMaxSide: Int = 1024,
+    /** 同时进行的请求数上限（同一服务的所有任务共享） */
+    val maxConcurrency: Int = DEFAULT_CONCURRENCY,
+    /** 失败重试次数；null 表示按服务类型取默认值（对话 2 次，图像 1 次） */
+    val maxRetries: Int? = null,
+    /** 超时后是否重试；null 表示按服务类型取默认值（对话重试；图像不重试，避免服务端已生成而重复计费） */
+    val retryOnTimeout: Boolean? = null,
     val sortOrder: Int = 0,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {
     val effectiveFamily: ModelFamily get() = family ?: ModelFamily.detect(model, baseUrl)
+
+    val effectiveMaxRetries: Int get() = (maxRetries ?: defaultMaxRetries(apiFormat)).coerceIn(0, MAX_RETRIES)
+
+    val effectiveRetryOnTimeout: Boolean get() = retryOnTimeout ?: !apiFormat.generatesImages
+
+    val effectiveConcurrency: Int get() = maxConcurrency.coerceIn(1, MAX_CONCURRENCY)
+
+    companion object {
+        const val DEFAULT_CONCURRENCY = 2
+        const val MAX_CONCURRENCY = 8
+        const val MAX_RETRIES = 5
+
+        fun defaultMaxRetries(format: ApiFormat): Int = if (format.generatesImages) 1 else 2
+    }
 }
 
 /** 提示词模板：system + user 两段，支持 {{变量}} 占位 */

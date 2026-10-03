@@ -6,11 +6,13 @@ import io.github.nix18.wardrobe.core.ai.AiLogger
 import io.github.nix18.wardrobe.core.ai.EndpointResolver
 import io.github.nix18.wardrobe.core.ai.ErrorMessages
 import io.github.nix18.wardrobe.core.ai.LenientJson
+import io.github.nix18.wardrobe.core.ai.RequestLimiter
+import io.github.nix18.wardrobe.core.ai.RetryPolicy
 import io.github.nix18.wardrobe.core.ai.applyAuthHeaders
 import io.github.nix18.wardrobe.core.ai.await
+import io.github.nix18.wardrobe.core.ai.withRetries
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -27,13 +29,13 @@ import java.util.concurrent.TimeUnit
  *
  * - 返回的图片统一下载/解码为字节，调用方不需要关心是 base64 还是临时链接；
  * - 生图通常需要几十秒，超时时间至少按 [MIN_TIMEOUT_SECONDS] 计算；
- * - 只对限流与服务端错误重试一次（超时可能已在服务端生成并计费，不自动重试）。
+ * - 按服务设置限制并发（[RequestLimiter]）与失败重试（[RetryPolicy]）；超时默认不重试，因为服务端可能已经生成并计费。
  */
 class ImageGenClient(
     private val config: AiProviderConfig,
     httpClient: OkHttpClient,
     private val logger: AiLogger = AiLogger.NONE,
-    private val maxRetries: Int = 1,
+    private val limiter: RequestLimiter = RequestLimiter.Shared,
 ) {
     private val timeoutSeconds = config.timeoutSeconds.coerceAtLeast(MIN_TIMEOUT_SECONDS).toLong()
 
@@ -46,22 +48,7 @@ class ImageGenClient(
 
     suspend fun generate(request: ImageGenRequest): ImageGenResult {
         val adapter = validateConfig()
-        var attempt = 0
-        while (true) {
-            try {
-                return execute(adapter, request)
-            } catch (e: AiException) {
-                val retryable = e.kind == AiException.Kind.RATE_LIMIT || e.kind == AiException.Kind.SERVER
-                if (retryable && attempt < maxRetries) {
-                    attempt++
-                    val wait = (e.retryAfterMs ?: 3000L).coerceAtMost(20_000L)
-                    logger.log("第 $attempt 次重试（${e.kind}），等待 ${wait}ms")
-                    delay(wait)
-                    continue
-                }
-                throw e
-            }
-        }
+        return config.withRetries(logger) { limiter.withPermit(config) { execute(adapter, request) } }
     }
 
     /** 模型列表（百炼没有统一的列表接口，会抛出 UNSUPPORTED） */

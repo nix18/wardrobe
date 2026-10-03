@@ -20,6 +20,14 @@ interface ViewsProgress {
 
     val running: Boolean get() = error == null && views.values.any { !it.finished }
     val failedCount: Int get() = views.values.count { it is StepState.Failed }
+
+    /** 结束后可以重试的视角：整体失败时为全部视角，否则为失败的视角 */
+    val retryableViews: Set<TryOnView>
+        get() = when {
+            running -> emptySet()
+            error != null -> views.keys
+            else -> views.filterValues { it is StepState.Failed }.keys
+        }
 }
 
 /** 面向用户的失败原因 */
