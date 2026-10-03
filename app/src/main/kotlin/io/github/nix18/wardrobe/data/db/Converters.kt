@@ -1,0 +1,44 @@
+package io.github.nix18.wardrobe.data.db
+
+import androidx.room.TypeConverter
+import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.TryOnSpec
+import io.github.nix18.wardrobe.data.AppJson
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+
+/** 复杂字段与 JSON 文本之间的转换；解析失败时回退为默认值，避免单条脏数据导致崩溃 */
+class Converters {
+
+    private val stringList = ListSerializer(String.serializer())
+    private val stringMap = MapSerializer(String.serializer(), String.serializer())
+
+    @TypeConverter
+    fun fromStringList(value: List<String>): String = AppJson.encodeToString(stringList, value)
+
+    @TypeConverter
+    fun toStringList(value: String): List<String> =
+        runCatching { AppJson.decodeFromString(stringList, value) }.getOrDefault(emptyList())
+
+    @TypeConverter
+    fun fromStringMap(value: Map<String, String>): String = AppJson.encodeToString(stringMap, value)
+
+    @TypeConverter
+    fun toStringMap(value: String): Map<String, String> =
+        runCatching { AppJson.decodeFromString(stringMap, value) }.getOrDefault(emptyMap())
+
+    @TypeConverter
+    fun fromTags(value: GarmentTags): String = AppJson.encodeToString(GarmentTags.serializer(), value)
+
+    @TypeConverter
+    fun toTags(value: String): GarmentTags =
+        runCatching { AppJson.decodeFromString(GarmentTags.serializer(), value) }.getOrDefault(GarmentTags())
+
+    @TypeConverter
+    fun fromTryOn(value: TryOnSpec): String = AppJson.encodeToString(TryOnSpec.serializer(), value)
+
+    @TypeConverter
+    fun toTryOn(value: String): TryOnSpec =
+        runCatching { AppJson.decodeFromString(TryOnSpec.serializer(), value) }.getOrDefault(TryOnSpec())
+}

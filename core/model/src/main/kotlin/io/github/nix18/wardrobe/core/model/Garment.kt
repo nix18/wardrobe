@@ -18,6 +18,9 @@ data class Garment(
     val price: Double? = null,
     val favorite: Boolean = false,
     val images: List<GarmentImage> = emptyList(),
+    /** AI 识别状态（批量导入时为 PENDING，由后台任务依次处理） */
+    val aiStatus: AnalysisStatus = AnalysisStatus.NONE,
+    val aiError: String? = null,
     /** 最近一次 AI 识别所用模型（便于追溯） */
     val analyzedBy: String? = null,
     val analyzedAt: Long? = null,
@@ -64,6 +67,27 @@ data class ImageSignature(
     val colorHistogram: List<Float>,
 )
 
+enum class AnalysisStatus(val label: String) {
+    NONE("未识别"),
+    PENDING("等待识别"),
+    RUNNING("识别中"),
+    DONE("已识别"),
+    FAILED("识别失败"),
+}
+
+/** 一套搭配（试穿页保存），记录所用人体模型与各槽位的衣物 */
+@Serializable
+data class Outfit(
+    override val id: String,
+    val name: String,
+    val bodyProfileId: String? = null,
+    val garmentIds: List<String> = emptyList(),
+    val note: String = "",
+    val createdAt: Long,
+    override val updatedAt: Long,
+    override val deletedAt: Long? = null,
+) : SyncEntity
+
 /** 列表页使用的精简投影，避免加载全部字段 */
 data class GarmentSummary(
     val id: String,
@@ -73,6 +97,7 @@ data class GarmentSummary(
     val thumbName: String?,
     val favorite: Boolean,
     val primaryColor: String?,
+    val aiStatus: AnalysisStatus,
     val createdAt: Long,
     val updatedAt: Long,
 )

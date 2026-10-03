@@ -12,8 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-
-enum class ThemeMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
+import io.github.nix18.wardrobe.data.settings.ThemeMode
 
 private val WardrobeShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),

@@ -1,0 +1,138 @@
+package io.github.nix18.wardrobe.data.vector
+
+import android.util.Log
+import io.github.nix18.wardrobe.core.ai.RemoteEmbedder
+import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.vector.DocumentEmbedder
+import io.github.nix18.wardrobe.core.vector.HashingEmbedder
+import io.github.nix18.wardrobe.core.vector.IndexStats
+import io.github.nix18.wardrobe.core.vector.SemanticIndex
+import io.github.nix18.wardrobe.core.vector.StoredVector
+import io.github.nix18.wardrobe.core.vector.TagDocument
+import io.github.nix18.wardrobe.core.vector.VectorCodec
+import io.github.nix18.wardrobe.core.vector.VectorHit
+import io.github.nix18.wardrobe.core.vector.VectorStore
+import io.github.nix18.wardrobe.data.db.GarmentDao
+import io.github.nix18.wardrobe.data.db.GarmentVectorEntity
+import io.github.nix18.wardrobe.data.db.VectorDao
+import io.github.nix18.wardrobe.data.db.toDomain
+import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.settings.EmbeddingMode
+import io.github.nix18.wardrobe.data.settings.EmbeddingSettings
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.OkHttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * 应用层的“本地向量库”入口：根据设置选择向量化器（本地哈希 / 远程 Embedding），
+ * 用 Room 持久化向量，内存中做精确检索。
+ */
+@Singleton
+class VectorIndexManager @Inject constructor(
+    private val garmentDao: GarmentDao,
+    private val vectorDao: VectorDao,
+    private val taxonomy: TaxonomyRepository,
+    private val settings: SettingsRepository,
+    private val providers: AiProviderRepository,
+    private val http: OkHttpClient,
+) {
+    private val mutex = Mutex()
+    private var index: SemanticIndex? = null
+    private var indexKey: EmbeddingSettings? = null
+
+    private val store = object : VectorStore {
+        override suspend fun loadAll(embedderId: String) = vectorDao.loadAll(embedderId).map {
+            StoredVector(it.garmentId, it.embedderId, VectorCodec.decode(it.data), it.fingerprint)
+        }
+
+        override suspend fun upsert(vector: StoredVector) = vectorDao.upsert(
+            GarmentVectorEntity(
+                garmentId = vector.id,
+                embedderId = vector.embedderId,
+                dimension = vector.vector.size,
+                data = VectorCodec.encode(vector.vector),
+                fingerprint = vector.fingerprint,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+
+        override suspend fun delete(id: String) = vectorDao.delete(id)
+
+        override suspend fun deleteOtherEmbedders(embedderId: String) = vectorDao.deleteOtherEmbedders(embedderId)
+    }
+
+    /** 当前设置对应的索引；设置变化后自动切换 */
+    private suspend fun index(): SemanticIndex = mutex.withLock {
+        val embedding = settings.current().embedding
+        index?.takeIf { indexKey == embedding }?.let { return it }
+        SemanticIndex(createEmbedder(embedding), store).also {
+            index = it
+            indexKey = embedding
+        }
+    }
+
+    private suspend fun createEmbedder(embedding: EmbeddingSettings): DocumentEmbedder {
+        if (embedding.mode == EmbeddingMode.REMOTE) {
+            val provider = embedding.providerId?.let { providers.get(it) }
+            if (provider != null && embedding.model.isNotBlank() && embedding.dimension > 0) {
+                return RemoteEmbedder(provider, embedding.model, embedding.dimension, embedding.sendDimensions, http)
+            }
+            Log.w(TAG, "远程 Embedding 配置不完整，回退到本地向量化")
+        }
+        return HashingEmbedder(LOCAL_DIMENSION)
+    }
+
+    fun documentFor(garment: Garment, taxonomy: TaxonomySnapshot): TagDocument = TagDocument.of(
+        tags = garment.tags,
+        name = garment.name,
+        category = taxonomy.name(garment.categoryId),
+        styles = taxonomy.names(garment.styleIds),
+        notes = garment.notes,
+    )
+
+    /** 写入/更新一件衣物的向量；失败只记录日志，不影响保存 */
+    suspend fun index(garment: Garment, taxonomySnapshot: TaxonomySnapshot? = null) {
+        runCatching {
+            val snapshot = taxonomySnapshot ?: taxonomy.current()
+            index().upsert(garment.id, documentFor(garment, snapshot))
+        }.onFailure { Log.w(TAG, "index ${garment.id} failed", it) }
+    }
+
+    suspend fun remove(garmentId: String) {
+        runCatching { index().remove(garmentId) }
+    }
+
+    suspend fun search(
+        document: TagDocument,
+        topK: Int,
+        minScore: Float = Float.NEGATIVE_INFINITY,
+        filter: ((String) -> Boolean)? = null,
+    ): List<VectorHit> = index().search(document, topK, minScore, filter)
+
+    suspend fun scoreAll(document: TagDocument, ids: Collection<String>): Map<String, Float> =
+        index().scoreAll(document, ids)
+
+    suspend fun stats(): IndexStats = index().stats()
+
+    /**
+     * 对全部衣物做增量对齐：内容指纹未变的跳过，已删除的移除。
+     * 启动时、分类改名后、切换向量化方式后调用。
+     */
+    suspend fun reconcile(onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val snapshot = taxonomy.current()
+        val docs = garmentDao.getAllActive().map { it.toDomain() }.map { it.id to documentFor(it, snapshot) }
+        val semantic = index()
+        val batch = if (indexKey?.mode == EmbeddingMode.REMOTE) 10 else 64
+        semantic.rebuild(docs, batchSize = batch, onProgress = onProgress)
+    }
+
+    private companion object {
+        const val TAG = "VectorIndex"
+        const val LOCAL_DIMENSION = 1024
+    }
+}
