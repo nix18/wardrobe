@@ -35,6 +35,7 @@
     <string name="body_recommended">已填入推荐尺寸</string>
     <string name="body_size_code">号型 %1$s · BMI %2$s（%3$s）</string>
     <string name="body_as_default">设为默认模型</string>
+    <string name="body_skin">肤色 / 人台颜色</string>
     <string name="body_invalid_number">请输入 %1$s～%2$s 之间的数字</string>
     <string name="body_check_values">请检查标红的数值</string>
 

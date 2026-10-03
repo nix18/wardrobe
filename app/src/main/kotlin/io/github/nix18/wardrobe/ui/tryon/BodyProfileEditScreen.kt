@@ -1,6 +1,10 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
@@ -27,6 +33,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,6 +59,7 @@ import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.navigation.BodyProfileEditRoute
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +67,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** 可编辑的数值字段及其合理范围 */
 enum class BodyField(val min: Float, val max: Float) {
@@ -181,6 +189,8 @@ class BodyProfileEditViewModel @Inject constructor(
     }
 
     fun setDefault(value: Boolean) = _state.update { it.copy(form = it.form.copy(isDefault = value)) }
+
+    fun setSkin(color: Long) = _state.update { it.copy(form = it.form.copy(skinColor = color)) }
 
     /** 用身高体重推荐其余尺寸 */
     fun applyRecommendation() {
@@ -327,10 +337,37 @@ fun BodyProfileEditScreen(onBack: () -> Unit, viewModel: BodyProfileEditViewMode
                 }
             }
 
+            SectionHeader(stringResource(R.string.body_skin))
+            SkinPicker(selected = form.skinColor, onSelect = viewModel::setSkin, modifier = Modifier.padding(horizontal = 16.dp))
+
             Spacer(Modifier.height(8.dp))
             ListItem(
                 headlineContent = { Text(stringResource(R.string.body_as_default)) },
                 trailingContent = { Switch(checked = form.isDefault, onCheckedChange = viewModel::setDefault) },
+            )
+        }
+    }
+}
+
+/** 肤色预设（ARGB），最后一个是中性的人台灰 */
+private val SKIN_PRESETS = listOf(0xFFF3D9C8, BodyProfile.DEFAULT_SKIN, 0xFFD9B08C, 0xFFB98A64, 0xFF8D5A3B, 0xFFD7D5D2)
+
+@Composable
+private fun SkinPicker(selected: Long, onSelect: (Long) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SKIN_PRESETS.forEach { argb ->
+            val isSelected = argb == selected
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(argb))
+                    .border(
+                        width = if (isSelected) 3.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape,
+                    )
+                    .clickable { onSelect(argb) },
             )
         }
     }
