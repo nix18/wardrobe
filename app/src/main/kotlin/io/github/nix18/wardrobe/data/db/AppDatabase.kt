@@ -20,8 +20,9 @@ import androidx.room.TypeConverters
         AiProviderEntity::class,
         PromptOverrideEntity::class,
         GarmentVectorEntity::class,
+        PoseTemplateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -34,6 +35,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun promptOverrideDao(): PromptOverrideDao
     abstract fun vectorDao(): VectorDao
     abstract fun syncStampDao(): SyncStampDao
+    abstract fun poseTemplateDao(): PoseTemplateDao
 
     companion object {
         const val NAME = "wardrobe.db"

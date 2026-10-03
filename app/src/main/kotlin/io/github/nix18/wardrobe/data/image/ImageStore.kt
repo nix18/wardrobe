@@ -90,6 +90,11 @@ class ImageStore @Inject constructor(
         saveBitmap(decode(ImageSource.FromUri(uri), MAX_SIDE))
     }
 
+    /** 解码照片用于本地分析（如姿态检测），不保存 */
+    suspend fun decodeUri(uri: Uri, maxSide: Int): Bitmap = withContext(Dispatchers.IO) {
+        decode(ImageSource.FromUri(uri), maxSide)
+    }
+
     /** 导入原始字节（同步下载、备份恢复时使用） */
     suspend fun importBytes(bytes: ByteArray): StoredImage = withContext(Dispatchers.IO) {
         saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE))

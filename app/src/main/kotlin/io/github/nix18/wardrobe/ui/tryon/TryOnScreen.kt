@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +40,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +81,28 @@ fun TryOnScreen(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
+    val posePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(viewModel::createPoseFrom)
+    }
+    var previewPoseId by rememberSaveable { mutableStateOf<String?>(null) }
+    state.poses.firstOrNull { it.id == previewPoseId }?.let { pose ->
+        PosePreviewDialog(
+            pose = pose,
+            selected = pose.id == state.poseId,
+            onUse = { viewModel.selectPose(pose.id); previewPoseId = null },
+            onSave = { name, description -> viewModel.updatePose(pose.id, name, description); previewPoseId = null },
+            onDelete = { viewModel.deletePose(pose.id); previewPoseId = null },
+            onDismiss = { previewPoseId = null },
+        )
+    }
+    state.poseCreation?.let { creation ->
+        PoseCreateDialog(
+            creation = creation,
+            onEdit = viewModel::editPoseDraft,
+            onSave = viewModel::savePoseDraft,
+            onDismiss = viewModel::dismissPoseCreation,
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -138,6 +166,20 @@ fun TryOnScreen(
                         onTakeOff = viewModel::takeOff,
                         onOpenWardrobe = onOpenWardrobe,
                     )
+                }
+            }
+
+            item(key = "pose") {
+                Column {
+                    SectionHeader(stringResource(R.string.pose_section))
+                    PoseRow(
+                        poses = state.poses,
+                        selectedId = state.pose?.id,
+                        onSelect = viewModel::selectPose,
+                        onPreview = { previewPoseId = it.id },
+                        onCreate = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    )
+                    PoseHint(state.pose)
                 }
             }
 

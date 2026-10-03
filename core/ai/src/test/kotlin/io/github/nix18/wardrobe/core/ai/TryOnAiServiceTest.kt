@@ -83,6 +83,94 @@ class TryOnAiServiceTest {
         assertFalse(prompt.contains("{{"))
     }
 
+    private fun okImage() = MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(png)}"}]}""").build()
+
+    @Test
+    fun tryOn_withoutPoseKeepsTheModelsPose() = runTest {
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+            config(), TryOnView.FRONT, ImagePayload(byteArrayOf(1)), TryOnView.FRONT, listOf(garment(TryOnSlot.TOP, "白T")),
+        )
+        val prompt = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.contains("2. 姿势与图1保持一致。"))
+        assertTrue(prompt.contains("保持此人的外貌、身材与姿势"))
+        assertFalse(prompt.contains("骨骼"))
+    }
+
+    @Test
+    fun tryOn_sendsPoseSkeletonRightAfterTheModel() = runTest {
+        server.enqueue(okImage())
+        val skeleton = ImagePayload(byteArrayOf(7), "image/png")
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+            config = config(),
+            view = TryOnView.FRONT,
+            base = ImagePayload(byteArrayOf(1)),
+            baseView = TryOnView.FRONT,
+            garments = listOf(garment(TryOnSlot.TOP, "白色衬衫")),
+            pose = TryOnAiService.PoseInput(skeleton, "右手叉腰", "right hand on the hip"),
+        )
+        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(3, images.size)
+        assertTrue(images[1].startsWith("data:image/png;base64,"), "骨骼图是第 2 张")
+        val prompt = body["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.contains("图2：动作骨骼图"))
+        assertTrue(prompt.contains("图3：上装——白色衬衫"))
+        assertTrue(prompt.contains("动作改为图2骨骼所示的姿势（右手叉腰）"))
+        assertFalse(prompt.contains("姿势与图1保持一致"))
+        assertFalse(prompt.contains("保持此人的外貌、身材与姿势"), "选择了动作时不能再要求保持原姿势")
+    }
+
+    @Test
+    fun sideViewFollowsThePoseOfTheFrontResult() {
+        val vars = ImagePrompts.forTryOn(
+            view = TryOnView.SIDE,
+            baseView = TryOnView.FRONT,
+            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
+            hasReference = true,
+            note = "",
+            english = true,
+            pose = ImagePrompts.PoseHint(hasImage = false, description = "arms crossed"),
+        )
+        val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON), vars)
+        assertTrue(prompt.contains("Image 3: the same model already wearing these items, front view. Use it only to keep the garment details and the pose consistent"))
+        assertTrue(prompt.contains("Pose: the same pose as the model in Image 3 (arms crossed), shown from the side view."))
+        assertFalse(prompt.contains("standard profile stance"), "有动作时不要求标准侧身站姿")
+    }
+
+    @Test
+    fun legacyCustomTemplateGetsThePoseRuleAppended() = runTest {
+        server.enqueue(okImage())
+        val overrides = PromptOverrides { _, task -> if (task == AiTask.TRY_ON) PromptTemplate("", "换装：{{images}}") else null }
+        TryOnAiService(OkHttpClient(), PromptResolver(overrides)).tryOn(
+            config = config(),
+            view = TryOnView.FRONT,
+            base = ImagePayload(byteArrayOf(1)),
+            baseView = TryOnView.FRONT,
+            garments = listOf(garment(TryOnSlot.TOP, "白T")),
+            pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(7), "image/png"), "挥手"),
+        )
+        val prompt = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.startsWith("换装：图1："))
+        assertTrue(prompt.trimEnd().endsWith("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"))
+    }
+
+    @Test
+    fun poseImageCountsTowardsTheLimit() = runTest {
+        val service = TryOnAiService(OkHttpClient(), PromptResolver())
+        val e = assertFailsWith<AiException> {
+            service.tryOn(
+                config = config(model = "qwen-image-edit-plus").copy(apiFormat = ApiFormat.DASHSCOPE_IMAGE),
+                view = TryOnView.FRONT,
+                base = ImagePayload(byteArrayOf(1)),
+                baseView = TryOnView.FRONT,
+                garments = listOf(garment(TryOnSlot.TOP, "a"), garment(TryOnSlot.BOTTOM, "b")),
+                pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(7), "image/png"), "挥手"),
+            )
+        }
+        assertEquals(AiException.Kind.UNSUPPORTED, e.kind)
+    }
+
     @Test
     fun tryOn_rejectsTooManyImages() = runTest {
         val service = TryOnAiService(OkHttpClient(), PromptResolver())

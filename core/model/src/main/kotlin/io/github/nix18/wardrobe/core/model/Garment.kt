@@ -93,6 +93,8 @@ data class Outfit(
     val sideImage: String? = null,
     val backImage: String? = null,
     val generatedBy: String = "",
+    /** 生成时使用的动作（内置动作或用户模板的 id）；null 表示默认姿势 */
+    val poseId: String? = null,
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,

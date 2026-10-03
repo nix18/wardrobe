@@ -8,6 +8,7 @@ import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.PoseTemplate
 import io.github.nix18.wardrobe.core.model.SyncEntity
 import io.github.nix18.wardrobe.core.model.TaxonomyItem
 import io.github.nix18.wardrobe.core.sync.SyncLocalSource
@@ -19,6 +20,7 @@ import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.BodyProfileDao
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.OutfitDao
+import io.github.nix18.wardrobe.data.db.PoseTemplateDao
 import io.github.nix18.wardrobe.data.db.PromptOverrideDao
 import io.github.nix18.wardrobe.data.db.PromptOverrideEntity
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
@@ -45,7 +47,7 @@ import javax.inject.Singleton
 
 /**
  * 把数据库实体与同步记录互相转换。参与同步的数据：分类、衣物、图片、模特（含三视图底图）、搭配（含试穿图）、
- * AI 服务配置、提示词模板与应用设置。
+ * 动作模板、AI 服务配置、提示词模板与应用设置。
  *
  * API Key 不参与同步：上传的服务配置中密钥为空，鉴权类的自定义请求头（Authorization、X-Api-Key 等）也会去掉；
  * 写入本地时保留本机已填写的密钥与这些请求头，新设备上需要重新填写密钥。
@@ -62,6 +64,7 @@ class RoomSyncSource @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val providerDao: AiProviderDao,
     private val promptDao: PromptOverrideDao,
+    private val poseDao: PoseTemplateDao,
     private val settings: SettingsRepository,
     private val fingerprint: LocalChangeFingerprint,
 ) : SyncLocalSource {
@@ -88,6 +91,7 @@ class RoomSyncSource @Inject constructor(
             val payload = PromptPayload(e.family, e.task, e.system, e.user)
             add(SyncRecord(TYPE_PROMPT, "${e.family.name}:${e.task.name}", e.updatedAt, e.deletedAt, AppJson.encodeToJsonElement(PromptPayload.serializer(), payload)))
         }
+        poseDao.getAllIncludingDeleted().mapNotNull { it.toDomain() }.forEach { add(record(TYPE_POSE, it, PoseTemplate.serializer())) }
         settings.exportSyncedSettings().forEach { setting ->
             add(SyncRecord(TYPE_SETTING, setting.key, setting.updatedAt, null, buildJsonObject { put("value", setting.value) }))
         }
@@ -129,6 +133,8 @@ class RoomSyncSource @Inject constructor(
         imageStore.delete(images.filter { it.deletedAt != null }.flatMap { listOf(it.fileName, it.thumbName) })
         imageStore.deleteWithThumbs(staleFiles)
 
+        val poses = byType[TYPE_POSE].decodeAll(PoseTemplate.serializer())
+        if (poses.isNotEmpty()) poseDao.upsertAll(poses.map { it.toEntity() })
         applyProviders(byType[TYPE_PROVIDER].orEmpty())
         applyPrompts(byType[TYPE_PROMPT].orEmpty())
         settings.applySyncedSettings(
@@ -290,6 +296,7 @@ class RoomSyncSource @Inject constructor(
         const val TYPE_PROVIDER = "ai_provider"
         const val TYPE_PROMPT = "prompt_override"
         const val TYPE_SETTING = "setting"
+        const val TYPE_POSE = "pose_template"
 
         /** 解析服务配置与提示词时不把未知的枚举值（更新版本的应用新增的）强制转成默认值，而是跳过该记录 */
         private val StrictJson = Json(AppJson) { coerceInputValues = false }

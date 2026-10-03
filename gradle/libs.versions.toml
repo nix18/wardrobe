@@ -32,6 +32,8 @@ kotlinxCoroutines = "1.11.0"
 commonsNet = "3.13.0"
 # Google 授权（谷歌云盘同步）
 playServicesAuth = "22.0.0"
+# 端侧人体姿态检测（从照片生成动作骨骼，模型随应用打包、离线可用）
+mlkitPose = "18.0.0-beta5"
 junit = "4.13.2"
 
 [libraries]
@@ -71,6 +73,7 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
+mlkit-pose-accurate = { module = "com.google.mlkit:pose-detection-accurate", version.ref = "mlkitPose" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }

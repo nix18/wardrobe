@@ -20,6 +20,7 @@ object ImagePrompts {
 
     const val VIEW = "view"
     const val VIEW_RULE = "view_rule"
+    const val POSE_RULE = "pose_rule"
     const val IMAGES = "images"
     const val PERSON = "person"
     const val BODY = "body"
@@ -29,7 +30,8 @@ object ImagePrompts {
         AiTask.TRY_ON to listOf(
             VIEW to "要生成的视角（正面/侧面/背面）",
             VIEW_RULE to "该视角的具体要求",
-            IMAGES to "参考图清单（图1 为模特，其后为衣物）",
+            POSE_RULE to "动作要求（未选择动作时为“姿势与图1保持一致”）",
+            IMAGES to "参考图清单（图1 为模特，选择了动作时图2 为动作骨骼，其后为衣物）",
             NOTE to "用户补充要求（可能为空）",
         ),
         AiTask.MODEL_CREATE to listOf(
@@ -78,8 +80,15 @@ object ImagePrompts {
     class GarmentInfo(val slot: TryOnSlot, val description: String)
 
     /**
+     * 试穿动作：[hasImage] 为 true 时动作骨骼图紧跟在模特底图之后发送；
+     * 参考图数量不够时只用文字说明 [description]。
+     */
+    class PoseHint(val hasImage: Boolean, val description: String)
+
+    /**
      * @param baseView 图1（模特底图）实际的视角；与 [view] 不同时（模特缺少该视角的底图）要求模型自行转身
      * @param hasReference 最后一张图是否为已生成的正面试穿效果
+     * @param pose 选择的动作；null 表示保持模特底图的姿势（默认）
      */
     fun forTryOn(
         view: TryOnView,
@@ -88,12 +97,22 @@ object ImagePrompts {
         hasReference: Boolean,
         note: String,
         english: Boolean,
+        pose: PoseHint? = null,
     ): Map<String, String> {
         val lines = mutableListOf<String>()
         val label = if (english) "Image" else "图"
         val sep = if (english) ": " else "："
-        lines += label + (if (english) " 1" else "1") + sep + baseRole(view, baseView, english)
+        lines += label + (if (english) " 1" else "1") + sep + baseRole(view, baseView, english, posed = pose != null)
         var index = 2
+        val poseIndex = if (pose?.hasImage == true) index++ else null
+        if (poseIndex != null) {
+            lines += label + (if (english) " $poseIndex" else "$poseIndex") + sep + if (english) {
+                "pose skeleton (OpenPose style: coloured lines join the head, shoulders, elbows, wrists, hips, knees and ankles; " +
+                    "the figure faces the camera, so its right side is on the left of the image). It only defines the pose"
+            } else {
+                "动作骨骼图（OpenPose 风格：彩色线条连接头、肩、肘、腕、髋、膝、踝等关节；骨骼面向镜头，画面左侧是人物的右手边），只用来确定姿势"
+            }
+        }
         garments.forEach { image ->
             val n = if (english) " $index" else "$index"
             lines += if (image.items.size == 1) {
@@ -104,20 +123,54 @@ object ImagePrompts {
             }
             index++
         }
-        if (hasReference) {
-            val n = if (english) " $index" else "$index"
+        val referenceIndex = if (hasReference) index else null
+        if (referenceIndex != null) {
+            val n = if (english) " $referenceIndex" else "$referenceIndex"
             lines += label + n + sep + if (english) {
-                "the same model already wearing these items, front view. Use it only to keep the garment details consistent; do not copy its viewpoint"
+                "the same model already wearing these items, front view. Use it only to keep the garment details" +
+                    (if (pose != null) " and the pose" else "") + " consistent; do not copy its viewpoint"
             } else {
-                "同一模特穿着这些衣物的正面效果，只用于保持衣物细节一致，不要照搬它的视角"
+                "同一模特穿着这些衣物的正面效果，只用于保持衣物细节" + (if (pose != null) "与动作" else "") + "一致，不要照搬它的视角"
             }
         }
         return mapOf(
             VIEW to viewName(view, english),
-            VIEW_RULE to tryOnViewRule(view, baseView, english),
+            VIEW_RULE to tryOnViewRule(view, baseView, english, posed = pose != null),
+            POSE_RULE to poseRule(view, pose, poseIndex, referenceIndex, english),
             IMAGES to lines.joinToString("\n"),
             NOTE to noteLine(note, english),
         )
+    }
+
+    /** 动作要求；未选择动作时保持模特底图的姿势（与之前的默认行为一致） */
+    fun poseRule(view: TryOnView, pose: PoseHint?, poseIndex: Int?, referenceIndex: Int?, english: Boolean): String {
+        if (pose == null) return if (english) "Keep the pose of Image 1." else "姿势与图1保持一致。"
+        val description = pose.description.trim()
+        return if (english) {
+            val desc = if (description.isNotEmpty()) " ($description)" else ""
+            val noLines = " The skeleton is only a guide: no skeleton lines, coloured dots or black background may appear in the photo."
+            when {
+                view != TryOnView.FRONT && referenceIndex != null ->
+                    "Pose: the same pose as the model in Image $referenceIndex$desc, shown from the ${viewName(view, true)} view."
+                poseIndex != null && view == TryOnView.FRONT ->
+                    "Pose: change the model's pose to the one shown by the skeleton in Image $poseIndex$desc. Match the position and direction of the head, arms, hands and legs as closely as possible, with the figure at a similar size and position.$noLines"
+                poseIndex != null ->
+                    "Pose: the pose shown by the front-view skeleton in Image $poseIndex$desc, seen from the ${viewName(view, true)} view.$noLines"
+                else -> "Pose: $description" + if (view != TryOnView.FRONT) ", seen from the ${viewName(view, true)} view." else "."
+            }
+        } else {
+            val desc = if (description.isNotEmpty()) "（$description）" else ""
+            val noLines = "骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"
+            when {
+                view != TryOnView.FRONT && referenceIndex != null ->
+                    "动作与图${referenceIndex}（正面效果）中模特的姿势一致$desc，按${view.label}视角呈现同一个姿势。"
+                poseIndex != null && view == TryOnView.FRONT ->
+                    "动作改为图${poseIndex}骨骼所示的姿势$desc：头部、手臂、手和腿的位置与朝向尽量与骨骼一致，人物大小和位置与骨骼相近。$noLines"
+                poseIndex != null ->
+                    "动作参考图${poseIndex}骨骼（正面视角）所示的姿势$desc，按${view.label}视角呈现同一个姿势。$noLines"
+                else -> "动作：$description" + if (view != TryOnView.FRONT) "，按${view.label}视角呈现。" else "。"
+            }
+        }
     }
 
     fun forModelCreate(profile: BodyProfile, note: String, english: Boolean): Map<String, String> = mapOf(
@@ -148,9 +201,9 @@ object ImagePrompts {
         view.label
     }
 
-    private fun baseRole(view: TryOnView, baseView: TryOnView, english: Boolean): String = when {
-        view == baseView && english -> "the model (${viewName(view, true)} view, full body). Keep this person's appearance, body and pose"
-        view == baseView -> "模特（${view.label}全身照），保持此人的外貌、身材与姿势"
+    private fun baseRole(view: TryOnView, baseView: TryOnView, english: Boolean, posed: Boolean): String = when {
+        view == baseView && english -> "the model (${viewName(view, true)} view, full body). Keep this person's appearance and body" + if (posed) "" else " and pose"
+        view == baseView -> "模特（${view.label}全身照），保持此人的外貌、身材" + if (posed) "" else "与姿势"
         english -> "front full-body photo of the model, for identity and body shape only"
         else -> "模特的正面全身照，只用于确认人物外貌与身材"
     }
@@ -169,23 +222,35 @@ object ImagePrompts {
         TryOnSlot.NONE -> "item"
     }
 
-    private fun tryOnViewRule(view: TryOnView, baseView: TryOnView, english: Boolean): String {
+    private fun tryOnViewRule(view: TryOnView, baseView: TryOnView, english: Boolean, posed: Boolean): String {
         val turned = view != baseView
         return if (english) {
             when (view) {
                 TryOnView.FRONT -> "Front view: the model faces the camera and the front of every garment is fully visible."
-                TryOnView.SIDE -> (if (turned) "Side view: turn the model 90° to the right into a standard profile stance. " else "Side view: keep the profile stance of Image 1. ") +
-                    "Show the side silhouette of the clothes, the sleeves and the side of the trousers or skirt."
-                TryOnView.BACK -> (if (turned) "Back view: turn the model around so their back faces the camera. " else "Back view: keep the back-facing stance of Image 1. ") +
-                    "Show the back of the clothes; infer back details that the references do not show from the style (front prints, text and buttons usually do not appear on the back)."
+                TryOnView.SIDE -> when {
+                    posed -> "Side view: the model's body is turned 90° to the right. "
+                    turned -> "Side view: turn the model 90° to the right into a standard profile stance. "
+                    else -> "Side view: keep the profile stance of Image 1. "
+                } + "Show the side silhouette of the clothes, the sleeves and the side of the trousers or skirt."
+                TryOnView.BACK -> when {
+                    posed -> "Back view: the model's back faces the camera. "
+                    turned -> "Back view: turn the model around so their back faces the camera. "
+                    else -> "Back view: keep the back-facing stance of Image 1. "
+                } + "Show the back of the clothes; infer back details that the references do not show from the style (front prints, text and buttons usually do not appear on the back)."
             }
         } else {
             when (view) {
                 TryOnView.FRONT -> "正面视角：模特面向镜头，完整展示每件衣物的正面。"
-                TryOnView.SIDE -> (if (turned) "侧面视角：把模特转为身体向右转 90 度的标准侧身站姿，" else "侧面视角：保持图1中的侧身站姿，") +
-                    "展示衣物的侧面轮廓、袖子以及裤腿或裙摆的侧面形态。"
-                TryOnView.BACK -> (if (turned) "背面视角：让模特转身背对镜头，" else "背面视角：保持图1中背对镜头的站姿，") +
-                    "展示衣物背面；参考图中看不到的背面细节请按该款式的常见做法合理推断（正面的印花、文字、纽扣一般不会出现在背面）。"
+                TryOnView.SIDE -> when {
+                    posed -> "侧面视角：模特身体向右转 90 度，"
+                    turned -> "侧面视角：把模特转为身体向右转 90 度的标准侧身站姿，"
+                    else -> "侧面视角：保持图1中的侧身站姿，"
+                } + "展示衣物的侧面轮廓、袖子以及裤腿或裙摆的侧面形态。"
+                TryOnView.BACK -> when {
+                    posed -> "背面视角：模特背对镜头，"
+                    turned -> "背面视角：让模特转身背对镜头，"
+                    else -> "背面视角：保持图1中背对镜头的站姿，"
+                } + "展示衣物背面；参考图中看不到的背面细节请按该款式的常见做法合理推断（正面的印花、文字、纽扣一般不会出现在背面）。"
             }
         }
     }
@@ -268,12 +333,13 @@ object ImagePrompts {
 {{images}}
 
 要求：
-1. 保持模特的脸部、发型、肤色、身材比例和姿势不变，背景、光线与画面构图和图1一致，只更换衣物；
-2. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱和阴影与身体姿态相符；
-3. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
-4. 多件衣物按常理层叠穿着（外套在最外层）；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
-5. {{view_rule}}
-6. 头顶到鞋底完整入画，竖版 3:4 构图，写实摄影风格，细节清晰；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
+1. 保持模特的脸部、发型、肤色和身材比例不变，背景、光线与画面构图和图1一致，只更换衣物；
+2. {{pose_rule}}
+3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱和阴影与身体姿态相符；
+4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
+5. 多件衣物按常理层叠穿着（外套在最外层）；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
+6. {{view_rule}}
+7. 头顶到鞋底完整入画，竖版 3:4 构图，写实摄影风格，细节清晰；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
 {{note}}"""
 
     private const val EN_TRY_ON = """Virtual try-on: dress the model from Image 1 in the clothing from the reference images and produce one full-body {{view}} photo.
@@ -281,12 +347,13 @@ object ImagePrompts {
 {{images}}
 
 Requirements:
-1. Keep the model's face, hairstyle, skin tone, body proportions and pose unchanged, and keep the background, lighting and framing of Image 1. Only change the clothes.
-2. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and shadows that follow the body.
-3. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
-4. Layer multiple items naturally (outerwear on the outside). Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
-5. {{view_rule}}
-6. Show the whole body from head to feet, portrait 3:4, photorealistic with sharp detail. No text, watermark, border or collage; exactly one person in the image.
+1. Keep the model's face, hairstyle, skin tone and body proportions unchanged, and keep the background, lighting and framing of Image 1. Only change the clothes.
+2. {{pose_rule}}
+3. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and shadows that follow the body.
+4. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
+5. Layer multiple items naturally (outerwear on the outside). Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
+6. {{view_rule}}
+7. Show the whole body from head to feet, portrait 3:4, photorealistic with sharp detail. No text, watermark, border or collage; exactly one person in the image.
 {{note}}"""
 
     private const val ZH_MODEL_CREATE = """生成一张用于虚拟试衣的模特全身照（正面）。

@@ -16,22 +16,19 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
-import com.google.android.gms.tasks.Task
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.nix18.wardrobe.core.sync.AccessTokenProvider
 import io.github.nix18.wardrobe.core.sync.GoogleDriveStorage
 import io.github.nix18.wardrobe.core.sync.SyncException
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.util.await
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** 发起 Google 授权的结果 */
 sealed interface GoogleAuthOutcome {
@@ -176,17 +173,5 @@ class GoogleDriveAuth @Inject constructor(
 
         /** 访问令牌有效期约 1 小时，提前更换 */
         const val TOKEN_REUSE_MS = 45 * 60 * 1000L
-    }
-}
-
-/** 等待 Play 服务的 Task 完成（监听器在主线程回调，只用于恢复协程） */
-private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
-    addOnCompleteListener { task ->
-        val error = task.exception
-        when {
-            task.isCanceled -> cont.cancel()
-            error != null -> cont.resumeWithException(error)
-            else -> cont.resume(task.result)
-        }
     }
 }

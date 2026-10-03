@@ -66,6 +66,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.image.ImageStore
+import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
@@ -94,6 +95,8 @@ data class OutfitDetailUiState(
     val outfit: Outfit? = null,
     val modelName: String? = null,
     val garments: List<OutfitGarment> = emptyList(),
+    /** 生成时使用的动作名称；默认姿势或模板已删除时为 null */
+    val poseName: String? = null,
 )
 
 @HiltViewModel
@@ -103,6 +106,7 @@ class OutfitDetailViewModel @Inject constructor(
     private val bodies: BodyProfileRepository,
     private val garmentRepository: GarmentRepository,
     private val imageStore: ImageStore,
+    private val poses: PoseRepository,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<OutfitDetailRoute>().id
     private val _state = MutableStateFlow(OutfitDetailUiState())
@@ -115,7 +119,8 @@ class OutfitDetailViewModel @Inject constructor(
                 val garments = outfit?.garmentIds?.let { ids ->
                     garmentRepository.getMany(ids).map { g -> OutfitGarment(g.id, g.displayName, g.coverImage?.thumbName) }
                 }.orEmpty()
-                _state.update { OutfitDetailUiState(false, outfit, modelName, garments) }
+                val poseName = poses.guide(outfit?.poseId)?.name
+                _state.update { OutfitDetailUiState(false, outfit, modelName, garments, poseName) }
             }
         }
     }
@@ -268,6 +273,7 @@ private fun OutfitInfo(state: OutfitDetailUiState, onOpenGarment: (String) -> Un
     val format = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         InfoRow(stringResource(R.string.outfit_model), state.modelName ?: stringResource(R.string.outfit_model_deleted))
+        state.poseName?.let { InfoRow(stringResource(R.string.outfit_pose), it) }
         if (outfit.note.isNotBlank()) InfoRow(stringResource(R.string.outfit_note), outfit.note)
         if (outfit.generatedBy.isNotBlank()) InfoRow(stringResource(R.string.outfit_generated_by), outfit.generatedBy)
         InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))

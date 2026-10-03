@@ -155,6 +155,20 @@ data class OutfitEntity(
     val sideImage: String?,
     val backImage: String?,
     val generatedBy: String,
+    /** 数据库版本 6 加入 */
+    val poseId: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+)
+
+/** 用户从照片生成的动作模板；骨骼以 JSON 保存（数据库版本 6 加入） */
+@Entity(tableName = "pose_templates")
+data class PoseTemplateEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val description: String,
+    val skeleton: String,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,

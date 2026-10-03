@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,8 +12,12 @@ import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.PoseGuide
+import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.data.pose.PoseDetector
+import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
@@ -23,6 +29,7 @@ import io.github.nix18.wardrobe.data.tryon.ModelJob
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.navigation.TryOnRoute
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +40,24 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** 从照片生成动作模板的过程 */
+sealed interface PoseCreation {
+    data object Detecting : PoseCreation
+
+    data class Ready(
+        val photo: Bitmap,
+        /** 叠加在照片上的骨骼（坐标相对照片） */
+        val onPhoto: PoseSkeleton,
+        /** 居中到 3:4 画布后的动作模板 */
+        val skeleton: PoseSkeleton,
+        val name: String = "",
+        val description: String = "",
+        val saving: Boolean = false,
+    ) : PoseCreation
+
+    data class Failed(val message: String) : PoseCreation
+}
 
 /** 可以试穿的衣物 */
 data class WearableGarment(
@@ -56,7 +81,14 @@ data class TryOnUiState(
     val job: TryOnJob? = null,
     val history: List<Outfit> = emptyList(),
     val hasImageProvider: Boolean = true,
+    /** 可选的动作：内置 + 用户模板 */
+    val poses: List<PoseGuide> = emptyList(),
+    /** 选择的动作；null 为默认（保持模特底图的姿势） */
+    val poseId: String? = null,
+    val poseCreation: PoseCreation? = null,
 ) {
+    val pose: PoseGuide? get() = poses.firstOrNull { it.id == poseId }
+
     val model: BodyProfile?
         get() = models.firstOrNull { it.id == selectedModelId }
             ?: models.firstOrNull { it.isDefault }
@@ -92,6 +124,8 @@ class TryOnViewModel @Inject constructor(
     providers: AiProviderRepository,
     private val generator: TryOnGenerator,
     modelGenerator: ModelImageGenerator,
+    private val poseRepository: PoseRepository,
+    private val poseDetector: PoseDetector,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -110,6 +144,12 @@ class TryOnViewModel @Inject constructor(
         viewModelScope.launch { modelGenerator.jobs.collect { jobs -> _state.update { it.copy(modelJobs = jobs) } } }
         viewModelScope.launch { generator.job.collect { job -> _state.update { it.copy(job = job) } } }
         viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
+        viewModelScope.launch {
+            poseRepository.guides.collect { list ->
+                // 选中的模板被删除（包括在其他设备上删除）时回到默认
+                _state.update { s -> s.copy(poses = list, poseId = s.poseId?.takeIf { id -> list.any { it.id == id } }) }
+            }
+        }
         viewModelScope.launch {
             providers.providers.collect { list ->
                 _state.update { it.copy(hasImageProvider = list.any { p -> p.apiFormat.generatesImages }) }
@@ -141,6 +181,52 @@ class TryOnViewModel @Inject constructor(
 
     fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
 
+    /** 选择动作；null 为默认 */
+    fun selectPose(id: String?) = _state.update { it.copy(poseId = id) }
+
+    /** 从照片识别动作（本机离线识别），识别完成后由用户命名保存 */
+    fun createPoseFrom(uri: Uri) {
+        _state.update { it.copy(poseCreation = PoseCreation.Detecting) }
+        viewModelScope.launch {
+            val result = try {
+                val d = poseDetector.detect(uri)
+                PoseCreation.Ready(d.photo, d.onPhoto, d.skeleton)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PoseCreation.Failed(e.message ?: e.javaClass.simpleName)
+            }
+            _state.update { if (it.poseCreation == PoseCreation.Detecting) it.copy(poseCreation = result) else it }
+        }
+    }
+
+    fun editPoseDraft(name: String, description: String) = _state.update { s ->
+        val ready = s.poseCreation as? PoseCreation.Ready ?: return@update s
+        s.copy(poseCreation = ready.copy(name = name.take(20), description = description.take(80)))
+    }
+
+    fun savePoseDraft() {
+        val ready = _state.value.poseCreation as? PoseCreation.Ready ?: return
+        if (ready.saving) return
+        _state.update { it.copy(poseCreation = ready.copy(saving = true)) }
+        viewModelScope.launch {
+            val template = poseRepository.create(ready.name, ready.description, ready.skeleton)
+            _state.update { it.copy(poseCreation = null, poseId = template.id) }
+            _messages.trySend(R.string.pose_saved)
+        }
+    }
+
+    fun dismissPoseCreation() = _state.update { it.copy(poseCreation = null) }
+
+    fun updatePose(id: String, name: String, description: String) {
+        viewModelScope.launch { poseRepository.update(id, name, description) }
+    }
+
+    fun deletePose(id: String) {
+        _state.update { if (it.poseId == id) it.copy(poseId = null) else it }
+        viewModelScope.launch { poseRepository.delete(id) }
+    }
+
     /** 选中/取消（同一件再点一次即取消） */
     fun toggle(garment: WearableGarment) {
         if (_state.value.selection[garment.slot] == garment.id) takeOff(garment.slot) else wear(garment)
@@ -163,7 +249,7 @@ class TryOnViewModel @Inject constructor(
             _messages.trySend(problem ?: R.string.tryon_need_model_image)
             return
         }
-        if (!generator.start(model.id, s.worn.map { it.id }, s.views, s.note)) _messages.trySend(R.string.tryon_busy)
+        if (!generator.start(model.id, s.worn.map { it.id }, s.views, s.note, s.pose?.id)) _messages.trySend(R.string.tryon_busy)
     }
 
     fun cancelJob() = generator.cancel()
@@ -188,7 +274,7 @@ class TryOnViewModel @Inject constructor(
     /** “重新试穿”：恢复记录中的模特、衣物与补充要求 */
     private suspend fun prefillFrom(outfitId: String) {
         val outfit = outfits.get(outfitId) ?: return
-        _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note) }
+        _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note, poseId = outfit.poseId) }
         pendingGarmentIds = outfit.garmentIds
         applyPendingGarments()
     }

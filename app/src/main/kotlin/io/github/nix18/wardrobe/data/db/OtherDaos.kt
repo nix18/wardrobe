@@ -144,6 +144,27 @@ interface PromptOverrideDao {
     suspend fun softDelete(family: ModelFamily, task: AiTask, now: Long)
 }
 
+@Dao
+interface PoseTemplateDao {
+    @Query("SELECT * FROM pose_templates WHERE deletedAt IS NULL ORDER BY createdAt")
+    fun observeAll(): Flow<List<PoseTemplateEntity>>
+
+    @Query("SELECT * FROM pose_templates WHERE id = :id AND deletedAt IS NULL")
+    suspend fun get(id: String): PoseTemplateEntity?
+
+    @Query("SELECT * FROM pose_templates")
+    suspend fun getAllIncludingDeleted(): List<PoseTemplateEntity>
+
+    @Upsert
+    suspend fun upsert(entity: PoseTemplateEntity)
+
+    @Upsert
+    suspend fun upsertAll(entities: List<PoseTemplateEntity>)
+
+    @Query("UPDATE pose_templates SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    suspend fun softDelete(id: String, now: Long)
+}
+
 /** 一张表的变化指纹：行数与时间戳之和，任何新增、修改、删除都会改变它 */
 data class TableStamp(val n: Int, val updatedSum: Long, val deletedSum: Long)
 
@@ -159,6 +180,7 @@ interface SyncStampDao {
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM outfits
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM ai_providers
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM prompt_overrides
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM pose_templates
         """,
     )
     fun observe(): Flow<List<TableStamp>>

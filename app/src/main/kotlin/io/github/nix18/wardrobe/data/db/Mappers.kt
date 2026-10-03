@@ -6,9 +6,12 @@ import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.ImageSignature
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.PoseSkeleton
+import io.github.nix18.wardrobe.core.model.PoseTemplate
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TaxonomyItem
 import io.github.nix18.wardrobe.core.vector.VectorCodec
+import io.github.nix18.wardrobe.data.AppJson
 
 fun GarmentWithImages.toDomain(): Garment = garment.toDomain(
     images.filter { it.deletedAt == null }.sortedBy { it.sortOrder }.map { it.toDomain() },
@@ -193,6 +196,7 @@ fun OutfitEntity.toDomain() = Outfit(
     sideImage = sideImage,
     backImage = backImage,
     generatedBy = generatedBy,
+    poseId = poseId,
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
@@ -208,6 +212,30 @@ fun Outfit.toEntity() = OutfitEntity(
     sideImage = sideImage,
     backImage = backImage,
     generatedBy = generatedBy,
+    poseId = poseId,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+)
+
+/** 骨骼数据无法解析（如更新版本写入的格式）时返回 null */
+fun PoseTemplateEntity.toDomain(): PoseTemplate? = runCatching {
+    PoseTemplate(
+        id = id,
+        name = name,
+        description = description,
+        skeleton = AppJson.decodeFromString(PoseSkeleton.serializer(), skeleton),
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        deletedAt = deletedAt,
+    )
+}.getOrNull()
+
+fun PoseTemplate.toEntity() = PoseTemplateEntity(
+    id = id,
+    name = name,
+    description = description,
+    skeleton = AppJson.encodeToString(PoseSkeleton.serializer(), skeleton),
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,

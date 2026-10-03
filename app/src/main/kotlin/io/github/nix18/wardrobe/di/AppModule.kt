@@ -14,6 +14,7 @@ import io.github.nix18.wardrobe.data.db.BodyProfileDao
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.Migrations
 import io.github.nix18.wardrobe.data.db.OutfitDao
+import io.github.nix18.wardrobe.data.db.PoseTemplateDao
 import io.github.nix18.wardrobe.data.db.PromptOverrideDao
 import io.github.nix18.wardrobe.data.db.SyncStampDao
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
@@ -55,6 +56,8 @@ object AppModule {
     @Provides fun promptOverrideDao(db: AppDatabase): PromptOverrideDao = db.promptOverrideDao()
 
     @Provides fun syncStampDao(db: AppDatabase): SyncStampDao = db.syncStampDao()
+
+    @Provides fun poseTemplateDao(db: AppDatabase): PoseTemplateDao = db.poseTemplateDao()
 
     @Provides fun vectorDao(db: AppDatabase): VectorDao = db.vectorDao()
 

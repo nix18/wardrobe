@@ -5,6 +5,7 @@ import io.github.nix18.wardrobe.core.ai.AiLogger
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
+import io.github.nix18.wardrobe.core.ai.prompt.TemplateRenderer
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ApiFormat
@@ -31,9 +32,18 @@ class TryOnAiService(
     data class TestResult(val image: GeneratedImage, val latencyMs: Long, val text: String?)
 
     /**
+     * 试穿动作：[skeleton] 为渲染好的动作骨骼图（null 表示只发送文字说明），
+     * [description] / [descriptionEn] 为中英文说明（英文为空时用中文）。
+     */
+    class PoseInput(val skeleton: ImagePayload?, val description: String, val descriptionEn: String = "") {
+        fun text(english: Boolean): String = if (english) descriptionEn.ifBlank { description } else description
+    }
+
+    /**
      * 生成一个视角的试穿图。
      * @param base 模特底图；[baseView] 是它实际的视角（缺少该视角底图时用正面代替）
      * @param reference 已生成的正面试穿效果（生成侧面、背面时传入）
+     * @param pose 动作要求；null 表示保持模特底图的姿势
      */
     suspend fun tryOn(
         config: AiProviderConfig,
@@ -43,9 +53,14 @@ class TryOnAiService(
         garments: List<GarmentReference>,
         reference: ImagePayload? = null,
         note: String = "",
+        pose: PoseInput? = null,
     ): GeneratedImage {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
-        val total = 1 + garments.size + (if (reference != null) 1 else 0)
+        val english = ImagePrompts.isEnglish(config.effectiveFamily)
+        // 没有骨骼图也没有文字说明的动作没有意义，按默认处理
+        val effectivePose = pose?.takeIf { it.skeleton != null || it.text(english).isNotBlank() }
+        val skeleton = effectivePose?.skeleton
+        val total = 1 + (if (skeleton != null) 1 else 0) + garments.size + (if (reference != null) 1 else 0)
         val limit = maxInputImages(config)
         if (total > limit) {
             throw AiException(AiException.Kind.UNSUPPORTED, "参考图共 $total 张，超过“${config.model}”支持的 $limit 张")
@@ -56,11 +71,17 @@ class TryOnAiService(
             garments = garments.map { ImagePrompts.GarmentImage(it.items) },
             hasReference = reference != null,
             note = note,
-            english = ImagePrompts.isEnglish(config.effectiveFamily),
+            english = english,
+            pose = effectivePose?.let { ImagePrompts.PoseHint(hasImage = skeleton != null, description = it.text(english)) },
         )
-        val images = listOf(base) + garments.map { it.image } + listOfNotNull(reference)
-        logger.log("AI 试穿（${view.label}）→ ${config.name} / ${config.model}")
-        return client(config).generate(ImageGenRequest(prompt(config, AiTask.TRY_ON, vars), images)).first
+        val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(reference)
+        logger.log("AI 试穿（${view.label}${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")
+        val template = prompts.resolve(config.effectiveFamily, AiTask.TRY_ON)
+        var text = ImagePrompts.render(template, vars)
+        // 用户自定义的旧模板里没有 {{pose_rule}}：选择了动作时把动作要求追加在末尾
+        val usesPoseRule = ImagePrompts.POSE_RULE in TemplateRenderer.placeholders(template.system) + TemplateRenderer.placeholders(template.user)
+        if (effectivePose != null && !usesPoseRule) text += "\n" + vars.getValue(ImagePrompts.POSE_RULE)
+        return client(config).generate(ImageGenRequest(text, images)).first
     }
 
     /** 按身材与外貌描述生成模特正面形象（文生图） */
