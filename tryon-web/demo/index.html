@@ -48,6 +48,16 @@
       curvy: { gender: 'FEMALE', heightCm: 165, weightKg: 72, bustCm: 100, waistCm: 86, hipCm: 106, shoulderCm: 40, inseamCm: 76.9 },
     };
     const q = new URLSearchParams(location.search);
+    // 自定义照片：?outfit=custom&img=local/xxx.jpg&type=OUTERWEAR&bbox=0.1,0.1,0.9,0.9（demo/local/ 不会提交）
+    outfits.custom = [{
+      id: 'custom',
+      type: q.get('type') || 'TOP',
+      imageUrl: q.get('img'),
+      bbox: q.get('bbox') ? q.get('bbox').split(',').map(Number) : undefined,
+      sleeve: q.get('sleeve') || 'LONG',
+      fit: q.get('fit') || 'REGULAR',
+      length: q.get('length') ? Number(q.get('length')) : 0.5,
+    }];
     window.__TRYON_DEMO__ = {
       body: bodies[q.get('body') || 'female'],
       garments: outfits[q.get('outfit') || 'casual'],

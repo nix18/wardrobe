@@ -36,3 +36,4 @@ google-services.json
 
 # Node（3D 试穿前端工程）
 node_modules/
+tryon-web/demo/local/

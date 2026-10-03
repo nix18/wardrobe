@@ -259,24 +259,31 @@ function tightsGarment(body, o) {
   const normals = full.getAttribute('normal').array;
   full.dispose();
 
-  const panels = { main: [], sleeveL: [], sleeveR: [] };
+  const panels = { front: [], back: [], sleeveL: [], sleeveR: [] };
   const t = base.tris;
   for (let k = 0; k < t.length; k += 3) {
     const a = t[k], b = t[k + 1], c = t[k + 2];
     if (cut[a] < 0 && cut[b] < 0 && cut[c] < 0) continue;
     const sleeve = o.uv.sleeve && (info[a].wA + info[b].wA + info[c].wA) / 3 > 0.5;
-    const key = sleeve ? (pos[a * 3] + pos[b * 3] + pos[c * 3] > 0 ? 'sleeveL' : 'sleeveR') : 'main';
+    let key;
+    if (sleeve) key = pos[a * 3] + pos[b * 3] + pos[c * 3] > 0 ? 'sleeveL' : 'sleeveR';
+    else {
+      const cy = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / 3;
+      const cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
+      key = cz >= prof.center(Math.min(Math.max(cy, prof.y0), prof.y1 - 0.01)) ? 'front' : 'back';
+    }
     panels[key].push(a, b, c);
   }
   const group = new THREE.Group();
   for (const [key, idx] of Object.entries(panels)) {
     if (!idx.length) continue;
-    const isSleeve = key !== 'main';
+    const isSleeve = key.startsWith('sleeve');
     const geometry = panelGeometry(idx, pos, normals, cut, (i) => {
       const v = info[i];
       return isSleeve ? o.uv.sleeve(key === 'sleeveL' ? 1 : -1, v.tArm, v.lateral) : o.uv.main(v.x, v.y, v.z, v);
     });
-    group.add(new THREE.Mesh(geometry, isSleeve ? o.materials.sleeve : o.materials.main));
+    const material = isSleeve ? o.materials.sleeve : key === 'back' ? o.materials.back || o.materials.main : o.materials.main;
+    group.add(new THREE.Mesh(geometry, material));
   }
   return group;
 }
@@ -317,7 +324,7 @@ function panelGeometry(idx, pos, normals, cut, uvOf) {
 /**
  * 从 yTop 到 yBottom 逐圈放样。radius(y, phi) 给出半径，uv(x, y, z) 给出贴图坐标。
  */
-function ringShell(body, { yTop, yBottom, radius, uv, material, segments = 96 }) {
+function ringShell(body, { yTop, yBottom, radius, uv, material, backMaterial = null, segments = 96 }) {
   const prof = profileOf(body);
   const rings = Math.max(4, Math.ceil((yTop - yBottom) / 0.012));
   const P = [];
@@ -336,15 +343,19 @@ function ringShell(body, { yTop, yBottom, radius, uv, material, segments = 96 })
       U.push(...uv(x, y, z));
     }
   }
+  // 先放正面（cos φ ≥ 0）的四边形，再放背面，分成两个材质组
+  const front = [];
+  const back = [];
   for (let k = 0; k < rings; k++) {
     for (let j = 0; j < segments; j++) {
       const a = k * stride + j;
       const b = a + 1;
       const c = a + stride;
       const d = c + 1;
-      I.push(a, c, b, b, c, d);
+      (Math.cos(((j + 0.5) / segments) * Math.PI * 2) >= 0 ? front : back).push(a, c, b, b, c, d);
     }
   }
+  I.push(...front, ...back);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
@@ -364,7 +375,10 @@ function ringShell(body, { yTop, yBottom, radius, uv, material, segments = 96 })
     nrm.setXYZ(b, nx / l, ny / l, nz / l);
   }
   g.computeBoundingSphere();
-  return new THREE.Mesh(g, material);
+  if (!backMaterial) return new THREE.Mesh(g, material);
+  g.addGroup(0, front.length, 0);
+  g.addGroup(front.length, back.length, 1);
+  return new THREE.Mesh(g, [material, backMaterial]);
 }
 
 /**
@@ -413,14 +427,14 @@ export function buildUpper(body, spec, ctx, kind) {
   const outer = kind === 'OUTERWEAR';
   const dress = kind === 'DRESS';
   const fit = spec.fit || 'REGULAR';
-  const ease = EASE[fit] + (outer ? 0.012 : 0) + (ctx.layerEase || 0);
+  const ease = EASE[fit] + (outer ? 0.01 : 0) + (ctx.layerEase || 0);
   const length = spec.length ?? 0.5;
   const hem = dress ? hemOfSkirt(L, length) : hemOfUpper(L, length, outer);
   // 下摆低于臀部时，臀部以下改用放样的“裙摆”（不跟随双腿）
   const junction = dress ? L.waist : hem < L.hip - 0.01 ? L.hip : null;
   const torsoBottom = junction ?? hem;
   const drapeTop = L.bust + 0.03;
-  const draped = prof.draped(drapeTop, dress ? 0 : outer ? Math.max(0.8, DRAPE[fit]) : DRAPE[fit]);
+  const draped = prof.draped(drapeTop, dress ? 0 : DRAPE[fit]);
   // 外套面料较挺：竖向平滑，不贴出胸、腹的起伏
   const grid = outer ? smoothVertical(prof, draped, 0.07 * L.s) : draped;
   const sleeve = outer && (!spec.sleeve || spec.sleeve === 'NONE') ? 'LONG' : spec.sleeve || (dress ? 'NONE' : 'SHORT');
@@ -465,12 +479,12 @@ export function buildUpper(body, spec, ctx, kind) {
           lerp(layout.sleeveV[1], Math.max(0, layout.sleeveV[1] - sleeveSpan), clamp(t / Math.max(sleeveT, 0.05), 0, 1)),
         ],
       },
-      materials: { main: mats.main, sleeve: mats.main },
+      materials: { main: mats.main, back: mats.back, sleeve: mats.main },
     }),
   );
   if (junction) {
     // 连衣裙：裙摆从臀部垂落；外套/长上衣：下摆沿用上身的垂坠网格，从胸部直落
-    const flare = dress ? FLARE[fit] ?? 0.22 : outer ? (fit === 'LOOSE' ? 0.16 : 0.08) : 0.05;
+    const flare = dress ? FLARE[fit] ?? 0.22 : outer ? (fit === 'LOOSE' ? 0.1 : 0.03) : 0.03;
     const radius = skirtRadius(body, {
       grid: dress ? prof.draped(L.hip, 1) : grid,
       flare,
@@ -493,6 +507,7 @@ export function buildUpper(body, spec, ctx, kind) {
         radius: covered,
         uv: (x, y) => uvMain(x, y),
         material: mats.main,
+        backMaterial: mats.back,
       }),
     );
   }
@@ -520,6 +535,7 @@ export function buildSkirt(body, spec, ctx) {
       return [silhouetteU(ctx.runs, v, 0.5 + (0.5 * x) / halfAt(y)), v];
     },
     material: ctx.materials.main,
+    backMaterial: ctx.materials.back,
   });
 }
 
@@ -574,7 +590,7 @@ export function buildPants(body, spec, ctx) {
         return [lerp(planar, u, clamp(v.wL, 0, 1)), vv];
       },
     },
-    materials: { main: ctx.materials.main },
+    materials: { main: ctx.materials.main, back: ctx.materials.back },
   });
 }
 

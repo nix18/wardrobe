@@ -10,11 +10,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BodyFactory } from './body/index.js';
 import { buildOutfit, armClearance } from './garments/index.js';
 import { loadGarmentTexture } from './textures.js';
+import { configureSegmentation } from './segmentation.js';
 
 const bridge = window.AndroidTryOn || null;
 // 人体资源与脚本放在同一目录下（assets/tryon/body/）
 const SCRIPT_URL = (document.currentScript && document.currentScript.src) || location.href;
 const BODY_ASSET_URL = new URL('body', SCRIPT_URL).href;
+configureSegmentation(new URL('mediapipe/', SCRIPT_URL).href);
+// 鞋、帽只用颜色，不做人像分割
+const COLOR_ONLY = new Set(['SHOES', 'HAT']);
 
 function notify(method, payload) {
   try {
@@ -232,7 +236,7 @@ class TryOnScene {
     const textures = await Promise.all(
       garments.map((g) =>
         g.imageUrl
-          ? loadGarmentTexture(g.imageUrl, g.bbox, anisotropy).catch((e) => {
+          ? loadGarmentTexture(g.imageUrl, g.bbox, { anisotropy, segment: !COLOR_ONLY.has(g.type) }).catch((e) => {
               notify('onError', e.message);
               return null;
             })
@@ -308,6 +312,7 @@ async function start() {
   // 桌面浏览器调试：?demo 加载示例；?focus=0.45&zoom=3 把镜头对准某个相对高度并放大
   if (!bridge && /[?&]demo/.test(location.search) && window.__TRYON_DEMO__) {
     const q = new URLSearchParams(location.search);
+    window.__scene = scene;
     window.WardrobeTryOn.setState(window.__TRYON_DEMO__).then(() => {
       const focus = parseFloat(q.get('focus'));
       const zoom = parseFloat(q.get('zoom'));

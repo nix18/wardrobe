@@ -11,7 +11,7 @@ const UNDERWEAR_COLOR = '#d8d2cb';
 export function armClearance(garments) {
   let c = 0.012;
   for (const g of garments) {
-    if (g.type === 'OUTERWEAR') c = Math.max(c, g.fit === 'LOOSE' ? 0.06 : 0.05);
+    if (g.type === 'OUTERWEAR') c = Math.max(c, g.fit === 'LOOSE' ? 0.05 : 0.04);
     else if ((g.type === 'TOP' || g.type === 'DRESS') && g.sleeve && g.sleeve !== 'NONE') {
       c = Math.max(c, g.fit === 'LOOSE' ? 0.035 : 0.022);
     }
@@ -41,6 +41,8 @@ export function buildOutfit(body, garments, textures) {
       color,
       materials: {
         main: fabricMaterial({ map: tex?.texture || null, color }),
+        // 背面：正面照片的水平模糊版（保留横条纹，去掉拉链、口袋、印花等正面细节）
+        back: fabricMaterial({ map: tex?.backTexture || tex?.texture || null, color }),
         plain: fabricMaterial({ color }),
       },
       layerEase: layerEase(g.type, types),
