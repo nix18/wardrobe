@@ -5,8 +5,10 @@ import io.github.nix18.wardrobe.core.ai.adapter.ApiFormatAdapter
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -97,7 +99,8 @@ class AiClient(
         }.distinct().sorted()
     }
 
-    private suspend fun execute(request: ChatRequest): ChatResult {
+    /** 读取响应体与解析都在 IO 线程：await() 恢复在调用方线程（可能是主线程），较大的响应体此时还在网络上 */
+    private suspend fun execute(request: ChatRequest): ChatResult = withContext(Dispatchers.IO) {
         val body = adapter.buildBody(
             config = config,
             request = request,
@@ -121,10 +124,10 @@ class AiClient(
         if (result.text.isBlank() && result.reasoning.isNullOrBlank()) {
             throw AiException(AiException.Kind.EMPTY_RESPONSE, "finish_reason=${result.finishReason}", responseBody = text.take(2000))
         }
-        return result.copy(latencyMs = latency)
+        result.copy(latencyMs = latency)
     }
 
-    private suspend fun send(request: Request): String {
+    private suspend fun send(request: Request): String = withContext(Dispatchers.IO) {
         val response = try {
             http.newCall(request).await()
         } catch (e: InterruptedIOException) {
@@ -132,7 +135,7 @@ class AiClient(
         } catch (e: IOException) {
             throw AiException(AiException.Kind.NETWORK, e.message ?: e.javaClass.simpleName, cause = e)
         }
-        return response.use {
+        response.use {
             val text = it.body.string()
             if (!it.isSuccessful) throw AiException.fromHttp(it.code, text, it.header("Retry-After"))
             text

@@ -5,6 +5,8 @@ import io.github.nix18.wardrobe.core.ai.image.ImageGenClient
 import io.github.nix18.wardrobe.core.ai.image.ImageGenRequest
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -18,10 +20,19 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.FilterInputStream
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.Socket
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -224,6 +235,60 @@ class ImageGenClientTest {
         val e = assertFailsWith<AiException> { ImageGenClient(config(ApiFormat.CHAT_IMAGE), http).generate(request(model)) }
         assertEquals(AiException.Kind.EMPTY_RESPONSE, e.kind)
         assertTrue(e.message!!.contains("无法生成"))
+    }
+
+    /**
+     * 回归：await() 恢复在调用方线程，若在那里读取几 MB 的响应体，Android 主线程会抛 NetworkOnMainThreadException。
+     * 用单线程调度器模拟主线程，记录所有读 socket 的线程，确认响应体不在调用方线程上读取。
+     */
+    @Test
+    fun largeResponseIsNotReadOnCallerThread() {
+        val big = Base64.getEncoder().encodeToString(png + ByteArray(2_000_000) { (it % 251).toByte() })
+        server.enqueue(
+            MockResponse.Builder().code(200).setHeader("Content-Type", "application/json")
+                .body("""{"data":[{"b64_json":"$big"}]}""")
+                .throttleBody(256 * 1024, 20, TimeUnit.MILLISECONDS)
+                .build(),
+        )
+        val sockets = RecordingSocketFactory()
+        val client = OkHttpClient.Builder().socketFactory(sockets).build()
+        val main = Executors.newSingleThreadExecutor { Thread(it, "fake-main") }
+        try {
+            val result = runBlocking(main.asCoroutineDispatcher()) {
+                ImageGenClient(config(ApiFormat.ARK_IMAGES), client).generate(request(model))
+            }
+            assertEquals(2_000_000 + png.size, result.first.bytes.size)
+            assertTrue(sockets.readThreads.isNotEmpty())
+            // 协程调试模式下线程名会带 “@coroutine#n” 后缀
+            assertFalse(sockets.readThreads.any { it.startsWith("fake-main") }, "在调用方线程读取了网络数据：${sockets.readThreads}")
+        } finally {
+            main.shutdown()
+        }
+    }
+
+    /** 记录读取 socket 数据的线程名 */
+    private class RecordingSocketFactory : SocketFactory() {
+        val readThreads: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        override fun createSocket(): Socket = object : Socket() {
+            override fun getInputStream(): InputStream = object : FilterInputStream(super.getInputStream()) {
+                override fun read(): Int {
+                    readThreads += Thread.currentThread().name
+                    return super.read()
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    readThreads += Thread.currentThread().name
+                    return super.read(b, off, len)
+                }
+            }
+        }
+
+        override fun createSocket(host: String, port: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(host: InetAddress, port: Int): Socket = throw UnsupportedOperationException()
+        override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+            throw UnsupportedOperationException()
     }
 
     @Test

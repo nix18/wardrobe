@@ -4,6 +4,8 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.vector.DocumentEmbedder
 import io.github.nix18.wardrobe.core.vector.TagDocument
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -53,7 +55,8 @@ class RemoteEmbedder(
     /** 实际调用一次，返回模型输出的维度（用于设置页“自动探测”） */
     suspend fun probeDimension(): Int = request(listOf("dimension probe"), sendDimensions = false).first().size
 
-    private suspend fun request(texts: List<String>, sendDimensions: Boolean): List<FloatArray> {
+    /** 读取响应体与解析在 IO 线程（await() 恢复在调用方线程） */
+    private suspend fun request(texts: List<String>, sendDimensions: Boolean): List<FloatArray> = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             put("model", model)
             putJsonArray("input") { texts.forEach { add(it) } }
@@ -95,7 +98,7 @@ class RemoteEmbedder(
         if (sorted.size != texts.size) {
             throw AiException(AiException.Kind.PARSE, "Embedding 数量 ${sorted.size} 与输入 ${texts.size} 不一致")
         }
-        return sorted.map { item ->
+        sorted.map { item ->
             val arr = item["embedding"].asArrayOrNull()
                 ?: throw AiException(AiException.Kind.PARSE, "Embedding 不是浮点数组（请确认 encoding_format=float）")
             FloatArray(arr.size) { i -> arr[i].asDoubleOrNull()?.toFloat() ?: 0f }

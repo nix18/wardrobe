@@ -9,7 +9,9 @@ import io.github.nix18.wardrobe.core.ai.LenientJson
 import io.github.nix18.wardrobe.core.ai.applyAuthHeaders
 import io.github.nix18.wardrobe.core.ai.await
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -65,7 +67,11 @@ class ImageGenClient(
     /** 模型列表（百炼没有统一的列表接口，会抛出 UNSUPPORTED） */
     suspend fun listModels(): List<String> = AiClient(config, http, logger).listModels()
 
-    private suspend fun execute(adapter: ImageFormatAdapter, request: ImageGenRequest): ImageGenResult {
+    /**
+     * 整个请求（含读取响应体、解析 JSON、解码 base64、下载结果图）都放在 IO 线程：
+     * await() 恢复在调用方线程，生图响应有几 MB，在主线程读取会触发 NetworkOnMainThreadException。
+     */
+    private suspend fun execute(adapter: ImageFormatAdapter, request: ImageGenRequest): ImageGenResult = withContext(Dispatchers.IO) {
         val url = EndpointResolver.imageEndpoint(config.baseUrl, config.apiFormat, config.model, request.images.isNotEmpty())
         val httpRequest = Request.Builder()
             .url(url)
@@ -86,7 +92,7 @@ class ImageGenClient(
         val images = parsed.refs.map { resolve(it) }
         val latency = (System.nanoTime() - start) / 1_000_000
         logger.log("完成 ${latency}ms，得到 ${images.size} 张图片")
-        return ImageGenResult(images, parsed.text, latency)
+        ImageGenResult(images, parsed.text, latency)
     }
 
     private suspend fun resolve(ref: ImageRef): GeneratedImage = when (ref) {
