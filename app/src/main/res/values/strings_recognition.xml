@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recog_section_auto">自动化</string>
+    <string name="recog_auto_analyze">添加衣物时自动识别</string>
+    <string name="recog_auto_analyze_desc">选择照片后立即调用 AI 填写标签（批量导入在后台依次识别）</string>
+    <string name="recog_check_dup">新增衣物时提示重复</string>
+    <string name="recog_check_dup_desc">识别完成后在本地向量库中匹配相似衣物，需要时再用 AI 精确比对</string>
+
+    <string name="recog_section_routing">任务分配</string>
+    <string name="recog_routing_desc">可以为不同任务指定不同的服务，例如识图用视觉模型、搜索理解用便宜的文本模型。</string>
+    <string name="recog_use_default">使用默认服务</string>
+    <string name="recog_needs_vision">（需支持图片）</string>
+
+    <string name="recog_section_dedupe">以图查重</string>
+    <string name="recog_dedupe_desc">流程：识别标签 → 向量匹配候选 → 对排名靠前的候选逐一成对交给模型判断。阈值越低候选越多，比对次数越多越准确也越耗费额度。</string>
+    <string name="recog_min_similarity">候选相似度阈值</string>
+    <string name="recog_top_k">向量检索候选数</string>
+    <string name="recog_max_pairs">最多 AI 比对次数</string>
+    <string name="recog_image_weight">图像指纹权重</string>
+    <string name="recog_stop_confidence">高置信度提前结束</string>
+    <string name="recog_verify_single">单个候选也用 AI 确认</string>
+    <string name="recog_verify_single_desc">关闭后只有多个候选时才进行成对比对</string>
+
+    <string name="recog_section_vector">本地向量库</string>
+    <string name="recog_vector_desc">衣物的标签会被转换为向量存放在本机，用于按标签检索与查重候选召回。默认使用离线的哈希向量（免费、无需联网、支持中文同义词与颜色族）；也可以切换为远程 Embedding 模型获得更好的语义检索效果。</string>
+    <string name="recog_pick_provider">请选择</string>
+    <string name="recog_embedding_provider">提供 Embedding 的服务</string>
+    <string name="recog_embedding_provider_hint">复用该服务的地址与密钥，调用 OpenAI 兼容的 /embeddings 接口</string>
+    <string name="recog_embedding_model">Embedding 模型</string>
+    <string name="recog_embedding_dimension">向量维度</string>
+    <string name="recog_probe">自动探测</string>
+    <string name="recog_send_dimensions">在请求中传递 dimensions 参数</string>
+    <string name="recog_apply_hint">修改尚未生效。应用后会用新的向量化方式重建索引。</string>
+    <string name="recog_apply">应用并重建索引</string>
+    <string name="recog_index_stats">当前索引：%1$s（%2$d 维），共 %3$d 条</string>
+    <string name="recog_reindexing">正在重建索引 %1$d / %2$d</string>
+    <string name="recog_reindex_failed">重建索引失败</string>
+    <string name="recog_rebuild">重建索引</string>
+</resources>

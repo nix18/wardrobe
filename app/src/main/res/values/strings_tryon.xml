@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 人体模型列表 -->
+    <string name="body_list_title">人体模型</string>
+    <string name="body_list_hint">试穿时使用的身材数据。可以按身高体重一键推荐三围，再按自己的实际尺寸微调后保存。</string>
+    <string name="body_add">新建人体模型</string>
+    <string name="body_empty_title">还没有人体模型</string>
+    <string name="body_empty_message">新建一个，填写身高、体重即可自动推荐三围</string>
+    <string name="body_default">默认</string>
+    <string name="body_set_default">设为默认</string>
+    <string name="body_summary">%1$s · %2$scm · %3$skg</string>
+    <string name="body_summary_measurements">胸 %1$s / 腰 %2$s / 臀 %3$s · %4$s</string>
+    <string name="body_delete_title">删除“%1$s”？</string>
+    <string name="body_delete_message">使用该模型保存的搭配会改用默认模型。</string>
+
+    <!-- 人体模型编辑 -->
+    <string name="body_edit_title">编辑人体模型</string>
+    <string name="body_new_title">新建人体模型</string>
+    <string name="body_name">名称</string>
+    <string name="body_name_placeholder">我的身材</string>
+    <string name="body_gender">性别</string>
+    <string name="body_section_basic">基本信息</string>
+    <string name="body_section_measurements">身体尺寸（cm）</string>
+    <string name="body_height">身高</string>
+    <string name="body_weight">体重</string>
+    <string name="body_bust">胸围</string>
+    <string name="body_waist">腰围</string>
+    <string name="body_hip">臀围</string>
+    <string name="body_shoulder">肩宽</string>
+    <string name="body_inseam">腿长（内侧）</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_kg">kg</string>
+    <string name="body_recommend">按身高体重推荐尺寸</string>
+    <string name="body_recommend_hint">根据国标号型（GB/T 1335）的标准体按比例推算，可再手动微调</string>
+    <string name="body_recommended">已填入推荐尺寸</string>
+    <string name="body_size_code">号型 %1$s · BMI %2$s（%3$s）</string>
+    <string name="body_as_default">设为默认模型</string>
+    <string name="body_invalid_number">请输入 %1$s～%2$s 之间的数字</string>
+    <string name="body_check_values">请检查标红的数值</string>
+
+    <!-- 试穿页 -->
+    <string name="tryon_title">试穿</string>
+    <string name="tryon_body">人体模型</string>
+    <string name="tryon_manage_bodies">管理人体模型</string>
+    <string name="tryon_edit_body">编辑当前模型</string>
+    <string name="tryon_view_front">正面</string>
+    <string name="tryon_view_side">侧面</string>
+    <string name="tryon_view_back">背面</string>
+    <string name="tryon_auto_rotate">自动旋转</string>
+    <string name="tryon_snapshot">保存截图并分享</string>
+    <string name="tryon_take_off_all">全部脱下</string>
+    <string name="tryon_take_off">不穿</string>
+    <string name="tryon_slot_empty">衣橱里还没有这一类衣物</string>
+    <string name="tryon_no_garments_title">还没有可以试穿的衣物</string>
+    <string name="tryon_no_garments_message">在衣橱里添加衣物后，按类别（上装、下装、连衣裙等）选择即可穿到人体模型上</string>
+    <string name="tryon_go_wardrobe">去衣橱添加</string>
+    <string name="tryon_loading">正在加载 3D 场景…</string>
+    <string name="tryon_webgl_error">3D 场景加载失败：%1$s</string>
+    <string name="tryon_share_title">分享试穿截图</string>
+    <string name="tryon_snapshot_failed">截图保存失败</string>
+    <string name="tryon_wearing">正在试穿 %1$d 件</string>
+</resources>

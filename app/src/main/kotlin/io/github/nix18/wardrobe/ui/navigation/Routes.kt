@@ -1,0 +1,55 @@
+package io.github.nix18.wardrobe.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+/*
+ * 类型安全的导航路由（Navigation Compose 2.8+）。
+ * 参数尽量只传 id，具体数据由目标页的 ViewModel 从仓库读取。
+ */
+
+// 底部导航的四个顶级页面
+@Serializable data object WardrobeRoute
+
+@Serializable data object SearchRoute
+
+@Serializable data class TryOnRoute(val garmentId: String? = null)
+
+@Serializable data object SettingsRoute
+
+// 衣物
+@Serializable data class GarmentDetailRoute(val id: String)
+
+/**
+ * 新建/编辑衣物。
+ * @param imageUris 新建时预先选择的图片（相册/相机/分享）
+ * @param handoffKey 从“以图查重”带过来的识别结果（见 DraftHandoff）
+ */
+@Serializable data class GarmentEditRoute(
+    val id: String? = null,
+    val imageUris: List<String> = emptyList(),
+    val handoffKey: String? = null,
+)
+
+// 人体模型
+@Serializable data object BodyProfilesRoute
+
+@Serializable data class BodyProfileEditRoute(val id: String? = null)
+
+// 设置
+@Serializable data object AiProvidersRoute
+
+@Serializable data class AiProviderEditRoute(val id: String? = null)
+
+@Serializable data object PromptTemplatesRoute
+
+@Serializable data class PromptEditRoute(val family: String, val task: String)
+
+@Serializable data object RecognitionSettingsRoute
+
+@Serializable data class TaxonomyRoute(val kind: String)
+
+@Serializable data object SyncSettingsRoute
+
+@Serializable data object AiLogRoute
+
+@Serializable data object AboutRoute
