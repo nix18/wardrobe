@@ -62,4 +62,15 @@ class ModelTest {
         assertEquals(a.map { it.id }, b.map { it.id })
         assertEquals(a.size, a.map { it.id }.toSet().size)
     }
+
+    @Test
+    fun laterDefaultsArePartOfFreshDefaultsAndLoseToRealEdits() {
+        val fresh = DefaultTaxonomy.all(100).map { it.id }.toSet()
+        val later = DefaultTaxonomy.addedLater(100)
+        assertTrue(later.isNotEmpty())
+        assertTrue(fresh.containsAll(later.map { it.id }))
+        assertTrue(later.any { it.name == "前卫" && it.kind == TaxonomyKind.STYLE })
+        // 补项的修改时间很早，其他设备上的删除或修改在合并时总会胜出
+        assertTrue(later.all { it.updatedAt < 100 })
+    }
 }

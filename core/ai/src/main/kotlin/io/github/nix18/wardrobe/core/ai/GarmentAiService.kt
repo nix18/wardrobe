@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.core.ai
 
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
 import io.github.nix18.wardrobe.core.ai.prompt.PromptVariables
+import io.github.nix18.wardrobe.core.ai.prompt.StyleGuide
 import io.github.nix18.wardrobe.core.ai.prompt.TaxonomyContext
 import io.github.nix18.wardrobe.core.ai.prompt.TemplateRenderer
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
@@ -9,6 +10,7 @@ import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
+import io.github.nix18.wardrobe.core.model.TagDimension
 import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 
@@ -67,7 +69,7 @@ class GarmentAiService(
         val parsed = AnalysisParser.parseAnalysis(completeJson(config, request), image.width, image.height)
         return parsed.copy(
             category = matchOption(parsed.category, context.categories),
-            styles = parsed.styles.mapNotNull { matchOption(it, context.styles) }.distinct(),
+            styles = resolveStyles(parsed.styles, parsed.tags[TagDimension.STYLE], context.styles),
             model = config.model,
         )
     }
@@ -108,7 +110,7 @@ class GarmentAiService(
         val parsed = AnalysisParser.parseQuery(completeJson(config, request))
         return parsed.copy(
             category = matchOption(parsed.category, context.categories),
-            styles = parsed.styles.mapNotNull { matchOption(it, context.styles) }.distinct(),
+            styles = parsed.styles.flatMap { StyleGuide.match(it, context.styles) }.distinct(),
         )
     }
 
@@ -157,6 +159,20 @@ class GarmentAiService(
     }
 
     companion object {
+        /**
+         * 识图结果中的风格：对应到用户的风格，并与模型自己在 tags.style 中的判断保持一致。
+         * 模型有时会从用户列表里硬凑一个（例如前卫设计的衣服被选成“复古”），与 tags.style 不符的选择会被去掉；
+         * tags.style 中能对应到用户风格的词则补上。tags.style 为空（如自定义的旧模板）时只做名称对应。
+         */
+        fun resolveStyles(picked: List<String>, judged: List<String>, userStyles: List<String>): List<String> {
+            val chosen = picked.flatMap { StyleGuide.match(it, userStyles) }.distinct()
+            if (judged.isEmpty()) return chosen.take(MAX_STYLES)
+            val supported = judged.flatMap { StyleGuide.match(it, userStyles) }.distinct()
+            return (chosen.filter { it in supported } + supported).distinct().take(MAX_STYLES)
+        }
+
+        private const val MAX_STYLES = 3
+
         /** 把模型给出的名称匹配到用户的选项（完全相同 > 忽略大小写 > 互相包含） */
         fun matchOption(value: String?, options: List<String>): String? {
             val v = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null

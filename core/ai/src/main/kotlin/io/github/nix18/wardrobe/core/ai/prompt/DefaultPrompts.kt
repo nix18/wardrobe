@@ -57,15 +57,20 @@ object DefaultPrompts {
 【用户的衣物类别】{{categories}}
 【用户的风格列表】{{styles}}
 【试穿类别可选值】{{garment_types}}
+【风格说明】
+{{style_guide}}
 
 字段要求：
 1. name：10~20 字的简短名称，包含颜色、材质或显著特征与品类，例如“藏青色羊毛双排扣大衣”。
 2. category：从【用户的衣物类别】中选出最匹配的一项并原样输出；都不合适时输出 null。
-3. styles：从【用户的风格列表】中选出 0~3 项并原样输出。
-4. garment_type：从【试穿类别可选值】中选一个英文值。
-5. tags：多维标签对象，键为下列英文维度名，值为字符串数组；优先使用列出的常用词；看不出来的维度输出空数组 []；不要臆测品牌：
+3. garment_type：从【试穿类别可选值】中选一个英文值。
+4. tags：多维标签对象，键为下列英文维度名，值为字符串数组；优先使用列出的常用词；看不出来的维度输出空数组 []；不要臆测品牌：
 {{dimensions}}
-6. description：一句话描述能区分相似单品的关键特征（颜色深浅、图案内容与位置、Logo、纽扣数量、特殊工艺等）。
+   其中 style（风格）只根据图中可见的设计特征判断（剪裁廓形、结构、图案、细节、面料），对照【风格说明】填 1~3 个最贴切的词；
+   不要只凭颜色深浅、照片滤镜或背景下结论；常用词都不贴切时，可以用其他准确的风格词。
+5. description：一句话描述能区分相似单品的关键特征（颜色深浅、图案内容与位置、Logo、纽扣数量、特殊工艺等）。
+6. styles：从【用户的风格列表】中挑出与 tags.style 一致（同一个词或同义）的项并原样输出，最多 3 项；
+   只选明确符合的，没有就输出 []，不要为了凑数选不贴切的风格。
 7. bbox：衣物在图中的位置 [x_min, y_min, x_max, y_max]，取 0~1 之间的小数（相对图片宽、高）。
 {{hint}}
 输出示例（仅示意格式，请根据图片填写真实内容）：
@@ -79,15 +84,18 @@ Your reply is parsed by a program: output exactly one valid JSON object, with no
 User categories: {{categories}}
 User styles: {{styles}}
 Try-on garment types: {{garment_types}}
+Style guide (Chinese style terms and what they mean):
+{{style_guide}}
 
 Field requirements:
 1. name: a short name in Simplified Chinese (10-20 characters) combining colour, material/feature and garment kind, e.g. "藏青色羊毛双排扣大衣".
 2. category: copy exactly one item from "User categories", or null if none fits.
-3. styles: copy 0-3 items from "User styles".
-4. garment_type: one English value from "Try-on garment types".
-5. tags: an object whose keys are the dimension keys below and whose values are arrays of short Simplified Chinese terms. Prefer the listed vocabulary, use [] when a dimension cannot be determined, and never guess a brand:
+3. garment_type: one English value from "Try-on garment types".
+4. tags: an object whose keys are the dimension keys below and whose values are arrays of short Simplified Chinese terms. Prefer the listed vocabulary, use [] when a dimension cannot be determined, and never guess a brand:
 {{dimensions}}
-6. description: one Simplified Chinese sentence with the details that distinguish this item from similar ones (shade, print content and position, logo, number of buttons, special craftsmanship...).
+   For tags.style, judge only from visible design features (cut and silhouette, construction, print, details, fabric) using the style guide, and give 1-3 terms that fit best. Do not decide from how dark the colours are, a photo filter or the background. If no listed term fits, use another precise style term.
+5. description: one Simplified Chinese sentence with the details that distinguish this item from similar ones (shade, print content and position, logo, number of buttons, special craftsmanship...).
+6. styles: copy at most 3 items from "User styles" that agree with tags.style (same term or a synonym). Only include clear matches; output [] if none fits rather than picking a loosely related style.
 7. bbox: the garment's bounding box [x_min, y_min, x_max, y_max] as decimals between 0 and 1, relative to image width and height.
 {{hint}}
 Format example (fill in real values from the image):
@@ -104,6 +112,10 @@ Identify the main garment in the image (only the most prominent one if several a
 <user_styles>{{styles}}</user_styles>
 <garment_types>{{garment_types}}</garment_types>
 
+<style_guide>
+{{style_guide}}
+</style_guide>
+
 <tag_dimensions>
 {{dimensions}}
 </tag_dimensions>
@@ -112,9 +124,10 @@ Identify the main garment in the image (only the most prominent one if several a
 - Write every text value in Simplified Chinese; garment_type stays in English.
 - name: 10-20 characters, colour + material/feature + kind, e.g. "藏青色羊毛双排扣大衣".
 - category: exactly one entry copied from user_categories, or null.
-- styles: 0-3 entries copied from user_styles.
 - tags: an object keyed by the dimension keys above; each value is an array of short terms that prefers the listed vocabulary; [] when unknown; never guess a brand.
+- tags.style: judge only from visible design features (cut and silhouette, construction, print, details, fabric) against style_guide; 1-3 best-fitting terms. Never decide from dark colours, a photo filter or the background. If no listed term fits, use another precise style term.
 - description: one sentence with the details that distinguish this item from similar ones.
+- styles: at most 3 entries copied from user_styles that agree with tags.style (same term or a synonym). Only clear matches; [] if none fits rather than a loosely related style.
 - bbox: [x_min, y_min, x_max, y_max] as decimals in 0-1 relative to the image size.
 </rules>
 {{hint}}
@@ -126,10 +139,12 @@ Identify the main garment in the image (only the most prominent one if several a
 
     private const val SIMPLE_ANALYZE_USER = """看图识别最主要的那件衣物，输出 json。
 可选类别（category 只能选其一）：{{categories}}
-可选风格（styles 选 0~3 个）：{{styles}}
 可选版型（garment_type 选一个）：{{garment_types}}
 tags 的每个维度都是字符串数组，不确定就写 []：
 {{dimensions}}
+风格说明（tags.style 只看款式设计判断，不看颜色深浅和滤镜）：
+{{style_guide}}
+可选风格（styles 只能从这里选，必须和 tags.style 一致，最多 3 个，没有合适的就写 []）：{{styles}}
 {{hint}}
 格式示例：
 {{json_example}}"""

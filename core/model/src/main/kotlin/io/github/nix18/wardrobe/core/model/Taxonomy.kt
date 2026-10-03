@@ -47,6 +47,16 @@ object DefaultTaxonomy {
         Seed("cat-home", "内衣家居", GarmentType.NONE),
     )
 
+    /** 后续版本新增的默认风格：新安装直接写入；已有数据的设备通过 [addedLater] 补上一次（需声明在 styles 之前） */
+    private val addedStyles = listOf(
+        Seed("style-avantgarde", "前卫"),
+        Seed("style-dark", "暗黑"),
+        Seed("style-techwear", "机能"),
+        Seed("style-neutral", "中性"),
+        Seed("style-japanese", "日系"),
+        Seed("style-french", "法式"),
+    )
+
     private val styles = listOf(
         Seed("style-casual", "休闲"),
         Seed("style-commute", "通勤"),
@@ -60,7 +70,7 @@ object DefaultTaxonomy {
         Seed("style-business", "商务"),
         Seed("style-outdoor", "户外"),
         Seed("style-vacation", "度假"),
-    )
+    ) + addedStyles
 
     private val locations = listOf(
         Seed("loc-wardrobe-hang", "衣柜·挂衣区"),
@@ -74,6 +84,15 @@ object DefaultTaxonomy {
         categories.toItems(TaxonomyKind.CATEGORY, now) +
             styles.toItems(TaxonomyKind.STYLE, now) +
             locations.toItems(TaxonomyKind.LOCATION, now)
+
+    /**
+     * 已有数据的设备需要补充的默认项（调用方跳过 id 已存在——包括用户删过——或已有同名项的）。
+     * 修改时间取一个很早的固定值：任何设备上的真实修改（包括删除）在同步合并时都会胜出，补项不会把用户删掉的项“复活”。
+     */
+    fun addedLater(now: Long): List<TaxonomyItem> =
+        addedStyles.toItems(TaxonomyKind.STYLE, now).map { it.copy(updatedAt = SEEDED_AT) }
+
+    private const val SEEDED_AT = 1L
 
     private fun List<Seed>.toItems(kind: TaxonomyKind, now: Long) = mapIndexed { index, seed ->
         TaxonomyItem(

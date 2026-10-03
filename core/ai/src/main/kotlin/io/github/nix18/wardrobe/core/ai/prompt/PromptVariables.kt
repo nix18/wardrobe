@@ -16,6 +16,7 @@ object PromptVariables {
 
     const val CATEGORIES = "categories"
     const val STYLES = "styles"
+    const val STYLE_GUIDE = "style_guide"
     const val DIMENSIONS = "dimensions"
     const val GARMENT_TYPES = "garment_types"
     const val JSON_EXAMPLE = "json_example"
@@ -29,6 +30,7 @@ object PromptVariables {
         AiTask.ANALYZE to listOf(
             CATEGORIES to "用户的衣物类别列表（顿号分隔）",
             STYLES to "用户的风格列表",
+            STYLE_GUIDE to "风格说明：用户的风格与常用风格词及其定义（多行）",
             DIMENSIONS to "标签维度及常用词（多行）",
             GARMENT_TYPES to "试穿类别可选值",
             JSON_EXAMPLE to "输出 JSON 示例",
@@ -49,6 +51,7 @@ object PromptVariables {
     fun forAnalyze(context: TaxonomyContext, hint: String?): Map<String, String> = mapOf(
         CATEGORIES to context.categories.joinOrNone(),
         STYLES to context.styles.joinOrNone(),
+        STYLE_GUIDE to StyleGuide.promptBlock(context.styles),
         DIMENSIONS to dimensionsBlock(),
         GARMENT_TYPES to garmentTypes(),
         JSON_EXAMPLE to JSON_EXAMPLE_TEXT,
@@ -96,7 +99,6 @@ object PromptVariables {
         {
           "name": "白色纯棉圆领短袖T恤",
           "category": "上衣",
-          "styles": ["休闲", "简约"],
           "garment_type": "TOP",
           "tags": {
             "category": ["T恤"],
@@ -116,6 +118,7 @@ object PromptVariables {
             "keywords": ["基础款"]
           },
           "description": "纯白色短袖圆领T恤，胸前无图案，下摆平直，领口为罗纹包边。",
+          "styles": ["休闲", "简约"],
           "bbox": [0.12, 0.08, 0.88, 0.95]
         }
     """.trimIndent()

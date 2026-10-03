@@ -4,6 +4,7 @@ import io.github.nix18.wardrobe.core.ai.prompt.DefaultPrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptOverrides
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
 import io.github.nix18.wardrobe.core.ai.prompt.PromptVariables
+import io.github.nix18.wardrobe.core.ai.prompt.StyleGuide
 import io.github.nix18.wardrobe.core.ai.prompt.TaxonomyContext
 import io.github.nix18.wardrobe.core.ai.prompt.TemplateRenderer
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
@@ -92,6 +93,51 @@ class GarmentAiServiceTest {
         val userText = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
         assertTrue(userText.contains("上衣、外套、裤装"))
         assertTrue(userText.contains("相对坐标"), "Qwen 家族应附带 bbox 坐标说明")
+    }
+
+    @Test
+    fun analyze_dropsStylesThatContradictTheModelsOwnStyleJudgement() = runTest {
+        server.enqueue(
+            reply(
+                """{"name":"黑色不对称解构外套","category":"外套","styles":["复古"],"garment_type":"OUTERWEAR",
+                 "tags":{"style":["前卫","解构"]},"description":"左右不对称下摆"}""",
+            ),
+        )
+        val styles = listOf("休闲", "复古", "前卫", "街头")
+        val analysis = service().analyze(config(), image, context.copy(styles = styles))
+        assertEquals(listOf("前卫"), analysis.styles)
+
+        // 提示词带有风格说明，并把复古与前卫区分开
+        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val userText = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue(userText.contains("不等于复古"))
+        assertTrue(userText.contains("前卫："))
+    }
+
+    @Test
+    fun resolveStyles() {
+        val user = listOf("休闲", "简约", "复古", "前卫", "我的通勤风")
+        // 与 tags.style 不符的选择被去掉，tags.style 中能对应上的补上
+        assertEquals(listOf("前卫"), GarmentAiService.resolveStyles(listOf("复古"), listOf("先锋设计"), user))
+        assertEquals(listOf("复古", "休闲"), GarmentAiService.resolveStyles(listOf("复古"), listOf("vintage", "日常休闲"), user))
+        // 同义词：极简 → 简约
+        assertEquals(listOf("简约"), GarmentAiService.resolveStyles(listOf("简约"), listOf("极简"), user))
+        // tags.style 为空（自定义旧模板）时只做名称对应
+        assertEquals(listOf("休闲", "复古"), GarmentAiService.resolveStyles(listOf("休闲风", "复古", "不存在"), emptyList(), user))
+        // 用户自定义的风格名也能对应
+        assertEquals(listOf("我的通勤风"), GarmentAiService.resolveStyles(listOf("我的通勤风"), listOf("我的通勤风"), user))
+        // 都对应不上时输出空，而不是硬凑
+        assertEquals(emptyList(), GarmentAiService.resolveStyles(listOf("复古"), listOf("暗黑"), user))
+        // 最多 3 个
+        assertEquals(3, GarmentAiService.resolveStyles(emptyList(), listOf("休闲", "简约", "复古", "前卫"), user).size)
+    }
+
+    @Test
+    fun styleGuideListsUserStylesWithDefinitions() {
+        val block = StyleGuide.promptBlock(listOf("复古", "我的自定义风格"))
+        assertTrue(block.lines().any { it.contains("复古：") })
+        assertTrue(block.lines().any { it.trim() == "- 我的自定义风格" })
+        assertTrue(block.contains("前卫："), "常用风格词也带定义，便于模型判断")
     }
 
     @Test

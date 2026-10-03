@@ -105,6 +105,18 @@ class TaxonomyRepository @Inject constructor(
     suspend fun seedDefaultsIfEmpty() {
         if (dao.countAll() == 0) {
             dao.upsertAll(DefaultTaxonomy.all(System.currentTimeMillis()).map { it.toEntity() })
+            return
         }
+        // 已有数据：补上后续版本新增的默认项（用户删过或已有同名项的不补）
+        val active = dao.getAll()
+        val missing = DefaultTaxonomy.addedLater(System.currentTimeMillis()).filter { item ->
+            dao.get(item.id) == null && active.none { it.kind == item.kind && it.name == item.name }
+        }
+        if (missing.isEmpty()) return
+        val next = missing.groupBy { it.kind }.flatMap { (kind, items) ->
+            val start = dao.maxSortOrder(kind) + 1
+            items.mapIndexed { i, item -> item.copy(sortOrder = start + i) }
+        }
+        dao.upsertAll(next.map { it.toEntity() })
     }
 }
