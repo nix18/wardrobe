@@ -241,7 +241,7 @@ fun TextInputDialog(
 fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.extraColors.card,
     ) {
         Column(content = content)
@@ -302,7 +302,7 @@ fun NoticeCard(
     }
     val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
     val iconTint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.extraColors.brand
-    Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(icon, null, tint = iconTint, size = 18.dp)
             Spacer(Modifier.width(8.dp))

@@ -182,6 +182,12 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
   深色底 #0E0E10、卡片与顶栏 #1A191E、输入框与分隔 #2A292E，文字 #DCDCDE / #9B9B9D / #6D6C71。
 - 图标全部是本项目绘制的线性图标（24 网格、描边 1.7、圆头圆角），包括衣架、人台、衣柜等主题图标和
   每种试穿版型的类别图标（`categoryIcon()`：先看类别的试穿版型，再按名称关键字猜）。
+- 二级页面统一为浅灰画布 + 白色 16dp 圆角分组卡片（参考同类应用“编辑资料”页），顶栏与画布同色（深色模式为卡片色）：
+  `components/Form.kt` 的 `FormCard` 里，`AppTextField` / `SelectField` / `SegmentedChoice` 自动改为“灰色标签 + 内容”的行样式，
+  另有 `FormValueRow`（值 + 箭头）、`FormSwitchRow`、`FormBlock`（自由内容）；列表页用 `Modifier.cardGroupItem` 把各项拼成一张卡片，
+  主操作放在底部的整行红色胶囊按钮（`BottomActionBar`），不用悬浮按钮。
+- 弹窗（`components/Dialogs.kt`）：确认类用 `AppDialog`（标题居中、细线分隔的“取消 | 确定”）；选择类与“更多”菜单用底部的
+  `ActionSheet`（选项居中、选中项品牌红、底部隔开的“取消”）；表单类弹层用 `AppBottomSheet`（标题居中、右上角关闭）。
 - “我的”页参考同类应用个人主页：顶部为最近几件衣物封面的模糊拼贴（Android 12 以下只压暗），
   上面是头像、统计、标签与快捷卡片；状态栏图标颜色随页面切换（`SystemBarIcons`）。
 - 界面截图：`app/src/test/.../ui/screenshots/ScreenshotTest.kt` 用 Robolectric 以示例数据渲染衣柜（浅色 / 深色）、详情、搜索、试穿、「我的」，
