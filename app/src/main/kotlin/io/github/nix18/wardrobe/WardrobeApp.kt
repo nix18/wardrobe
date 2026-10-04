@@ -4,12 +4,16 @@ import android.app.Application
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.crossfade
 import dagger.hilt.android.HiltAndroidApp
 import io.github.nix18.wardrobe.data.AppInitializer
 import javax.inject.Inject
 
 @HiltAndroidApp
-class WardrobeApp : Application(), Configuration.Provider {
+class WardrobeApp : Application(), Configuration.Provider, SingletonImageLoader.Factory {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -20,6 +24,12 @@ class WardrobeApp : Application(), Configuration.Provider {
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
+            .build()
+
+    /** 图片首次从文件解码时淡入（150ms）；命中内存缓存时直接显示，返回上一页不会再闪一次 */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .crossfade(150)
             .build()
 
     override fun onCreate() {
