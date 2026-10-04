@@ -4,17 +4,26 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,7 +45,9 @@ import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.data.search.SearchResult
 import io.github.nix18.wardrobe.data.settings.ThemeMode
+import io.github.nix18.wardrobe.ui.AddGarmentOptions
 import io.github.nix18.wardrobe.ui.BottomBar
+import io.github.nix18.wardrobe.ui.DrawerContent
 import io.github.nix18.wardrobe.ui.TopLevelDestination
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TextTabs
@@ -45,6 +56,7 @@ import io.github.nix18.wardrobe.ui.garment.GarmentDetailContent
 import io.github.nix18.wardrobe.ui.search.SearchActions
 import io.github.nix18.wardrobe.ui.search.SearchUiState
 import io.github.nix18.wardrobe.ui.search.TagSearchBody
+import io.github.nix18.wardrobe.ui.settings.MeActions
 import io.github.nix18.wardrobe.ui.settings.MeContent
 import io.github.nix18.wardrobe.ui.settings.SettingsOverview
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
@@ -113,8 +125,42 @@ class ScreenshotTest {
     }
 
     @Test
-    fun me() = shoot("me", ThemeMode.LIGHT) {
-        Scaffold(bottomBar = { BottomBar(TopLevelDestination.SETTINGS, onSelect = {}, onAdd = {}) }) { padding ->
+    fun me() = shoot("me", ThemeMode.LIGHT) { MeHome() }
+
+    @Test
+    fun meDark() = shoot("me-dark", ThemeMode.DARK) { MeHome() }
+
+    @Test
+    fun drawer() = shoot("drawer", ThemeMode.LIGHT) { DrawerOverHome() }
+
+    @Test
+    fun drawerDark() = shoot("drawer-dark", ThemeMode.DARK) { DrawerOverHome() }
+
+    @Test
+    fun addSheet() = shoot("add-sheet", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            WardrobeHome()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(top = 22.dp)) {
+                    AddGarmentOptions(onCamera = {}, onGallery = {}, onBatch = {}, onDismiss = {})
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun MeHome() {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                BottomBar(TopLevelDestination.SETTINGS, onSelect = {}, onAdd = {}, badges = mapOf(TopLevelDestination.SETTINGS to 2))
+            },
+        ) { padding ->
             Box(Modifier.padding(padding)) {
                 MeContent(
                     state = SettingsOverview(
@@ -128,11 +174,21 @@ class ScreenshotTest {
                         garmentCount = 128,
                         favoriteCount = 36,
                         outfitCount = 12,
+                        recentCovers = listOf("thumbs/coat.jpg", "thumbs/dress.jpg", "thumbs/shirt.jpg"),
                     ),
-                    onNavigate = {},
-                    onTheme = {},
-                    onDynamicColor = {},
+                    actions = MeActions(),
                 )
+            }
+        }
+    }
+
+    @Composable
+    private fun DrawerOverHome() {
+        Box(Modifier.fillMaxSize()) {
+            WardrobeHome()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.width(300.dp).fillMaxHeight()) {
+                DrawerContent(taskCount = 2, onEntry = {})
             }
         }
     }
@@ -206,7 +262,10 @@ class ScreenshotTest {
 
     @Composable
     private fun WardrobeHome() {
-        Scaffold(bottomBar = { BottomBar(TopLevelDestination.WARDROBE, onSelect = {}, onAdd = {}) }) { padding ->
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = { BottomBar(TopLevelDestination.WARDROBE, onSelect = {}, onAdd = {}, badges = mapOf(TopLevelDestination.SETTINGS to 2)) },
+        ) { padding ->
             Box(Modifier.padding(padding)) {
                 WardrobeContent(
                     state = WardrobeUiState(

@@ -72,6 +72,7 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SectionCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -178,7 +179,7 @@ internal fun TryOnContent(state: TryOnUiState, snackbar: SnackbarHostState, acti
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 actions = {
                     IconButton(onClick = actions.onManageModels) {
-                        AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))
+                        AppIcon(R.drawable.ic_mannequin, stringResource(R.string.tryon_manage_models))
                     }
                 },
             )
@@ -274,7 +275,7 @@ internal fun TryOnContent(state: TryOnUiState, snackbar: SnackbarHostState, acti
                         enabled = state.canGenerate,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 46.dp),
                     ) {
-                        AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
+                        AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.tryon_generate))
                     }
@@ -565,7 +566,7 @@ private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier 
     val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
     Column(
         modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(FeedCardShape)
             .background(MaterialTheme.extraColors.card)
             .clickable(onClick = onClick),
     ) {

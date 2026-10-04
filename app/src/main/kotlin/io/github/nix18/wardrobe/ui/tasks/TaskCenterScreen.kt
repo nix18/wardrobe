@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -35,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -44,12 +48,12 @@ import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.data.tasks.AnalysisTask
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.BackButton
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
-import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterTab
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
@@ -70,11 +74,16 @@ fun TaskCenterScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tab by viewModel.tab.collectAsStateWithLifecycle()
+    val title = stringResource(R.string.tasks_title)
     Scaffold(
         topBar = {
-            Column {
-                SubPageTopBar(stringResource(R.string.tasks_title), onBack)
-                Surface(color = MaterialTheme.colorScheme.surface) {
+            // 与同类应用“群聊”页一致：返回箭头 + 居中的二级标签页，不另设标题行
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BackButton(onBack)
                     TextTabs(
                         titles = listOf(
                             tabLabel(R.string.tasks_tab_analysis, state.analysis.size),
@@ -82,9 +91,10 @@ fun TaskCenterScreen(
                         ),
                         selected = tab,
                         onSelect = viewModel::selectTab,
-                        fontSize = 15,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                        fontSize = 16,
+                        modifier = Modifier.weight(1f).semantics { paneTitle = title },
                     )
+                    Spacer(Modifier.width(48.dp))
                 }
             }
         },

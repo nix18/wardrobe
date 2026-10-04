@@ -66,6 +66,7 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.PillSearchField
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
+import io.github.nix18.wardrobe.ui.components.categoryIcon
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.garment.DuplicateCandidateUi
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -76,8 +77,9 @@ fun SearchScreen(
     onOpenGarment: (String) -> Unit,
     onCreateFromImage: (uri: String, handoffKey: String?) -> Unit,
     onOpenAiSettings: () -> Unit,
+    initialTab: Int = 0,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -175,7 +177,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                             if (state.interpreting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             if (state.aiConfigured && state.text.isNotBlank() && !state.interpreting) {
                                 IconButton(onClick = actions.onInterpret) {
-                                    AppIcon(R.drawable.ic_auto_awesome, stringResource(R.string.search_ai_understand), tint = MaterialTheme.extraColors.brand, size = 20.dp)
+                                    AppIcon(R.drawable.ic_sparkle, stringResource(R.string.search_ai_understand), tint = MaterialTheme.extraColors.brand, size = 20.dp)
                                 }
                             }
                             if (state.hasCriteria) {
@@ -296,6 +298,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                         garment = result.garment,
                         subtitle = subtitle,
                         onClick = { actions.onOpenGarment(result.garment.id) },
+                        icon = categoryIcon(state.taxonomy.item(result.garment.categoryIds.firstOrNull())),
                     )
                 }
             }

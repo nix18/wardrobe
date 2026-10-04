@@ -26,20 +26,49 @@ data class ExtraColors(
     val imageLabel: Color,
     /** 信息流卡片（浅色为白色，叠在浅灰画布上） */
     val card: Color,
+    /** 顶部文字标签页未选中的文字 */
+    val tabInactive: Color,
+    /** 底栏背景、未选中文字与顶部分隔线（深色模式不画分隔线） */
+    val navBar: Color,
+    val navInactive: Color,
+    val navDivider: Color,
+    /** 彩色图标底块（添加弹层等）：浅色底 + 图标色 */
+    val tileRed: Tile,
+    val tileBlue: Tile,
+    val tileGreen: Tile,
 )
+
+@Immutable
+data class Tile(val container: Color, val content: Color)
+
+/* 深色取自同类应用深色模式截图：底色 #0E0E10，卡片与顶栏 #1A191E，输入框与分隔 #2A292E，文字 #DCDCDC / #9B9B9D / #6D6C71 */
 
 internal val LightExtraColors = ExtraColors(
     brand = Color(0xFFFF2442),
     link = Color(0xFF13386C),
     imageLabel = Color(0x73000000),
     card = Color(0xFFFFFFFF),
+    tabInactive = Color(0xFF999999),
+    navBar = Color(0xFFFFFFFF),
+    navInactive = Color(0xFF999999),
+    navDivider = Color(0xFFEEEEEE),
+    tileRed = Tile(Color(0xFFFFEEF0), Color(0xFFFF2442)),
+    tileBlue = Tile(Color(0xFFEBF2FF), Color(0xFF3B7CF5)),
+    tileGreen = Tile(Color(0xFFE8F7EF), Color(0xFF1FA463)),
 )
 
 internal val DarkExtraColors = ExtraColors(
-    brand = Color(0xFFFF2442),
+    brand = Color(0xFFEB3F4B),
     link = Color(0xFF8DB4E8),
     imageLabel = Color(0x8C000000),
-    card = Color(0xFF1C1C1E),
+    card = Color(0xFF1A191E),
+    tabInactive = Color(0xFFA9A9AC),
+    navBar = Color(0xFF000000),
+    navInactive = Color(0xFF6D6C71),
+    navDivider = Color(0x00000000),
+    tileRed = Tile(Color(0xFF302529), Color(0xFFF07077)),
+    tileBlue = Tile(Color(0xFF212936), Color(0xFF5B95F5)),
+    tileGreen = Tile(Color(0xFF252F30), Color(0xFF5CCB94)),
 )
 
 val LocalExtraColors = staticCompositionLocalOf { LightExtraColors }
@@ -90,38 +119,38 @@ internal val DarkColors = darkColorScheme(
     // 深色下文字链接对比度 4.8:1，按钮白字 3.9:1（粗体按钮文字）
     primary = Color(0xFFF2384F),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF3D1218),
-    onPrimaryContainer = Color(0xFFFFB3BC),
+    primaryContainer = Color(0xFF3A1A20),
+    onPrimaryContainer = Color(0xFFFF9AA6),
     inversePrimary = Color(0xFFE6203A),
-    secondary = Color(0xFFE6E6E6),
-    onSecondary = Color(0xFF1C1C1E),
-    secondaryContainer = Color(0xFF2A2A2C),
-    onSecondaryContainer = Color(0xFFE6E6E6),
+    secondary = Color(0xFFDCDCDE),
+    onSecondary = Color(0xFF1A191E),
+    secondaryContainer = Color(0xFF2A292E),
+    onSecondaryContainer = Color(0xFFDCDCDE),
     tertiary = Color(0xFF8DB4E8),
     onTertiary = Color(0xFF0B1F3A),
     tertiaryContainer = Color(0xFF1B2A40),
     onTertiaryContainer = Color(0xFFC6DBF5),
-    background = Color(0xFF0F0F0F),
-    onBackground = Color(0xFFE6E6E6),
-    surface = Color(0xFF1C1C1E),
-    onSurface = Color(0xFFE6E6E6),
-    surfaceVariant = Color(0xFF2A2A2C),
-    onSurfaceVariant = Color(0xFFABABAB),
+    background = Color(0xFF0E0E10),
+    onBackground = Color(0xFFDCDCDE),
+    surface = Color(0xFF1A191E),
+    onSurface = Color(0xFFDCDCDE),
+    surfaceVariant = Color(0xFF2A292E),
+    onSurfaceVariant = Color(0xFF9B9B9D),
     surfaceTint = Color(0x00000000),
-    inverseSurface = Color(0xFFE6E6E6),
-    inverseOnSurface = Color(0xFF1C1C1E),
+    inverseSurface = Color(0xFFDCDCDE),
+    inverseOnSurface = Color(0xFF1A191E),
     error = Color(0xFFFF6B5E),
     onError = Color(0xFF3B0907),
     errorContainer = Color(0xFF3D1514),
     onErrorContainer = Color(0xFFFFB4AB),
-    outline = Color(0xFF8A8A8A),
-    outlineVariant = Color(0xFF2C2C2E),
+    outline = Color(0xFF6D6C71),
+    outlineVariant = Color(0xFF2A292E),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF2A2A2C),
-    surfaceDim = Color(0xFF0F0F0F),
-    surfaceContainerLowest = Color(0xFF141414),
-    surfaceContainerLow = Color(0xFF1C1C1E),
-    surfaceContainer = Color(0xFF1C1C1E),
-    surfaceContainerHigh = Color(0xFF242426),
-    surfaceContainerHighest = Color(0xFF2A2A2C),
+    surfaceBright = Color(0xFF2A292E),
+    surfaceDim = Color(0xFF0E0E10),
+    surfaceContainerLowest = Color(0xFF0E0E10),
+    surfaceContainerLow = Color(0xFF1A191E),
+    surfaceContainer = Color(0xFF1A191E),
+    surfaceContainerHigh = Color(0xFF232228),
+    surfaceContainerHighest = Color(0xFF2A292E),
 )

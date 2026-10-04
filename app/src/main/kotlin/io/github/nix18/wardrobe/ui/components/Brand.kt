@@ -61,17 +61,18 @@ fun TextTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     centered: Boolean = true,
-    fontSize: Int = 16,
+    fontSize: Int = 17,
 ) {
+    // 间距、指示条尺寸按同类应用首页“发现 / 南通”量取：两个标签相隔约 40dp，指示条约 28 × 2.5dp
     Row(
         modifier = modifier,
-        horizontalArrangement = if (centered) Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(20.dp),
+        horizontalArrangement = if (centered) Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         titles.forEachIndexed { index, title ->
             val on = index == selected
             val color by animateColorAsState(
-                if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.extraColors.tabInactive,
                 label = "tab",
             )
             Column(
@@ -90,10 +91,10 @@ fun TextTabs(
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
                 Box(
                     Modifier
-                        .size(width = 18.dp, height = 3.dp)
+                        .size(width = 28.dp, height = 2.5.dp)
                         .clip(CircleShape)
                         .background(if (on) MaterialTheme.extraColors.brand else Color.Transparent),
                 )
@@ -102,7 +103,7 @@ fun TextTabs(
     }
 }
 
-/** 频道栏：横向滚动的文字分类，选中项加粗变深（同类应用首页“推荐 / 穿搭 / 美食…”） */
+/** 频道栏：横向滚动的文字分类，选中项加粗、稍大并变深（同类应用“推荐 / 穿搭 / 运动…”） */
 @Composable
 fun ChannelTabs(
     items: List<String>,
@@ -135,9 +136,9 @@ fun ChannelTabs(
             ) {
                 Text(
                     item,
-                    fontSize = 15.sp,
+                    fontSize = if (on) 16.sp else 15.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.extraColors.tabInactive,
                     maxLines = 1,
                 )
             }

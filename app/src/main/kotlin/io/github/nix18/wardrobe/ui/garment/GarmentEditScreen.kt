@@ -383,7 +383,7 @@ private fun AiCard(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSet
     if (!state.aiConfigured) {
         NoticeCard(
             text = stringResource(R.string.edit_ai_not_configured),
-            icon = R.drawable.ic_auto_awesome,
+            icon = R.drawable.ic_sparkle,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.edit_ai_setup)) } },
         )
@@ -397,7 +397,7 @@ private fun AiCard(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSet
             when (state.analysis) {
                 AnalysisUiState.Running -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 is AnalysisUiState.Failed -> AppIcon(R.drawable.ic_error, null, tint = MaterialTheme.colorScheme.error, size = 20.dp)
-                else -> AppIcon(R.drawable.ic_auto_awesome, null, size = 20.dp)
+                else -> AppIcon(R.drawable.ic_sparkle, null, size = 20.dp)
             }
             Spacer(Modifier.width(12.dp))
             Text(

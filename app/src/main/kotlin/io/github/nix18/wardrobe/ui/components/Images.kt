@@ -38,7 +38,7 @@ fun LocalImage(
     val context = LocalContext.current
     if (relativePath == null) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            AppIcon(R.drawable.ic_checkroom, null, tint = MaterialTheme.colorScheme.outline, size = 32.dp)
+            AppIcon(R.drawable.ic_hanger, null, tint = MaterialTheme.colorScheme.outline, size = 32.dp)
         }
         return
     }

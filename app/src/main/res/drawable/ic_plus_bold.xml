@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 加号（底栏中间的添加按钮） -->
+<!-- 小衣柜线性图标（24 网格，描边 1.7，圆头圆角） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M12,5v14M5,12h14"
-        android:strokeWidth="2.4"
+        android:pathData="M12,6V18M6,12H18"
         android:strokeColor="#FF000000"
-        android:strokeLineCap="round" />
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

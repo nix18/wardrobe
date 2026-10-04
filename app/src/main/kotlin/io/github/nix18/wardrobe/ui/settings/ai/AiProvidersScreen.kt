@@ -96,7 +96,7 @@ fun AiProvidersScreen(
     ) { padding ->
         if (!state.loading && state.providers.isEmpty()) {
             EmptyState(
-                icon = R.drawable.ic_smart_toy,
+                icon = R.drawable.ic_ai,
                 title = stringResource(R.string.provider_empty_title),
                 message = stringResource(R.string.provider_empty_message),
                 modifier = Modifier.padding(padding),

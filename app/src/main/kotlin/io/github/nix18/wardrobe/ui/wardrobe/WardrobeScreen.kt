@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.ui.wardrobe
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,8 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
@@ -57,6 +61,7 @@ import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
+import io.github.nix18.wardrobe.ui.components.categoryIcon
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
@@ -72,6 +77,7 @@ fun WardrobeScreen(
     onOpenSearch: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenDrawer: () -> Unit,
     viewModel: WardrobeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -98,6 +104,7 @@ fun WardrobeScreen(
             onOpenSearch = onOpenSearch,
             onOpenAiSettings = onOpenAiSettings,
             onOpenTasks = onOpenTasks,
+            onOpenDrawer = onOpenDrawer,
             onFavoritesOnly = viewModel::setFavoritesOnly,
             onCategory = viewModel::selectCategory,
             onSort = viewModel::setSort,
@@ -116,6 +123,7 @@ internal class WardrobeActions(
     val onOpenSearch: () -> Unit = {},
     val onOpenAiSettings: () -> Unit = {},
     val onOpenTasks: () -> Unit = {},
+    val onOpenDrawer: () -> Unit = {},
     val onFavoritesOnly: (Boolean) -> Unit = {},
     val onCategory: (String?) -> Unit = {},
     val onSort: (WardrobeSort) -> Unit = {},
@@ -142,6 +150,7 @@ internal fun WardrobeContent(
         topBar = {
             WardrobeHeader(
                 state = state,
+                onMenu = actions.onOpenDrawer,
                 onFilters = { showFilters = true },
                 onSearch = actions.onOpenSearch,
                 onFavoritesOnly = actions.onFavoritesOnly,
@@ -175,7 +184,7 @@ internal fun WardrobeContent(
             if (state.pendingAnalysis > 0) {
                 NoticeCard(
                     text = stringResource(R.string.wardrobe_pending_analysis, state.pendingAnalysis),
-                    icon = R.drawable.ic_auto_awesome,
+                    icon = R.drawable.ic_sparkle,
                     onCanvas = true,
                     modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp),
                     action = { TextButton(onClick = actions.onOpenTasks) { Text(stringResource(R.string.tasks_view)) } },
@@ -198,7 +207,7 @@ internal fun WardrobeContent(
             when {
                 state.loading -> LoadingBox()
                 state.totalCount == 0 -> EmptyState(
-                    icon = R.drawable.ic_checkroom,
+                    icon = R.drawable.ic_hanger,
                     title = stringResource(R.string.wardrobe_empty_title),
                     message = stringResource(
                         if (state.aiConfigured) R.string.wardrobe_empty_message else R.string.wardrobe_empty_message_no_ai,
@@ -227,7 +236,7 @@ internal fun WardrobeContent(
                     message = stringResource(R.string.wardrobe_favorites_empty_message),
                 )
                 state.garments.isEmpty() -> EmptyState(
-                    icon = R.drawable.ic_filter_alt,
+                    icon = R.drawable.ic_filter,
                     title = stringResource(R.string.wardrobe_filtered_empty_title),
                     message = stringResource(R.string.wardrobe_filtered_empty_message),
                 )
@@ -248,6 +257,7 @@ internal fun WardrobeContent(
                             subtitle = subtitle,
                             onClick = { actions.onOpenGarment(garment.id) },
                             onToggleFavorite = { actions.onToggleFavorite(garment) },
+                            icon = categoryIcon(state.taxonomy.item(garment.categoryIds.firstOrNull())),
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -266,9 +276,14 @@ internal fun WardrobeContent(
     }
 }
 
+/**
+ * 顶栏（与同类应用首页一致）：左侧菜单打开抽屉，中间“全部 / 收藏”，右侧搜索；
+ * 下面一行是类别频道，最右侧固定“筛选”入口（有筛选条件时变为品牌红）。
+ */
 @Composable
 internal fun WardrobeHeader(
     state: WardrobeUiState,
+    onMenu: () -> Unit,
     onFilters: () -> Unit,
     onSearch: () -> Unit,
     onFavoritesOnly: (Boolean) -> Unit,
@@ -277,20 +292,8 @@ internal fun WardrobeHeader(
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onFilters) {
-                    Box {
-                        AppIcon(R.drawable.ic_menu, stringResource(R.string.wardrobe_filter_title))
-                        // 有位置筛选或非默认排序时显示小红点
-                        if (state.filters.locationId != null || state.filters.sort != WardrobeSort.NEWEST) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.extraColors.brand),
-                            )
-                        }
-                    }
+                IconButton(onClick = onMenu) {
+                    AppIcon(R.drawable.ic_menu, stringResource(R.string.nav_menu))
                 }
                 TextTabs(
                     titles = listOf(stringResource(R.string.wardrobe_tab_all), stringResource(R.string.wardrobe_tab_favorites)),
@@ -305,14 +308,49 @@ internal fun WardrobeHeader(
             if (state.taxonomy.categories.isNotEmpty() && state.totalCount > 0) {
                 val categories = state.taxonomy.categories
                 val selected = categories.indexOfFirst { it.id == state.filters.categoryId } + 1
-                ChannelTabs(
-                    items = listOf(stringResource(R.string.wardrobe_all)) + categories.map { it.name },
-                    selected = selected,
-                    onSelect = { index -> onCategory(if (index == 0) null else categories[index - 1].id) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
-                )
+                val filtered = state.filters.locationId != null || state.filters.sort != WardrobeSort.NEWEST
+                Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        ChannelTabs(
+                            items = listOf(stringResource(R.string.wardrobe_all)) + categories.map { it.name },
+                            selected = selected,
+                            onSelect = { index -> onCategory(if (index == 0) null else categories[index - 1].id) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // 右侧渐隐，提示频道还能横向滑动
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .size(width = 28.dp, height = 40.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0f), MaterialTheme.colorScheme.surface),
+                                    ),
+                                ),
+                        )
+                    }
+                    FilterButton(active = filtered, onClick = onFilters)
+                }
             }
         }
+    }
+}
+
+/** 频道栏右侧的“筛选”（同类应用搜索结果页样式）：有筛选条件时文字与图标为品牌红 */
+@Composable
+private fun FilterButton(active: Boolean, onClick: () -> Unit) {
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .heightIn(min = 40.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.wardrobe_filter_title), onClick = onClick)
+            .padding(start = 6.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.wardrobe_filter), fontSize = 14.sp, color = color)
+        Spacer(Modifier.width(2.dp))
+        AppIcon(R.drawable.ic_filter, null, tint = color, size = 15.dp)
     }
 }
 

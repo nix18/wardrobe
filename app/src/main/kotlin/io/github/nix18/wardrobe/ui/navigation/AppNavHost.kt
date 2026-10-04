@@ -33,6 +33,8 @@ import io.github.nix18.wardrobe.ui.wardrobe.WardrobeScreen
 fun AppNavHost(
     navController: NavHostController,
     onNavigateTopLevel: (TopLevelDestination) -> Unit,
+    onOpenDrawer: () -> Unit,
+    onOpenDedupe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
@@ -56,10 +58,12 @@ fun AppNavHost(
                 onOpenSearch = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
                 onOpenAiSettings = openAiSettings,
                 onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
+                onOpenDrawer = onOpenDrawer,
             )
         }
-        composable<SearchRoute> {
+        composable<SearchRoute> { entry ->
             SearchScreen(
+                initialTab = entry.toRoute<SearchRoute>().tab,
                 onOpenGarment = openGarment,
                 onCreateFromImage = { uri, handoffKey ->
                     navController.navigate(GarmentEditRoute(imageUris = listOf(uri), handoffKey = handoffKey))
@@ -78,7 +82,12 @@ fun AppNavHost(
             )
         }
         composable<SettingsRoute> {
-            SettingsScreen(onNavigate = { route -> navController.navigate(route) })
+            SettingsScreen(
+                onNavigate = { route -> navController.navigate(route) },
+                onOpenDrawer = onOpenDrawer,
+                onOpenDedupe = onOpenDedupe,
+                onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
+            )
         }
 
         // ---- 衣物

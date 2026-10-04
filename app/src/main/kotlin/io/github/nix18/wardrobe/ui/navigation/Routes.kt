@@ -10,7 +10,8 @@ import kotlinx.serialization.Serializable
 // 底部导航的四个顶级页面
 @Serializable data object WardrobeRoute
 
-@Serializable data object SearchRoute
+/** 搜索页；[tab] 为 1 时直接打开“以图查重”（抽屉、“我的”页的入口） */
+@Serializable data class SearchRoute(val tab: Int = 0)
 
 /**
  * AI 试穿。

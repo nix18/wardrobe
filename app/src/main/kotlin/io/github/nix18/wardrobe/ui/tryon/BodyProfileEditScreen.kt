@@ -455,7 +455,7 @@ fun BodyProfileEditScreen(
                         enabled = state.hasImageProvider && !state.generating,
                         modifier = Modifier.weight(1f),
                     ) {
-                        AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
+                        AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.body_generate_all), maxLines = 1)
                     }
@@ -523,7 +523,7 @@ fun BodyProfileEditScreen(
                     enabled = state.recommendation != null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
+                    AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.body_recommend))
                 }
@@ -627,7 +627,7 @@ private fun ViewSlot(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(if (path == null) R.string.body_view_generate else R.string.body_view_regenerate)) },
-                    leadingIcon = { AppIcon(R.drawable.ic_auto_awesome, null) },
+                    leadingIcon = { AppIcon(R.drawable.ic_sparkle, null) },
                     enabled = canGenerate,
                     onClick = { menu = false; onGenerate() },
                 )
@@ -660,7 +660,7 @@ private fun PhotoUsageDialog(onChoose: (cleanup: Boolean) -> Unit, onDismiss: ()
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.body_photo_cleanup)) },
                         supportingContent = { Text(stringResource(R.string.body_photo_cleanup_desc)) },
-                        leadingContent = { AppIcon(R.drawable.ic_auto_awesome, null) },
+                        leadingContent = { AppIcon(R.drawable.ic_sparkle, null) },
                     )
                 }
                 Surface(onClick = { onChoose(false) }, shape = MaterialTheme.shapes.medium) {

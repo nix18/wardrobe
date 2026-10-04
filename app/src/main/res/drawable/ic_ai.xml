@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小衣柜线性图标（24 网格，描边 1.7，圆头圆角） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M8.6,3.6H15.4Q20.4,3.6 20.4,8.6V15.4Q20.4,20.4 15.4,20.4H8.6Q3.6,20.4 3.6,15.4V8.6Q3.6,3.6 8.6,3.6ZM12,7.6Q12.5,11.5 16.4,12Q12.5,12.5 12,16.4Q11.5,12.5 7.6,12Q11.5,11.5 12,7.6Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -342,7 +342,7 @@ private fun PresetPicker(image: Boolean, onPick: (io.github.nix18.wardrobe.core.
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
+            AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.provider_preset))
         }

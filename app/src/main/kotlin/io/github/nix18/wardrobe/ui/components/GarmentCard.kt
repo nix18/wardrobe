@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -33,14 +34,16 @@ import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.GarmentSummary
+import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /** 瀑布流卡片图片的宽高比：按原图比例，限制在 3:4（竖）到 4:3（横）之间，避免过高或过扁 */
 fun feedAspectRatio(aspect: Float?): Float = (aspect ?: 0.75f).coerceIn(0.75f, 4f / 3f)
 
 /**
- * 衣物瀑布流卡片（同类应用笔记卡片样式）：
- * 原比例封面 + 两行标题 + 一行说明，右下角心形收藏；识别状态以半透明标签叠在图片左上角。
+ * 衣物瀑布流卡片（同类应用笔记卡片样式，尺寸按截图量取）：
+ * 4dp 圆角，原比例封面 + 两行标题；底部一行是类别图标（对应笔记卡片的作者头像）、说明文字与心形收藏。
+ * 识别状态以半透明标签叠在图片左上角。
  */
 @Composable
 fun GarmentCard(
@@ -50,10 +53,11 @@ fun GarmentCard(
     modifier: Modifier = Modifier,
     onToggleFavorite: (() -> Unit)? = null,
     badge: String? = null,
+    @DrawableRes icon: Int? = null,
 ) {
     Column(
         modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(FeedCardShape)
             .background(MaterialTheme.extraColors.card)
             .clickable(onClick = onClick),
     ) {
@@ -77,15 +81,27 @@ fun GarmentCard(
         }
         Text(
             garment.name,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+        ) {
+            if (icon != null) {
+                Box(
+                    Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 13.dp)
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             Text(
                 subtitle.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
@@ -101,12 +117,12 @@ fun GarmentCard(
                             if (garment.favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
                             stringResource(if (garment.favorite) R.string.card_unfavorite else R.string.card_favorite),
                             tint = if (garment.favorite) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurfaceVariant,
-                            size = 17.dp,
+                            size = 18.dp,
                         )
                     }
                 }
             } else {
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(40.dp))
             }
         }
     }

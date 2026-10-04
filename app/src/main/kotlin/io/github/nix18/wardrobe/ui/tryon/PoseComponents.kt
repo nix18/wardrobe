@@ -90,7 +90,7 @@ fun PoseRow(
         item(key = "default") {
             PoseTileFrame(stringResource(R.string.pose_default), selected = selectedId == null, onClick = { onSelect(null) }) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    AppIcon(R.drawable.ic_accessibility_new, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppIcon(R.drawable.ic_pose, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

@@ -129,7 +129,7 @@ fun BodyProfilesScreen(
     ) { padding ->
         if (!state.loading && state.profiles.isEmpty()) {
             EmptyState(
-                icon = R.drawable.ic_accessibility_new,
+                icon = R.drawable.ic_pose,
                 title = stringResource(R.string.body_empty_title),
                 message = stringResource(R.string.body_empty_message),
                 modifier = Modifier.padding(padding),
@@ -284,7 +284,7 @@ private fun AddModelSheet(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        leadingContent = { AppIcon(R.drawable.ic_person, null) },
+                        leadingContent = { AppIcon(R.drawable.ic_mannequin, null) },
                     )
                 }
             }

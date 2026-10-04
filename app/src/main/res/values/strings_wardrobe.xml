@@ -13,6 +13,7 @@
     <string name="wardrobe_tab_all">全部</string>
     <string name="wardrobe_tab_favorites">收藏</string>
     <string name="wardrobe_filter_title">筛选与排序</string>
+    <string name="wardrobe_filter">筛选</string>
     <string name="wardrobe_filter_count">共 %1$d 件衣物</string>
     <string name="wardrobe_filter_location_title">存放位置</string>
     <string name="wardrobe_filter_sort_title">排序</string>

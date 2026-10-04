@@ -114,7 +114,7 @@ fun ModelImageOrPlaceholder(path: String?, modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            AppIcon(R.drawable.ic_person, null, tint = MaterialTheme.colorScheme.outline, size = 28.dp)
+            AppIcon(R.drawable.ic_mannequin, null, tint = MaterialTheme.colorScheme.outline, size = 28.dp)
             Text(
                 stringResource(R.string.body_no_image),
                 style = MaterialTheme.typography.labelSmall,

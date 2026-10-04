@@ -18,14 +18,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.data.settings.ThemeMode
 
-/** 圆角：信息流卡片 8dp，分区卡片 12dp，弹层 16dp；按钮与标签为胶囊形 */
+/** 圆角（按同类应用截图量取）：信息流卡片 4dp（[FeedCardShape]），小块 8dp，分组卡片 14dp，抽屉与弹层 16dp；按钮与标签为胶囊形 */
 private val WardrobeShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(14.dp),
     large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
+
+/** 瀑布流卡片的圆角：同类应用笔记卡片约 4dp */
+val FeedCardShape = RoundedCornerShape(4.dp)
 
 /** 字号参考同类应用：标题 17～18sp 加粗，正文 14～15sp，说明 12sp；使用系统字体 */
 private val WardrobeTypography = Typography().let { base ->

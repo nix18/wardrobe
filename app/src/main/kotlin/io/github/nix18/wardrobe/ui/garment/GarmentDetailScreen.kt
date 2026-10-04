@@ -124,7 +124,7 @@ fun GarmentDetailScreen(
         when {
             state.loading -> LoadingBox(Modifier.padding(padding))
             garment == null -> EmptyState(
-                icon = R.drawable.ic_checkroom,
+                icon = R.drawable.ic_hanger,
                 title = stringResource(R.string.detail_not_found),
                 message = "",
                 modifier = Modifier.padding(padding),

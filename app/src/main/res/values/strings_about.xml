@@ -7,5 +7,5 @@
     <string name="about_privacy">隐私</string>
     <string name="about_privacy_text">所有数据默认只保存在本机。只有在你主动使用 AI 功能时，衣物照片才会发送到你配置的 AI 服务；只有开启云同步时，数据才会上传到你自己的 WebDAV/FTP 服务器。API Key 使用 Android Keystore 加密保存。</string>
     <string name="about_licenses">开源组件</string>
-    <string name="about_licenses_text">本应用基于以下开源项目构建：\n• Jetpack Compose / Material 3 / Room / DataStore / WorkManager / Navigation / Hilt（Apache 2.0）\n• Kotlin、kotlinx.coroutines、kotlinx.serialization（Apache 2.0）\n• OkHttp（Apache 2.0）\n• Coil（Apache 2.0）\n• Apache Commons Net（Apache 2.0）\n• Material Symbols 图标（Apache 2.0）\n• 应用标志的字形取自 Noto Sans SC（SIL Open Font License 1.1）\n\n本项目以 GPL-3.0 许可发布。</string>
+    <string name="about_licenses_text">本应用基于以下开源项目构建：\n• Jetpack Compose / Material 3 / Room / DataStore / WorkManager / Navigation / Hilt（Apache 2.0）\n• Kotlin、kotlinx.coroutines、kotlinx.serialization（Apache 2.0）\n• OkHttp（Apache 2.0）\n• Coil（Apache 2.0）\n• Apache Commons Net（Apache 2.0）\n• 界面图标为本项目绘制的线性图标\n• 应用标志的字形取自 Noto Sans SC（SIL Open Font License 1.1）\n\n本项目以 GPL-3.0 许可发布。</string>
 </resources>

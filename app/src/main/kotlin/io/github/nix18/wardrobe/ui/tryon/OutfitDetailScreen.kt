@@ -248,7 +248,7 @@ fun OutfitDetailScreen(
                     onClick = { onTryAgain(outfit.id) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 ) {
-                    AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
+                    AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.outfit_try_again))
                 }

@@ -37,4 +37,8 @@
     <string name="nav_settings">设置</string>
     <string name="nav_me">我的</string>
     <string name="nav_add">添加衣物</string>
+    <string name="nav_menu">菜单</string>
+    <string name="drawer_settings">设置</string>
+    <string name="drawer_about">关于小衣柜</string>
+    <string name="drawer_sync">云同步</string>
 </resources>

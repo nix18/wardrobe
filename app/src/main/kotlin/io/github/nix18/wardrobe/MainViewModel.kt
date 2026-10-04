@@ -6,23 +6,34 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.tasks.BatchImporter
+import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
+import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     private val importer: BatchImporter,
+    analysisTasks: AnalysisTaskRepository,
+    tryOn: TryOnGenerator,
+    models: ModelImageGenerator,
 ) : ViewModel() {
+
+    /** 后台任务数（排队、进行中与失败的）：底栏“我的”与抽屉“后台任务”上的角标 */
+    val taskCount: StateFlow<Int> = combine(analysisTasks.tasks, tryOn.jobs, models.jobs) { analysis, tryOnJobs, modelJobs ->
+        analysis.size + tryOnJobs.size + modelJobs.size
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** 批量导入（每张照片一件衣物）；已有导入进行中时返回 false */
     fun batchImport(uris: List<Uri>): Boolean = importer.import(uris)
-
 
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
