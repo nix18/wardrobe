@@ -2,7 +2,6 @@ package io.github.nix18.wardrobe.ui.garment
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,13 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,20 +51,29 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.data.repo.DraftImage
+import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
+import io.github.nix18.wardrobe.ui.components.FormBlock
+import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormDivider
+import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
-import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagEditor
+import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -106,8 +112,7 @@ fun GarmentEditScreen(
     val pickers = rememberImagePickers { viewModel.addImages(it) }
 
     Scaffold(
-
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(
                 title = stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
@@ -131,24 +136,26 @@ fun GarmentEditScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp),
+                .padding(top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PhotoStrip(
-                images = state.draft.images,
-                importing = state.importing,
-                onRemove = viewModel::removeImage,
-                onMakeCover = viewModel::makeCover,
-                onCamera = pickers.takePhoto,
-                onGallery = pickers.pickMultiple,
-            )
-
-            AiCard(
-                state = state,
-                onAnalyze = {
-                    if (!state.draft.tags.isEmpty()) confirmReanalyze = true else viewModel.analyze(overwrite = true)
-                },
-                onOpenAiSettings = onOpenAiSettings,
-            )
+            FormCard {
+                PhotoStrip(
+                    images = state.draft.images,
+                    importing = state.importing,
+                    onRemove = viewModel::removeImage,
+                    onMakeCover = viewModel::makeCover,
+                    onCamera = pickers.takePhoto,
+                    onGallery = pickers.pickMultiple,
+                )
+                AiRow(
+                    state = state,
+                    onAnalyze = {
+                        if (!state.draft.tags.isEmpty()) confirmReanalyze = true else viewModel.analyze(overwrite = true)
+                    },
+                    onOpenAiSettings = onOpenAiSettings,
+                )
+            }
 
             DuplicateCard(
                 hint = state.duplicate,
@@ -157,110 +164,114 @@ fun GarmentEditScreen(
                 onOpenGarment = onOpenGarment,
             )
 
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                OutlinedTextField(
+            FormCard(title = stringResource(R.string.edit_section_basic)) {
+                AppTextField(
                     value = state.draft.name,
                     onValueChange = viewModel::setName,
                     label = { Text(stringResource(R.string.edit_name)) },
                     placeholder = { Text(stringResource(R.string.edit_name_hint)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
                         IconButton(onClick = viewModel::toggleFavorite) {
                             AppIcon(
                                 if (state.draft.favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
                                 stringResource(R.string.detail_favorite),
-                                tint = if (state.draft.favorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (state.draft.favorite) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurfaceVariant,
+                                size = 20.dp,
                             )
                         }
                     },
                 )
-
-                FieldLabel(stringResource(R.string.edit_category))
-                ChoiceChips(
-                    options = state.taxonomy.categories.map { it.id to it.name },
-                    selected = state.draft.categoryIds.toSet(),
-                    onToggle = viewModel::toggleCategory,
-                )
-
-                FieldLabel(stringResource(R.string.edit_style))
-                ChoiceChips(
-                    options = state.taxonomy.styles.map { it.id to it.name },
-                    selected = state.draft.styleIds.toSet(),
-                    onToggle = viewModel::toggleStyle,
-                )
-
-                FieldLabel(stringResource(R.string.edit_location))
-                ChoiceChips(
-                    options = state.taxonomy.locations.map { it.id to it.name },
-                    selected = setOfNotNull(state.draft.locationId),
-                    onToggle = viewModel::setLocation,
-                )
-
-                OutlinedTextField(
+                FormBlock(label = stringResource(R.string.edit_category)) {
+                    ChoiceChips(
+                        options = state.taxonomy.categories.map { it.id to it.name },
+                        selected = state.draft.categoryIds.toSet(),
+                        onToggle = viewModel::toggleCategory,
+                    )
+                }
+                FormBlock(label = stringResource(R.string.edit_style)) {
+                    ChoiceChips(
+                        options = state.taxonomy.styles.map { it.id to it.name },
+                        selected = state.draft.styleIds.toSet(),
+                        onToggle = viewModel::toggleStyle,
+                    )
+                }
+                FormBlock(label = stringResource(R.string.edit_location)) {
+                    ChoiceChips(
+                        options = state.taxonomy.locations.map { it.id to it.name },
+                        selected = setOfNotNull(state.draft.locationId),
+                        onToggle = viewModel::setLocation,
+                    )
+                }
+                AppTextField(
                     value = state.draft.notes,
                     onValueChange = viewModel::setNotes,
                     label = { Text(stringResource(R.string.edit_notes)) },
                     placeholder = { Text(stringResource(R.string.edit_notes_hint)) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            }
 
-                FieldLabel(stringResource(R.string.edit_tags))
-                TagEditor(
-                    tags = state.draft.tags,
-                    suggestions = { TagVocabulary.suggestions(it, state.vocabulary) },
-                    onAdd = viewModel::addTag,
-                    onRemove = viewModel::removeTag,
-                )
-                OutlinedTextField(
+            FormCard(title = stringResource(R.string.edit_tags)) {
+                FormBlock {
+                    TagEditor(
+                        tags = state.draft.tags,
+                        suggestions = { TagVocabulary.suggestions(it, state.vocabulary) },
+                        onAdd = viewModel::addTag,
+                        onRemove = viewModel::removeTag,
+                    )
+                }
+                AppTextField(
                     value = state.draft.tags.description,
                     onValueChange = viewModel::setDescription,
                     label = { Text(stringResource(R.string.edit_description)) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            }
 
+            FormCard {
                 ExpandableSection(stringResource(R.string.edit_more_info)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = state.draft.brand,
-                            onValueChange = viewModel::setBrand,
-                            label = { Text(stringResource(R.string.edit_brand)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = state.draft.size,
-                            onValueChange = viewModel::setSize,
-                            label = { Text(stringResource(R.string.edit_size)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    AppTextField(
+                        value = state.draft.brand,
+                        onValueChange = viewModel::setBrand,
+                        label = { Text(stringResource(R.string.edit_brand)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AppTextField(
+                        value = state.draft.size,
+                        onValueChange = viewModel::setSize,
+                        label = { Text(stringResource(R.string.edit_size)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     var priceText by rememberSaveable { mutableStateOf(state.draft.price?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty()) }
-                    OutlinedTextField(
+                    AppTextField(
                         value = priceText,
                         onValueChange = { priceText = it; viewModel.setPrice(it) },
                         label = { Text(stringResource(R.string.edit_price)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-
                 ExpandableSection(stringResource(R.string.edit_try_on_settings)) {
-                    Text(
-                        stringResource(R.string.edit_try_on_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FieldLabel(stringResource(R.string.edit_try_on_type))
-                    ChoiceChips(
-                        options = GarmentType.entries.map { it.name to it.label },
-                        selected = setOf(state.draft.tryOn.type.name),
-                        onToggle = { viewModel.setTryOnType(GarmentType.valueOf(it)) },
-                    )
+                    FormBlock(label = stringResource(R.string.edit_try_on_type)) {
+                        Text(
+                            stringResource(R.string.edit_try_on_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                        ChoiceChips(
+                            options = GarmentType.entries.map { it.name to it.label },
+                            selected = setOf(state.draft.tryOn.type.name),
+                            onToggle = { viewModel.setTryOnType(GarmentType.valueOf(it)) },
+                        )
+                    }
                 }
             }
         }
@@ -298,34 +309,23 @@ private fun PhotoStrip(
 ) {
     var menu by remember { mutableStateOf(false) }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(images, key = { it.key }) { image ->
             val isCover = image == images.first()
             Box(
                 Modifier
-                    .size(width = 108.dp, height = 144.dp)
-                    .clip(MaterialTheme.shapes.medium)
+                    .size(width = 96.dp, height = 128.dp)
+                    .clip(MaterialTheme.shapes.small)
                     .then(
-                        if (isCover) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier,
+                        if (isCover) Modifier.border(2.dp, MaterialTheme.extraColors.brand, MaterialTheme.shapes.small) else Modifier,
                     )
                     .clickable { onMakeCover(image.key) },
             ) {
                 LocalImage(image.thumbName, null, Modifier.fillMaxSize())
                 if (isCover) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.edit_cover),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
+                    ImageLabel(stringResource(R.string.edit_cover), Modifier.align(Alignment.BottomStart).padding(6.dp))
                 }
                 Surface(
                     shape = CircleShape,
@@ -342,10 +342,9 @@ private fun PhotoStrip(
             Box {
                 Surface(
                     onClick = { menu = true },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.size(width = 108.dp, height = 144.dp),
+                    modifier = Modifier.size(width = 96.dp, height = 128.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         if (importing) {
@@ -361,16 +360,13 @@ private fun PhotoStrip(
                         }
                     }
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_take_photo)) },
-                        leadingIcon = { AppIcon(R.drawable.ic_photo_camera, null) },
-                        onClick = { menu = false; onCamera() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_pick_photos)) },
-                        leadingIcon = { AppIcon(R.drawable.ic_photo_library, null) },
-                        onClick = { menu = false; onGallery() },
+                if (menu) {
+                    ActionSheet(
+                        onDismissRequest = { menu = false },
+                        actions = listOf(
+                            SheetAction(stringResource(R.string.action_take_photo), onCamera),
+                            SheetAction(stringResource(R.string.action_pick_photos), onGallery),
+                        ),
                     )
                 }
             }
@@ -378,51 +374,47 @@ private fun PhotoStrip(
     }
 }
 
+/** 照片下方的 AI 识别状态行（在照片卡片里，细线分隔） */
 @Composable
-private fun AiCard(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSettings: () -> Unit) {
-    if (!state.aiConfigured) {
-        NoticeCard(
-            text = stringResource(R.string.edit_ai_not_configured),
-            icon = R.drawable.ic_sparkle,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.edit_ai_setup)) } },
-        )
-        return
-    }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            when (state.analysis) {
-                AnalysisUiState.Running -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                is AnalysisUiState.Failed -> AppIcon(R.drawable.ic_error, null, tint = MaterialTheme.colorScheme.error, size = 20.dp)
-                else -> AppIcon(R.drawable.ic_sparkle, null, size = 20.dp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = when (val analysis = state.analysis) {
+private fun AiRow(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSettings: () -> Unit) {
+    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        when {
+            !state.aiConfigured -> AppIcon(R.drawable.ic_sparkle, null, tint = MaterialTheme.extraColors.brand, size = 18.dp)
+            state.analysis == AnalysisUiState.Running -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.extraColors.brand)
+            state.analysis is AnalysisUiState.Failed -> AppIcon(R.drawable.ic_error, null, tint = MaterialTheme.colorScheme.error, size = 18.dp)
+            else -> AppIcon(R.drawable.ic_sparkle, null, tint = MaterialTheme.extraColors.brand, size = 18.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = if (!state.aiConfigured) {
+                stringResource(R.string.edit_ai_not_configured)
+            } else {
+                when (val analysis = state.analysis) {
                     AnalysisUiState.Idle -> stringResource(R.string.edit_ai_idle)
                     AnalysisUiState.Running -> stringResource(R.string.edit_ai_running)
                     is AnalysisUiState.Done -> stringResource(R.string.edit_ai_done, analysis.model ?: "AI")
                     is AnalysisUiState.Failed -> analysis.message
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (state.analysis != AnalysisUiState.Running) {
-                FilledTonalButton(onClick = onAnalyze, enabled = state.draft.images.isNotEmpty()) {
-                    Text(
-                        stringResource(
-                            when (state.analysis) {
-                                AnalysisUiState.Idle -> R.string.edit_ai_start
-                                is AnalysisUiState.Failed -> R.string.action_retry
-                                else -> R.string.edit_ai_again
-                            },
-                        ),
-                    )
                 }
-            }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (state.analysis is AnalysisUiState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+        )
+        if (!state.aiConfigured) {
+            TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.edit_ai_setup)) }
+        } else if (state.analysis != AnalysisUiState.Running) {
+            TagPill(
+                text = stringResource(
+                    when (state.analysis) {
+                        AnalysisUiState.Idle -> R.string.edit_ai_start
+                        is AnalysisUiState.Failed -> R.string.action_retry
+                        else -> R.string.edit_ai_again
+                    },
+                ),
+                selected = true,
+                onClick = if (state.draft.images.isNotEmpty()) onAnalyze else null,
+            )
         }
     }
 }
@@ -436,12 +428,13 @@ private fun DuplicateCard(
 ) {
     AnimatedVisibility(visible = hint != DuplicateHint.None) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         ) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(R.drawable.ic_image_search, null, size = 20.dp)
+                    AppIcon(R.drawable.ic_image_search, null, tint = MaterialTheme.extraColors.brand, size = 20.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(
                         when (hint) {
@@ -478,13 +471,13 @@ private fun DuplicateCard(
                                         else -> stringResource(R.string.edit_dup_different)
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (verdict?.same == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onTertiaryContainer,
+                                    color = if (verdict?.same == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                     }
                     if (!hint.verified) {
-                        FilledTonalButton(onClick = onVerify, modifier = Modifier.padding(top = 8.dp)) {
+                        OutlinedButton(onClick = onVerify, modifier = Modifier.padding(top = 10.dp)) {
                             Text(stringResource(R.string.edit_dup_verify))
                         }
                     } else {
@@ -498,16 +491,6 @@ private fun DuplicateCard(
     }
 }
 
-@Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-    )
-}
-
 /** 选项芯片：单选/多选由调用方的 onToggle 决定 */
 @Composable
 fun ChoiceChips(options: List<Pair<String, String>>, selected: Set<String>, onToggle: (String) -> Unit) {
@@ -515,22 +498,24 @@ fun ChoiceChips(options: List<Pair<String, String>>, selected: Set<String>, onTo
         Text(stringResource(R.string.edit_no_options), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         return
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, label) ->
-            FilterChip(selected = id in selected, onClick = { onToggle(id) }, label = { Text(label) })
+            TagPill(label, selected = id in selected, onClick = { onToggle(id) })
         }
     }
 }
 
+/** 卡片里可展开的一组：标题行（右侧箭头）+ 展开后的内容 */
 @Composable
 private fun ExpandableSection(title: String, content: @Composable () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(top = 20.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 54.dp).padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        AppIcon(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more, null)
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
+        AppIcon(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more, null, tint = MaterialTheme.colorScheme.outline, size = 18.dp)
     }
+    FormDivider()
     AnimatedVisibility(visible = expanded) { Column { content() } }
 }

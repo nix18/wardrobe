@@ -57,6 +57,10 @@
     <string name="provider_delete_title">删除“%1$s”？</string>
     <string name="provider_delete_message">删除后使用该服务的任务会改用默认服务。</string>
     <string name="provider_preset">从预设快速填写</string>
+    <string name="provider_preset_label">预设</string>
+    <string name="provider_section_connection">连接</string>
+    <string name="provider_section_chat_options">识图选项</string>
+    <string name="provider_advanced_summary">认证方式、超时、额外请求头与请求体</string>
     <string name="provider_name">名称</string>
     <string name="provider_format">接口格式</string>
     <string name="provider_endpoint_preview">请求地址：%1$s</string>

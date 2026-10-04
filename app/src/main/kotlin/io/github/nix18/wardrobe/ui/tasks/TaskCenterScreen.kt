@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,13 +21,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,11 +40,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
@@ -53,9 +59,10 @@ import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
-import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TextTabs
+import io.github.nix18.wardrobe.ui.components.cardGroupItem
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterTab
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
 import io.github.nix18.wardrobe.ui.tryon.ViewProgressRows
 
@@ -76,9 +83,10 @@ fun TaskCenterScreen(
     val tab by viewModel.tab.collectAsStateWithLifecycle()
     val title = stringResource(R.string.tasks_title)
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             // 与同类应用“群聊”页一致：返回箭头 + 居中的二级标签页，不另设标题行
-            Surface(color = MaterialTheme.colorScheme.surface) {
+            Surface(color = MaterialTheme.extraColors.subPageBar) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +153,8 @@ private fun AnalysisTaskList(
                 NoticeCard(
                     text = stringResource(R.string.tasks_no_ai),
                     icon = R.drawable.ic_warning,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    onCanvas = true,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.tasks_setup_ai)) } },
                 )
             }
@@ -155,7 +164,8 @@ private fun AnalysisTaskList(
                 NoticeCard(
                     text = stringResource(R.string.tasks_stalled),
                     icon = R.drawable.ic_warning,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    onCanvas = true,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     action = { TextButton(onClick = viewModel::resumeAnalysis) { Text(stringResource(R.string.tasks_resume)) } },
                 )
             }
@@ -210,9 +220,15 @@ private fun LazyListScope.analysisSection(
     actions: @Composable RowScope.(AnalysisTask) -> Unit,
 ) {
     if (tasks.isEmpty()) return
-    item(key = "${key}_header") { SectionHeader(title, action = headerAction) }
-    items(tasks, key = { "${key}_${it.garmentId}" }) { task ->
-        AnalysisTaskRow(task, onClick = { onOpen(task.garmentId) }, actions = { actions(task) })
+    item(key = "${key}_header") { GroupHeader(title, action = headerAction) }
+    itemsIndexed(tasks, key = { _, it -> "${key}_${it.garmentId}" }) { index, task ->
+        // 同一组的任务拼成一张白色圆角卡片
+        Column(Modifier.cardGroupItem(index, tasks.size)) {
+            AnalysisTaskRow(task, onClick = { onOpen(task.garmentId) }, actions = { actions(task) })
+            if (index < tasks.lastIndex) {
+                HorizontalDivider(Modifier.padding(start = 76.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
     }
 }
 
@@ -242,6 +258,7 @@ private fun AnalysisTaskRow(task: AnalysisTask, onClick: () -> Unit, actions: @C
             LocalImage(task.thumbName, task.name, Modifier.size(48.dp).clip(MaterialTheme.shapes.small))
         },
         trailingContent = { Row(verticalAlignment = Alignment.CenterVertically, content = actions) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
 }
@@ -312,7 +329,7 @@ private fun LazyListScope.imageSection(
     headerAction: @Composable () -> Unit = {},
 ) {
     if (tasks.isEmpty()) return
-    item(key = "${key}_header") { SectionHeader(title, action = headerAction) }
+    item(key = "${key}_header") { GroupHeader(title, action = headerAction) }
     items(tasks, key = { "${key}_${it.key}" }) { item ->
         ImageTaskCard(
             item = item,
@@ -320,7 +337,7 @@ private fun LazyListScope.imageSection(
             onCancel = { viewModel.cancelImage(item) },
             onRetry = { viewModel.retryImage(item) },
             onDismiss = { viewModel.dismissImage(item) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
 }
@@ -345,7 +362,8 @@ private fun ImageTaskCard(
     }
     val canOpen = item.kind == ImageTaskItem.Kind.MODEL || item.outfitId != null
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -359,7 +377,7 @@ private fun ImageTaskCard(
                     Text(
                         stringResource(if (item.kind == ImageTaskItem.Kind.TRY_ON) R.string.tasks_kind_tryon else R.string.tasks_kind_model),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -392,7 +410,7 @@ private fun ImageTaskCard(
                     }
                     val retryable = progress.retryableViews.size
                     if (retryable > 0) {
-                        FilledTonalButton(onClick = onRetry) { Text(stringResource(R.string.tasks_retry_views, retryable)) }
+                        OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.tasks_retry_views, retryable)) }
                     }
                 } else {
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.tasks_cancel)) }
@@ -410,8 +428,20 @@ private fun Thumb(path: String?) {
         GeneratedImage(path, modifier)
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            AppIcon(R.drawable.ic_person, null, tint = MaterialTheme.colorScheme.outline, size = 24.dp)
+            AppIcon(R.drawable.ic_mannequin, null, tint = MaterialTheme.colorScheme.outline, size = 24.dp)
         }
+    }
+}
+
+/** 分组标题：灰色小字，右侧是该组的批量操作 */
+@Composable
+private fun GroupHeader(title: String, action: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        action()
     }
 }
 

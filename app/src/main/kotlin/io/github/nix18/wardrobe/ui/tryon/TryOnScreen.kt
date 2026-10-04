@@ -31,7 +31,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,6 +64,7 @@ import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.CardAction
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
@@ -262,7 +262,7 @@ internal fun TryOnContent(state: TryOnUiState, snackbar: SnackbarHostState, acti
                             )
                         }
                     }
-                    OutlinedTextField(
+                    AppTextField(
                         value = state.note,
                         onValueChange = actions.onNote,
                         label = { Text(stringResource(R.string.tryon_note)) },

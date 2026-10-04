@@ -25,15 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,12 +68,15 @@ import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.ui.CountBadge
+import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppSwitch
 import io.github.nix18.wardrobe.ui.components.GroupDivider
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SettingsGroup
 import io.github.nix18.wardrobe.ui.components.SettingsItem
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.navigation.AboutRoute
 import io.github.nix18.wardrobe.ui.navigation.AiLogRoute
 import io.github.nix18.wardrobe.ui.navigation.AiProvidersRoute
@@ -211,25 +209,12 @@ fun SettingsScreen(
     )
 
     if (themeDialog) {
-        AlertDialog(
+        ActionSheet(
             onDismissRequest = { themeDialog = false },
-            title = { Text(stringResource(R.string.settings_theme)) },
-            text = {
-                Column {
-                    ThemeMode.entries.forEach { mode ->
-                        ListItem(
-                            headlineContent = { Text(mode.label) },
-                            leadingContent = {
-                                RadioButton(
-                                    selected = state.settings.themeMode == mode,
-                                    onClick = { viewModel.setThemeMode(mode); themeDialog = false },
-                                )
-                            },
-                        )
-                    }
-                }
+            title = stringResource(R.string.settings_theme),
+            actions = ThemeMode.entries.map { mode ->
+                SheetAction(mode.label, { viewModel.setThemeMode(mode) }, selected = state.settings.themeMode == mode)
             },
-            confirmButton = { TextButton(onClick = { themeDialog = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
 }
@@ -352,7 +337,7 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions) {
                         icon = R.drawable.ic_palette,
                         onClick = { actions.onDynamicColor(!state.settings.dynamicColor) },
                         trailing = {
-                            Switch(checked = state.settings.dynamicColor, onCheckedChange = actions.onDynamicColor)
+                            AppSwitch(checked = state.settings.dynamicColor, onCheckedChange = actions.onDynamicColor)
                         },
                     )
                 }

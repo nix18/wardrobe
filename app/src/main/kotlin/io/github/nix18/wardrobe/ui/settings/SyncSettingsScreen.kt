@@ -7,32 +7,33 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,11 +44,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,23 +66,27 @@ import io.github.nix18.wardrobe.data.sync.GoogleDriveAuth
 import io.github.nix18.wardrobe.data.sync.SyncService
 import io.github.nix18.wardrobe.data.sync.SyncState
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.FormBlock
+import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormSwitchRow
+import io.github.nix18.wardrobe.ui.components.FormValueRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.NoticeCard
-import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.work.WorkScheduler
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import javax.inject.Inject
 
 data class SyncUiState(
     val loading: Boolean = true,
@@ -273,8 +280,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
     }
 
     Scaffold(
-
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = { SubPageTopBar(stringResource(R.string.settings_sync), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -284,15 +290,10 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
         }
         val config = state.config
         Column(
-            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionHeader(stringResource(R.string.sync_section_cloud))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.sync_intro),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            FormCard(title = stringResource(R.string.sync_section_cloud), footer = stringResource(R.string.sync_intro)) {
                 SegmentedChoice(
                     options = BACKEND_OPTIONS,
                     selected = config.type,
@@ -308,7 +309,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                 }
                 if (config.type == SyncBackendType.WEBDAV || config.type == SyncBackendType.FTP) {
                     val isWebDav = config.type == SyncBackendType.WEBDAV
-                    OutlinedTextField(
+                    AppTextField(
                         value = config.url,
                         onValueChange = { v -> viewModel.update { it.copy(url = v) } },
                         label = { Text(stringResource(if (isWebDav) R.string.sync_webdav_url else R.string.sync_ftp_host)) },
@@ -319,21 +320,22 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (!isWebDav) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
-                                value = state.portText,
-                                onValueChange = viewModel::setPort,
-                                label = { Text(stringResource(R.string.sync_port)) },
-                                placeholder = { Text("21") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text("FTPS", style = MaterialTheme.typography.bodyMedium)
-                            Switch(checked = config.useTls, onCheckedChange = { v -> viewModel.update { it.copy(useTls = v) } })
-                        }
+                        AppTextField(
+                            value = state.portText,
+                            onValueChange = viewModel::setPort,
+                            label = { Text(stringResource(R.string.sync_port)) },
+                            placeholder = { Text("21") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        FormSwitchRow(
+                            label = "FTPS",
+                            checked = config.useTls,
+                            onCheckedChange = { v -> viewModel.update { it.copy(useTls = v) } },
+                        )
                     }
-                    OutlinedTextField(
+                    AppTextField(
                         value = config.username,
                         onValueChange = { v -> viewModel.update { it.copy(username = v) } },
                         label = { Text(stringResource(R.string.sync_username)) },
@@ -341,7 +343,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         modifier = Modifier.fillMaxWidth(),
                     )
                     var visible by rememberSaveable { mutableStateOf(false) }
-                    OutlinedTextField(
+                    AppTextField(
                         value = config.password,
                         onValueChange = { v -> viewModel.update { it.copy(password = v) } },
                         label = { Text(stringResource(R.string.sync_password)) },
@@ -349,12 +351,12 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { visible = !visible }) {
-                                AppIcon(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility, null)
+                                AppIcon(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility, null, size = 20.dp)
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    AppTextField(
                         value = config.remoteDir,
                         onValueChange = { v -> viewModel.update { it.copy(remoteDir = v) } },
                         label = { Text(stringResource(R.string.sync_remote_dir)) },
@@ -363,37 +365,37 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                     )
                 }
                 if (config.isReady) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { viewModel.setAutoSync(!state.autoSync) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.sync_auto), style = MaterialTheme.typography.bodyLarge)
-                            Text(stringResource(R.string.sync_auto_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = state.autoSync, onCheckedChange = viewModel::setAutoSync)
-                    }
+                    FormSwitchRow(
+                        label = stringResource(R.string.sync_auto),
+                        description = stringResource(R.string.sync_auto_desc),
+                        checked = state.autoSync,
+                        onCheckedChange = viewModel::setAutoSync,
+                    )
                 }
+            }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (config.isReady) {
-                        OutlinedButton(onClick = viewModel::test, enabled = !state.testing) {
-                            if (state.testing) {
-                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(stringResource(R.string.sync_test))
+            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (config.isReady) {
+                    OutlinedButton(onClick = viewModel::test, enabled = !state.testing, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                        if (state.testing) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
                         }
-                    }
-                    FilledTonalButton(onClick = { viewModel.save() }, enabled = state.dirty) { Text(stringResource(R.string.action_save)) }
-                    if (config.isReady) {
-                        Button(onClick = viewModel::sync, enabled = syncState !is SyncState.Running) {
-                            Text(stringResource(R.string.sync_now))
-                        }
+                        Text(stringResource(R.string.sync_test))
                     }
                 }
+                OutlinedButton(onClick = { viewModel.save() }, enabled = state.dirty, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                    Text(stringResource(R.string.action_save))
+                }
+                if (config.isReady) {
+                    Button(onClick = viewModel::sync, enabled = syncState !is SyncState.Running, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                        Text(stringResource(R.string.sync_now))
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 state.testResult?.let { (ok, message) ->
-                    NoticeCard(text = message, isError = !ok, icon = if (ok) R.drawable.ic_done_all else R.drawable.ic_error)
+                    NoticeCard(text = message, isError = !ok, onCanvas = true, icon = if (ok) R.drawable.ic_done_all else R.drawable.ic_error)
                 }
                 when (val s = syncState) {
                     is SyncState.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -415,35 +417,29 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                 }
             }
 
-            SectionHeader(stringResource(R.string.sync_section_backup))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.sync_backup_intro),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            FormCard(title = stringResource(R.string.sync_section_backup), footer = stringResource(R.string.sync_backup_intro)) {
+                FormValueRow(
+                    label = stringResource(R.string.sync_export),
+                    value = null,
+                    placeholder = stringResource(R.string.sync_export_desc),
+                    enabled = !state.backupBusy,
+                    onClick = {
+                        val date = SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date())
+                        exportLauncher.launch("wardrobe-backup-$date.zip")
+                    },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        onClick = {
-                            val date = SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date())
-                            exportLauncher.launch("wardrobe-backup-$date.zip")
-                        },
-                        enabled = !state.backupBusy,
-                    ) {
-                        AppIcon(R.drawable.ic_upload, null, size = 18.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.sync_export))
-                    }
-                    OutlinedButton(
-                        onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        enabled = !state.backupBusy,
-                    ) {
-                        AppIcon(R.drawable.ic_download, null, size = 18.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.sync_import))
-                    }
-                    if (state.backupBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                }
+                FormValueRow(
+                    label = stringResource(R.string.sync_import),
+                    value = null,
+                    placeholder = stringResource(R.string.sync_import_desc),
+                    enabled = !state.backupBusy,
+                    onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    trailing = if (state.backupBusy) {
+                        { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }
@@ -451,42 +447,52 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
 
 private val BACKEND_OPTIONS = listOf(SyncBackendType.NONE, SyncBackendType.GOOGLE_DRIVE, SyncBackendType.WEBDAV, SyncBackendType.FTP)
 
-/** 谷歌云盘：登录状态与登录/退出按钮 */
+/** 谷歌云盘：登录状态与登录/退出按钮（放在同步卡片里） */
 @Composable
 private fun GoogleDriveAccount(state: SyncUiState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
     val email = state.config.googleAccount
-    Text(
-        stringResource(R.string.sync_google_intro),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (!state.playServices) {
-        NoticeCard(text = stringResource(R.string.sync_google_no_play_services), isError = true, icon = R.drawable.ic_warning)
-    }
-    if (email.isBlank()) {
-        Button(onClick = onSignIn, enabled = state.playServices && !state.googleBusy) {
-            if (state.googleBusy) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                Spacer(Modifier.width(8.dp))
-            } else {
-                AppIcon(R.drawable.ic_person, null, size = 18.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(stringResource(R.string.sync_google_sign_in))
+    FormBlock {
+        Text(
+            stringResource(R.string.sync_google_intro),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!state.playServices) {
+            Spacer(Modifier.height(10.dp))
+            NoticeCard(text = stringResource(R.string.sync_google_no_play_services), isError = true, icon = R.drawable.ic_warning)
         }
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(R.drawable.ic_person, null, size = 22.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.sync_google_signed_in), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(email, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(12.dp))
+        if (email.isBlank()) {
+            Button(onClick = onSignIn, enabled = state.playServices && !state.googleBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                if (state.googleBusy) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                    Spacer(Modifier.width(8.dp))
+                } else {
+                    AppIcon(R.drawable.ic_person, null, size = 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(R.string.sync_google_sign_in))
             }
-            OutlinedButton(onClick = onSignOut, enabled = !state.googleBusy) { Text(stringResource(R.string.sync_google_sign_out)) }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(R.drawable.ic_person, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.sync_google_signed_in), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(email, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
+                }
+                OutlinedButton(onClick = onSignOut, enabled = !state.googleBusy) { Text(stringResource(R.string.sync_google_sign_out)) }
+            }
         }
-    }
-    state.googleError?.let { error ->
-        // 配置错误时提示里有包名和 SHA-1，允许长按复制
-        SelectionContainer { NoticeCard(text = error, isError = true, icon = R.drawable.ic_error) }
+        state.googleError?.let { error ->
+            Spacer(Modifier.height(10.dp))
+            // 配置错误时提示里有包名和 SHA-1，允许长按复制
+            SelectionContainer { NoticeCard(text = error, isError = true, icon = R.drawable.ic_error) }
+        }
     }
 }

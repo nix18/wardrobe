@@ -11,13 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,10 +50,18 @@ import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.repo.PromptRepository
+import io.github.nix18.wardrobe.ui.components.ActionSheet
+import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.FormBlock
+import io.github.nix18.wardrobe.ui.components.FormCard
 import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.navigation.PromptEditRoute
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +70,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class PromptEditUiState(
     val loading: Boolean = true,
@@ -171,8 +173,7 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
     LaunchedEffect(Unit) { viewModel.saved.collect { onBack() } }
 
     Scaffold(
-
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(
                 title = "${viewModel.family.label} · ${viewModel.task.label}",
@@ -180,28 +181,14 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
                 actions = {
                     TextButton(onClick = viewModel::save) { Text(stringResource(R.string.action_save)) }
                     IconButton(onClick = { menu = true }) {
-                        AppIcon(R.drawable.ic_more_vert, stringResource(R.string.action_more))
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.prompt_preview)) },
-                                onClick = { menu = false; preview = viewModel.preview() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_reset)) },
-                                onClick = {
-                                    menu = false
-                                    viewModel.resetToDefault()
-                                    userField = TextFieldValue(viewModel.state.value.user)
-                                },
-                            )
-                        }
+                        AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.action_more))
                     }
                 },
             )
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val unknown = state.unknownVariables(viewModel.task)
@@ -210,61 +197,82 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
                     text = stringResource(R.string.prompt_unknown_vars, unknown.joinToString("、") { "{{$it}}" }),
                     icon = R.drawable.ic_warning,
                     isError = true,
+                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
-            Text(stringResource(R.string.prompt_variables), style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PromptVariables.documentation[viewModel.task].orEmpty().forEach { (name, desc) ->
-                    AssistChip(
-                        onClick = {
-                            val token = "{{$name}}"
-                            val text = userField.text
-                            val start = userField.selection.start.coerceIn(0, text.length)
-                            val end = userField.selection.end.coerceIn(start, text.length)
-                            val newText = text.replaceRange(start, end, token)
-                            userField = TextFieldValue(newText, TextRange(start + token.length))
-                            viewModel.setUser(newText)
-                        },
-                        label = { Text("{{$name}} $desc") },
-                    )
+            FormCard(title = stringResource(R.string.prompt_variables)) {
+                FormBlock {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PromptVariables.documentation[viewModel.task].orEmpty().forEach { (name, desc) ->
+                            TagPill(
+                                text = "{{$name}} $desc",
+                                selected = false,
+                                onClick = {
+                                    val token = "{{$name}}"
+                                    val text = userField.text
+                                    val start = userField.selection.start.coerceIn(0, text.length)
+                                    val end = userField.selection.end.coerceIn(start, text.length)
+                                    val newText = text.replaceRange(start, end, token)
+                                    userField = TextFieldValue(newText, TextRange(start + token.length))
+                                    viewModel.setUser(newText)
+                                },
+                            )
+                        }
+                    }
                 }
             }
-            OutlinedTextField(
-                value = state.system,
-                onValueChange = viewModel::setSystem,
-                label = { Text(stringResource(if (viewModel.task.generatesImage) R.string.prompt_system_image else R.string.prompt_system)) },
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                minLines = if (viewModel.task.generatesImage) 1 else 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = userField,
-                onValueChange = {
-                    userField = it
-                    viewModel.setUser(it.text)
-                },
-                label = { Text(stringResource(R.string.prompt_user)) },
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                minLines = 10,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            FormCard {
+                AppTextField(
+                    value = state.system,
+                    onValueChange = viewModel::setSystem,
+                    label = { Text(stringResource(if (viewModel.task.generatesImage) R.string.prompt_system_image else R.string.prompt_system)) },
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    minLines = if (viewModel.task.generatesImage) 2 else 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppTextField(
+                    value = userField,
+                    onValueChange = {
+                        userField = it
+                        viewModel.setUser(it.text)
+                    },
+                    label = { Text(stringResource(R.string.prompt_user)) },
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    minLines = 10,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 
-    preview?.let { text ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text(stringResource(R.string.prompt_preview)) },
-            text = {
-                SelectionContainer {
-                    Text(
-                        text,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                    )
-                }
-            },
-            confirmButton = { TextButton(onClick = { preview = null }) { Text(stringResource(R.string.action_close)) } },
+    if (menu) {
+        ActionSheet(
+            onDismissRequest = { menu = false },
+            actions = listOf(
+                SheetAction(stringResource(R.string.prompt_preview), { preview = viewModel.preview() }),
+                SheetAction(stringResource(R.string.action_reset), {
+                    viewModel.resetToDefault()
+                    userField = TextFieldValue(viewModel.state.value.user)
+                }),
+            ),
         )
+    }
+
+    preview?.let { text ->
+        AppDialog(
+            onDismissRequest = { preview = null },
+            title = stringResource(R.string.prompt_preview),
+            confirmText = stringResource(R.string.action_close),
+            onConfirm = { preview = null },
+            dismissText = null,
+        ) {
+            SelectionContainer {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                )
+            }
+        }
     }
 }

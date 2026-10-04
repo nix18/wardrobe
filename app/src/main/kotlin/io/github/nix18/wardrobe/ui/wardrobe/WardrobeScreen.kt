@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -53,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.data.tasks.ImportProgress
+import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ChannelTabs
 import io.github.nix18.wardrobe.ui.components.EmptyState
@@ -362,9 +361,8 @@ private fun FilterSheet(
     onLocation: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            Text(stringResource(R.string.wardrobe_filter_title), style = MaterialTheme.typography.titleMedium)
+    AppBottomSheet(onDismissRequest = onDismiss, title = stringResource(R.string.wardrobe_filter_title)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Text(
                 stringResource(R.string.wardrobe_filter_count, state.totalCount),
                 style = MaterialTheme.typography.bodySmall,

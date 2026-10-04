@@ -35,6 +35,7 @@
     <string name="edit_notes">备注</string>
     <string name="edit_notes_hint">购买渠道、搭配心得、洗护注意…</string>
     <string name="edit_tags">多维标签</string>
+    <string name="edit_section_basic">基本信息</string>
     <string name="edit_description">外观描述（用于区分相似衣物）</string>
     <string name="edit_more_info">更多信息</string>
     <string name="edit_brand">品牌</string>

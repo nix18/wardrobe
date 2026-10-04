@@ -18,9 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.data.settings.ThemeMode
 
-/** 圆角（按同类应用截图量取）：信息流卡片 4dp（[FeedCardShape]），小块 8dp，分组卡片 14dp，抽屉与弹层 16dp；按钮与标签为胶囊形 */
+/** 圆角（按同类应用截图量取）：信息流卡片 4dp（[FeedCardShape]），菜单与输入框 10dp，小块 8dp，分组卡片与对话框 14dp，抽屉与弹层 16dp；按钮与标签为胶囊形 */
 private val WardrobeShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
+    // 菜单、提示条等小浮层也用较大的圆角
+    extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(14.dp),
     large = RoundedCornerShape(16.dp),

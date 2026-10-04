@@ -32,6 +32,15 @@ data class ExtraColors(
     val navBar: Color,
     val navInactive: Color,
     val navDivider: Color,
+    /** 灰色轨道上凸起的一块（分段选择的选中项） */
+    val raised: Color,
+    /** 关闭状态的开关轨道 */
+    val trackOff: Color,
+    /** 二级页面顶栏：浅色与浅灰画布同色，深色为卡片色（按同类应用“编辑资料 / 推广”页取色） */
+    val subPageBar: Color,
+    /** 表单行左侧的标签文字、输入框占位文字 */
+    val formLabel: Color,
+    val hint: Color,
     /** 彩色图标底块（添加弹层等）：浅色底 + 图标色 */
     val tileRed: Tile,
     val tileBlue: Tile,
@@ -52,6 +61,11 @@ internal val LightExtraColors = ExtraColors(
     navBar = Color(0xFFFFFFFF),
     navInactive = Color(0xFF999999),
     navDivider = Color(0xFFEEEEEE),
+    raised = Color(0xFFFFFFFF),
+    trackOff = Color(0xFFE3E3E3),
+    subPageBar = Color(0xFFF5F5F5),
+    formLabel = Color(0xFF8A8A8A),
+    hint = Color(0xFFB9B9B9),
     tileRed = Tile(Color(0xFFFFEEF0), Color(0xFFFF2442)),
     tileBlue = Tile(Color(0xFFEBF2FF), Color(0xFF3B7CF5)),
     tileGreen = Tile(Color(0xFFE8F7EF), Color(0xFF1FA463)),
@@ -66,6 +80,11 @@ internal val DarkExtraColors = ExtraColors(
     navBar = Color(0xFF000000),
     navInactive = Color(0xFF6D6C71),
     navDivider = Color(0x00000000),
+    raised = Color(0xFF3F3E45),
+    trackOff = Color(0xFF3F3E45),
+    subPageBar = Color(0xFF1A191E),
+    formLabel = Color(0xFF8E8E93),
+    hint = Color(0xFF5E5D63),
     tileRed = Tile(Color(0xFF302529), Color(0xFFF07077)),
     tileBlue = Tile(Color(0xFF212936), Color(0xFF5B95F5)),
     tileGreen = Tile(Color(0xFF252F30), Color(0xFF5CCB94)),

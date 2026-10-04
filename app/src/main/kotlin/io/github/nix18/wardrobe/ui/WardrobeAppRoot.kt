@@ -31,7 +31,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -68,6 +67,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.nix18.wardrobe.MainViewModel
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.navigation.AboutRoute
@@ -324,7 +324,7 @@ private fun AddGarmentSheet(
     onGallery: () -> Unit,
     onBatch: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    AppBottomSheet(onDismissRequest = onDismiss) {
         AddGarmentOptions(onCamera, onGallery, onBatch, onDismiss)
     }
 }
@@ -336,7 +336,7 @@ internal fun AddGarmentOptions(
     onBatch: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
         Text(
             stringResource(R.string.wardrobe_add_title),
             style = MaterialTheme.typography.titleMedium,

@@ -24,4 +24,6 @@
     <string name="sync_backup_intro">导出为 zip 文件（含照片），可保存到任意位置。恢复时与本机数据合并，不会覆盖更新的数据。</string>
     <string name="sync_export">导出备份</string>
     <string name="sync_import">从备份恢复</string>
+    <string name="sync_export_desc">保存为 zip 文件</string>
+    <string name="sync_import_desc">选择之前导出的 zip</string>
 </resources>

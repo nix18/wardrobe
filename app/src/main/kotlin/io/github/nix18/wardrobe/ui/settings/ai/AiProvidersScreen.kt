@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,16 +37,20 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.BottomActionBar
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.theme.extraColors
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class AiProvidersUiState(
     val loading: Boolean = true,
@@ -85,14 +87,11 @@ fun AiProvidersScreen(
     var deleting by remember { mutableStateOf<AiProviderConfig?>(null) }
 
     Scaffold(
-        topBar = { SubPageTopBar(stringResource(R.string.settings_ai_providers), onBack) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEdit(null) },
-                icon = { AppIcon(R.drawable.ic_add, null) },
-                text = { Text(stringResource(R.string.provider_add)) },
-            )
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            SubPageTopBar(stringResource(R.string.settings_ai_providers), onBack, containerColor = MaterialTheme.colorScheme.background)
         },
+        bottomBar = { BottomActionBar(stringResource(R.string.provider_add), onClick = { onEdit(null) }) },
     ) { padding ->
         if (!state.loading && state.providers.isEmpty()) {
             EmptyState(
@@ -104,7 +103,7 @@ fun AiProvidersScreen(
             return@Scaffold
         }
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
@@ -113,6 +112,7 @@ fun AiProvidersScreen(
                     stringResource(R.string.provider_list_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
             val (imageProviders, chatProviders) = state.providers.partition { it.apiFormat.generatesImages }
@@ -125,8 +125,8 @@ fun AiProvidersScreen(
                     Text(
                         stringResource(title),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                     )
                 }
                 items(list, key = { it.id }) { provider ->
@@ -165,7 +165,8 @@ private fun ProviderCard(
     var menu by remember { mutableStateOf(false) }
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -173,11 +174,11 @@ private fun ProviderCard(
                     Text(provider.name, style = MaterialTheme.typography.titleSmall)
                     if (isDefault) {
                         Spacer(Modifier.width(8.dp))
-                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary, shape = CircleShape) {
                             Text(
                                 stringResource(R.string.provider_default),
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -198,17 +199,22 @@ private fun ProviderCard(
                 }
             }
             IconButton(onClick = { menu = true }) {
-                AppIcon(R.drawable.ic_more_vert, stringResource(R.string.action_more))
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (!isDefault && !provider.apiFormat.generatesImages) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.provider_set_default)) },
-                            onClick = { menu = false; onSetDefault() },
-                        )
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_edit)) }, onClick = { menu = false; onClick() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menu = false; onDelete() })
-                }
+                AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (menu) {
+                ActionSheet(
+                    onDismissRequest = { menu = false },
+                    title = provider.name,
+                    actions = listOfNotNull(
+                        if (!isDefault && !provider.apiFormat.generatesImages) {
+                            SheetAction(stringResource(R.string.provider_set_default), onSetDefault)
+                        } else {
+                            null
+                        },
+                        SheetAction(stringResource(R.string.action_edit), onClick),
+                        SheetAction(stringResource(R.string.action_delete), onDelete, destructive = true),
+                    ),
+                )
             }
         }
     }

@@ -9,12 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,9 +24,10 @@ import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /**
- * 多维标签编辑：每个维度一行，已选值为可删除的 InputChip，末尾“+”打开添加对话框（带输入建议）。
+ * 多维标签编辑：每个维度一行，已选值为浅红胶囊（点按删除），末尾“+ 添加”打开添加对话框（带输入建议）。
  * [compact] 为 true 时只显示有值的维度 + “添加其他维度”。
  */
 @Composable
@@ -53,22 +49,28 @@ fun TagEditor(
                 Text(
                     dimension.label,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(56.dp).padding(top = 14.dp),
+                    color = MaterialTheme.extraColors.formLabel,
+                    modifier = Modifier.width(56.dp).padding(top = 10.dp),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                ) {
+                    // 已有的值为浅红胶囊，点按删除；末尾灰色“+ 添加”
                     tags[dimension].forEach { value ->
-                        InputChip(
-                            selected = false,
+                        TagPill(
+                            text = value,
+                            selected = true,
                             onClick = { onRemove(dimension, value) },
-                            label = { Text(value) },
-                            trailingIcon = { AppIcon(R.drawable.ic_close, stringResource(R.string.action_delete), size = 16.dp) },
+                            trailing = { AppIcon(R.drawable.ic_close, stringResource(R.string.action_delete), size = 12.dp) },
                         )
                     }
-                    AssistChip(
+                    TagPill(
+                        text = stringResource(R.string.tag_add),
+                        selected = false,
                         onClick = { adding = dimension },
-                        label = { Text(stringResource(R.string.tag_add)) },
-                        leadingIcon = { AppIcon(R.drawable.ic_add, null, size = 16.dp) },
+                        leading = { AppIcon(R.drawable.ic_add, null, size = 13.dp) },
                     )
                 }
             }
@@ -100,38 +102,35 @@ fun AddTagDialog(
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tag_add_title, dimension.label)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.tag_custom_value)) },
-                    modifier = Modifier.fillMaxWidth(),
+        title = stringResource(R.string.tag_add_title, dimension.label),
+        confirmText = stringResource(R.string.action_add),
+        confirmEnabled = text.isNotBlank(),
+        onConfirm = { onAdd(text.trim()); onDismiss() },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            AppTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.tag_custom_value)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val remaining = suggestions.filter { it !in existing }
+            if (remaining.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.tag_suggestions),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
                 )
-                val remaining = suggestions.filter { it !in existing }
-                if (remaining.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.tag_suggestions),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        remaining.forEach { s ->
-                            SuggestionChip(onClick = { onAdd(s); onDismiss() }, label = { Text(s) })
-                        }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    remaining.forEach { s ->
+                        TagPill(text = s, selected = false, onClick = { onAdd(s); onDismiss() })
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onAdd(text.trim()); onDismiss() }) {
-                Text(stringResource(R.string.action_add))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+        }
+    }
 }

@@ -24,10 +24,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +52,9 @@ import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
+import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 
 /** 骨骼预览的深色底，与发给模型的黑底骨骼图接近，彩色线条更清楚 */
@@ -167,57 +167,63 @@ fun PosePreviewDialog(
     var description by rememberSaveable(pose.id) { mutableStateOf(pose.description) }
     var confirmDelete by remember { mutableStateOf(false) }
     val edited = !pose.isPreset && (name.trim() != pose.name || description.trim() != pose.description)
-    AlertDialog(
+    val canDelete = !pose.isPreset && !confirmDelete
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (pose.isPreset) pose.name else stringResource(R.string.pose_custom_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PoseViewsPreview(pose.skeleton)
-                if (!pose.isPreset) MirrorRow(onMirror)
-                if (pose.isPreset) {
-                    Text(pose.description, style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it.take(20) },
-                        label = { Text(stringResource(R.string.pose_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+        title = if (pose.isPreset) pose.name else stringResource(R.string.pose_custom_title),
+        confirmText = stringResource(
+            when {
+                edited -> R.string.action_save
+                !selected -> R.string.pose_use
+                else -> R.string.action_close
+            },
+        ),
+        onConfirm = {
+            when {
+                edited -> onSave(name, description)
+                !selected -> onUse()
+                else -> onDismiss()
+            }
+        },
+        dismissText = when {
+            canDelete -> stringResource(R.string.action_delete)
+            edited || !selected -> stringResource(R.string.action_cancel)
+            else -> null
+        },
+        onDismiss = { if (canDelete) confirmDelete = true else onDismiss() },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PoseViewsPreview(pose.skeleton)
+            if (!pose.isPreset) MirrorRow(onMirror)
+            if (pose.isPreset) {
+                Text(pose.description, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                AppTextField(
+                    value = name,
+                    onValueChange = { name = it.take(20) },
+                    label = { Text(stringResource(R.string.pose_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppTextField(
+                    value = description,
+                    onValueChange = { description = it.take(80) },
+                    label = { Text(stringResource(R.string.pose_description)) },
+                    placeholder = { Text(stringResource(R.string.pose_description_hint)) },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (confirmDelete) {
+                    NoticeCard(
+                        text = stringResource(R.string.pose_delete_confirm),
+                        isError = true,
+                        icon = R.drawable.ic_delete,
+                        action = { TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) } },
                     )
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it.take(80) },
-                        label = { Text(stringResource(R.string.pose_description)) },
-                        placeholder = { Text(stringResource(R.string.pose_description_hint)) },
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (confirmDelete) {
-                        NoticeCard(
-                            text = stringResource(R.string.pose_delete_confirm),
-                            isError = true,
-                            icon = R.drawable.ic_delete,
-                            action = { TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) } },
-                        )
-                    }
                 }
             }
-        },
-        confirmButton = {
-            when {
-                edited -> TextButton(onClick = { onSave(name, description) }) { Text(stringResource(R.string.action_save)) }
-                !selected -> TextButton(onClick = onUse) { Text(stringResource(R.string.pose_use)) }
-                else -> TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
-            }
-        },
-        dismissButton = {
-            if (!pose.isPreset && !confirmDelete) {
-                TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.action_delete)) }
-            } else if (edited || !selected) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-            }
-        },
-    )
+        }
+    }
 }
 
 /** 从照片生成动作：识别中 → 照片叠加骨骼 + 居中后的模板预览 → 命名保存 */
@@ -229,71 +235,66 @@ fun PoseCreateDialog(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = { if (creation !is PoseCreation.Ready || !creation.saving) onDismiss() },
-        title = { Text(stringResource(R.string.pose_create_title)) },
-        text = {
-            when (creation) {
-                PoseCreation.Detecting -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.pose_detecting))
-                }
-                is PoseCreation.Failed -> Text(creation.message)
-                is PoseCreation.Ready -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val photo = remember(creation.photo) { creation.photo.asImageBitmap() }
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .aspectRatio(creation.photo.width.toFloat() / creation.photo.height)
-                                .clip(MaterialTheme.shapes.small),
-                        ) {
-                            Image(photo, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
-                            PoseSkeletonView(creation.onPhoto, Modifier.fillMaxSize(), background = Color.Transparent)
-                        }
-                        PoseSkeletonView(
-                            creation.skeleton,
-                            Modifier.weight(1f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small),
-                        )
+    val saving = creation is PoseCreation.Ready && creation.saving
+    AppDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = stringResource(R.string.pose_create_title),
+        confirmText = if (creation is PoseCreation.Ready) stringResource(R.string.pose_save) else null,
+        confirmEnabled = !saving,
+        onConfirm = onSave,
+        dismissText = stringResource(if (creation is PoseCreation.Failed) R.string.action_close else R.string.action_cancel),
+        onDismiss = { if (!saving) onDismiss() },
+    ) {
+        when (creation) {
+            PoseCreation.Detecting -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.pose_detecting))
+            }
+            is PoseCreation.Failed -> Text(creation.message)
+            is PoseCreation.Ready -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val photo = remember(creation.photo) { creation.photo.asImageBitmap() }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(creation.photo.width.toFloat() / creation.photo.height)
+                            .clip(MaterialTheme.shapes.small),
+                    ) {
+                        Image(photo, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                        PoseSkeletonView(creation.onPhoto, Modifier.fillMaxSize(), background = Color.Transparent)
                     }
-                    if (creation.skeleton.hasDepth) PoseViewsPreview(creation.skeleton)
-                    MirrorRow(onMirror)
-                    Text(
-                        stringResource(R.string.pose_create_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = creation.name,
-                        onValueChange = { onEdit(it, creation.description) },
-                        label = { Text(stringResource(R.string.pose_name)) },
-                        placeholder = { Text(stringResource(R.string.pose_name_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = creation.description,
-                        onValueChange = { onEdit(creation.name, it) },
-                        label = { Text(stringResource(R.string.pose_description)) },
-                        placeholder = { Text(stringResource(R.string.pose_description_hint)) },
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
+                    PoseSkeletonView(
+                        creation.skeleton,
+                        Modifier.weight(1f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small),
                     )
                 }
+                if (creation.skeleton.hasDepth) PoseViewsPreview(creation.skeleton)
+                MirrorRow(onMirror)
+                Text(
+                    stringResource(R.string.pose_create_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AppTextField(
+                    value = creation.name,
+                    onValueChange = { onEdit(it, creation.description) },
+                    label = { Text(stringResource(R.string.pose_name)) },
+                    placeholder = { Text(stringResource(R.string.pose_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppTextField(
+                    value = creation.description,
+                    onValueChange = { onEdit(creation.name, it) },
+                    label = { Text(stringResource(R.string.pose_description)) },
+                    placeholder = { Text(stringResource(R.string.pose_description_hint)) },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        },
-        confirmButton = {
-            if (creation is PoseCreation.Ready) {
-                TextButton(onClick = onSave, enabled = !creation.saving) { Text(stringResource(R.string.pose_save)) }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = creation !is PoseCreation.Ready || !creation.saving) {
-                Text(stringResource(if (creation is PoseCreation.Failed) R.string.action_close else R.string.action_cancel))
-            }
-        },
-    )
+        }
+    }
 }
 
 /** 左右翻转：镜子自拍、部分前置摄像头拍出的照片左右是反的 */

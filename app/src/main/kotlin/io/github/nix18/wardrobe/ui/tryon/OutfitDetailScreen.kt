@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,14 +26,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,23 +69,26 @@ import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
+import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.InfoRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import javax.inject.Inject
 
 data class OutfitGarment(val id: String, val name: String, val thumbName: String?)
 
@@ -175,11 +177,11 @@ fun OutfitDetailScreen(
     val savedText = stringResource(R.string.outfit_saved)
     val unsupportedText = stringResource(R.string.outfit_save_unsupported)
 
+    var menu by remember { mutableStateOf(false) }
     Scaffold(
-
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            SubPageTopBar(outfit?.name ?: stringResource(R.string.outfit_title), onBack) {
+            SubPageTopBar(outfit?.name ?: stringResource(R.string.outfit_title), onBack, containerColor = MaterialTheme.colorScheme.surface) {
                 if (outfit != null) {
                     IconButton(onClick = {
                         scope.launch {
@@ -198,18 +200,7 @@ fun OutfitDetailScreen(
                             }
                         }
                     }) { AppIcon(R.drawable.ic_share, stringResource(R.string.outfit_share)) }
-                    IconButton(onClick = {
-                        val view = views.getOrNull(pager.currentPage) ?: return@IconButton
-                        scope.launch {
-                            val message = when (val error = viewModel.saveToGallery(view)) {
-                                null -> savedText
-                                "" -> unsupportedText
-                                else -> context.getString(R.string.outfit_save_failed, error)
-                            }
-                            snackbar.showSnackbar(message)
-                        }
-                    }) { AppIcon(R.drawable.ic_download, stringResource(R.string.outfit_save)) }
-                    IconButton(onClick = { deleting = true }) { AppIcon(R.drawable.ic_delete, stringResource(R.string.action_delete)) }
+                    IconButton(onClick = { menu = true }) { AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.action_more)) }
                 }
             }
         },
@@ -225,28 +216,26 @@ fun OutfitDetailScreen(
             )
             else -> Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (views.size > 1) {
-                    PrimaryTabRow(selectedTabIndex = pager.currentPage.coerceIn(0, views.lastIndex)) {
-                        views.forEachIndexed { index, view ->
-                            Tab(
-                                selected = pager.currentPage == index,
-                                onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                                text = { Text(stringResource(view.labelRes())) },
-                            )
-                        }
-                    }
+                    TextTabs(
+                        titles = views.map { stringResource(it.labelRes()) },
+                        selected = pager.currentPage.coerceIn(0, views.lastIndex),
+                        onSelect = { index -> scope.launch { pager.animateScrollToPage(index) } },
+                        fontSize = 15,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    )
                 }
                 HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f)) { page ->
                     val file = views.getOrNull(page)?.let(outfit::image)
                     Box(
-                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).clickable { zoomed = file },
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clickable { zoomed = file },
                     ) {
                         LocalImage(file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     }
                 }
                 OutfitInfo(state, onOpenGarment)
-                FilledTonalButton(
+                Button(
                     onClick = { onTryAgain(outfit.id) },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 46.dp),
                 ) {
                     AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
                     Spacer(Modifier.width(8.dp))
@@ -254,6 +243,27 @@ fun OutfitDetailScreen(
                 }
             }
         }
+    }
+
+    if (menu && outfit != null) {
+        ActionSheet(
+            onDismissRequest = { menu = false },
+            actions = listOf(
+                SheetAction(stringResource(R.string.outfit_save), {
+                    views.getOrNull(pager.currentPage)?.let { view ->
+                        scope.launch {
+                            val message = when (val error = viewModel.saveToGallery(view)) {
+                                null -> savedText
+                                "" -> unsupportedText
+                                else -> context.getString(R.string.outfit_save_failed, error)
+                            }
+                            snackbar.showSnackbar(message)
+                        }
+                    }
+                }),
+                SheetAction(stringResource(R.string.action_delete), { deleting = true }, destructive = true),
+            ),
+        )
     }
 
     if (deleting) {
@@ -281,7 +291,7 @@ private fun OutfitInfo(state: OutfitDetailUiState, onOpenGarment: (String) -> Un
         InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))
         if (state.garments.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.outfit_garments), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.outfit_garments), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(0.dp)) {
                 items(state.garments, key = { it.id }) { garment ->
@@ -289,7 +299,7 @@ private fun OutfitInfo(state: OutfitDetailUiState, onOpenGarment: (String) -> Un
                         LocalImage(
                             garment.thumbName,
                             contentDescription = garment.name,
-                            modifier = Modifier.size(72.dp).clip(MaterialTheme.shapes.medium),
+                            modifier = Modifier.size(72.dp).clip(MaterialTheme.shapes.small),
                         )
                         Text(
                             garment.name,

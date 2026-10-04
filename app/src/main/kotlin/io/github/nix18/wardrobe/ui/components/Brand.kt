@@ -158,6 +158,7 @@ fun TagPill(
     modifier: Modifier = Modifier,
     onCanvas: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val container = when {
         selected -> MaterialTheme.colorScheme.primaryContainer
@@ -192,6 +193,10 @@ fun TagPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (trailing != null) {
+                Spacer(Modifier.width(4.dp))
+                trailing()
+            }
         }
     }
 }

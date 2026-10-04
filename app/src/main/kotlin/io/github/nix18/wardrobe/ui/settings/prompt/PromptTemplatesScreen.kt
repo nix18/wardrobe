@@ -4,17 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -27,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,14 +37,17 @@ import io.github.nix18.wardrobe.core.model.PromptTemplate
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.PromptRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.theme.extraColors
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class PromptTemplatesUiState(
     val selected: ModelFamily? = null,
@@ -99,10 +99,13 @@ fun PromptTemplatesScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val family = state.family
-    Scaffold(topBar = { SubPageTopBar(stringResource(R.string.settings_prompts), onBack) }) { padding ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { SubPageTopBar(stringResource(R.string.settings_prompts), onBack) },
+    ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             item {
@@ -114,9 +117,9 @@ fun PromptTemplatesScreen(
                 )
             }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ModelFamily.entries) { f ->
-                        FilterChip(selected = f == family, onClick = { viewModel.select(f) }, label = { Text(f.label) })
+                        TagPill(f.label, selected = f == family, onClick = { viewModel.select(f) }, onCanvas = true)
                     }
                 }
             }
@@ -126,24 +129,26 @@ fun PromptTemplatesScreen(
                     if (users.isEmpty()) stringResource(R.string.prompt_family_unused)
                     else stringResource(R.string.prompt_family_used_by, users.joinToString("、")),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             items(AiTask.entries) { task ->
                 val overridden = state.overrides.containsKey(family to task)
                 val template = viewModel.template(family, task)
-                Card(
+                Surface(
                     onClick = { onEdit(family, task) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.extraColors.card,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 ) {
-                    Column(Modifier.padding(16.dp)) {
+                    Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(task.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Text(task.label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
                             Surface(
-                                color = if (overridden) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                                shape = MaterialTheme.shapes.small,
+                                color = if (overridden) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = if (overridden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                shape = CircleShape,
                             ) {
                                 Text(
                                     stringResource(if (overridden) R.string.prompt_custom else R.string.prompt_builtin),
@@ -151,21 +156,18 @@ fun PromptTemplatesScreen(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
                             }
+                            AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 18.dp, modifier = Modifier.padding(start = 4.dp))
                         }
-                        Spacer(Modifier.width(4.dp))
                         Text(
                             template.user,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = 6.dp, end = 8.dp, bottom = 8.dp),
                         )
-                        Row {
-                            TextButton(onClick = { onEdit(family, task) }) { Text(stringResource(R.string.action_edit)) }
-                            if (overridden) {
-                                TextButton(onClick = { viewModel.reset(family, task) }) { Text(stringResource(R.string.action_reset)) }
-                            }
+                        if (overridden) {
+                            TextButton(onClick = { viewModel.reset(family, task) }) { Text(stringResource(R.string.action_reset)) }
                         }
                     }
                 }

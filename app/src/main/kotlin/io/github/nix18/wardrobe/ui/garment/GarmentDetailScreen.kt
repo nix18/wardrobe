@@ -22,8 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +50,7 @@ import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.db.aspectOf
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
@@ -60,6 +59,7 @@ import io.github.nix18.wardrobe.ui.components.InfoRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.feedAspectRatio
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -87,24 +87,20 @@ fun GarmentDetailScreen(
             SubPageTopBar(
                 title = "",
                 onBack = onBack,
+                containerColor = MaterialTheme.colorScheme.surface,
                 actions = {
                     if (garment != null) {
-                        Box {
-                            IconButton(onClick = { menu = true }) {
-                                AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.detail_more))
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_edit)) },
-                                    leadingIcon = { AppIcon(R.drawable.ic_edit, null) },
-                                    onClick = { menu = false; onEdit(garment.id) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
-                                    leadingIcon = { AppIcon(R.drawable.ic_delete, null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = { menu = false; confirmDelete = true },
-                                )
-                            }
+                        IconButton(onClick = { menu = true }) {
+                            AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.detail_more))
+                        }
+                        if (menu) {
+                            ActionSheet(
+                                onDismissRequest = { menu = false },
+                                actions = listOf(
+                                    SheetAction(stringResource(R.string.action_edit), { onEdit(garment.id) }),
+                                    SheetAction(stringResource(R.string.action_delete), { confirmDelete = true }, destructive = true),
+                                ),
+                            )
                         }
                     }
                 },

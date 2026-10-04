@@ -1,33 +1,32 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,9 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,10 +54,18 @@ import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelJob
+import io.github.nix18.wardrobe.ui.components.ActionSheet
+import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.BottomActionBar
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
+import io.github.nix18.wardrobe.ui.components.ImageLabel
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.theme.FeedCardShape
+import io.github.nix18.wardrobe.ui.theme.extraColors
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +73,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class BodyProfilesUiState(
     val loading: Boolean = true,
@@ -118,14 +127,9 @@ fun BodyProfilesScreen(
     LaunchedEffect(Unit) { viewModel.created.collect { onEdit(it) } }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = { SubPageTopBar(stringResource(R.string.body_list_title), onBack) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { adding = true },
-                icon = { AppIcon(R.drawable.ic_person_add, null) },
-                text = { Text(stringResource(R.string.body_add)) },
-            )
-        },
+        bottomBar = { BottomActionBar(stringResource(R.string.body_add), onClick = { adding = true }, icon = R.drawable.ic_person_add) },
     ) { padding ->
         if (!state.loading && state.profiles.isEmpty()) {
             EmptyState(
@@ -138,9 +142,9 @@ fun BodyProfilesScreen(
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 5.dp, end = 5.dp, top = 4.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -148,6 +152,7 @@ fun BodyProfilesScreen(
                     stringResource(R.string.body_list_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 11.dp, end = 11.dp, bottom = 6.dp),
                 )
             }
             items(state.profiles, key = { it.id }) { profile ->
@@ -197,30 +202,22 @@ private fun ModelCard(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    // 与衣柜信息流一致的卡片：4dp 圆角，图片在上，名称与尺寸在下
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = FeedCardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
             ModelImageOrPlaceholder(profile.frontImage, Modifier.fillMaxSize())
             if (generating) GeneratingOverlay()
             if (profile.isDefault) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.body_default),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
+                ImageLabel(stringResource(R.string.body_default), Modifier.align(Alignment.TopStart).padding(6.dp))
             }
         }
-        Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(profile.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(profile.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     stringResource(R.string.body_summary, profile.gender.label, profile.heightCm.format(), profile.weightKg.format()),
                     style = MaterialTheme.typography.bodySmall,
@@ -229,17 +226,18 @@ private fun ModelCard(
                 )
             }
             IconButton(onClick = { menu = true }) {
-                AppIcon(R.drawable.ic_more_vert, stringResource(R.string.action_more))
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (!profile.isDefault) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.body_set_default)) },
-                            onClick = { menu = false; onSetDefault() },
-                        )
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_edit)) }, onClick = { menu = false; onClick() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menu = false; onDelete() })
-                }
+                AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+            }
+            if (menu) {
+                ActionSheet(
+                    onDismissRequest = { menu = false },
+                    title = profile.name,
+                    actions = listOfNotNull(
+                        if (!profile.isDefault) SheetAction(stringResource(R.string.body_set_default), onSetDefault) else null,
+                        SheetAction(stringResource(R.string.action_edit), onClick),
+                        SheetAction(stringResource(R.string.action_delete), onDelete, destructive = true),
+                    ),
+                )
             }
         }
     }
@@ -251,43 +249,61 @@ private fun AddModelSheet(
     onCustom: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
-            Surface(onClick = onCustom, modifier = Modifier.fillMaxWidth()) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.body_add_custom)) },
-                    supportingContent = { Text(stringResource(R.string.body_add_custom_desc)) },
-                    leadingContent = { AppIcon(R.drawable.ic_add_photo_alternate, null) },
-                )
-            }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    AppBottomSheet(onDismissRequest = onDismiss, title = stringResource(R.string.body_add)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            SheetOption(
+                icon = R.drawable.ic_add_photo_alternate,
+                title = stringResource(R.string.body_add_custom),
+                subtitle = stringResource(R.string.body_add_custom_desc),
+                onClick = onCustom,
+            )
+            Spacer(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
             Text(
                 stringResource(R.string.body_add_presets),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 20.dp, top = 14.dp),
             )
             Text(
                 stringResource(R.string.body_add_presets_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             ModelPresets.all.forEach { preset ->
-                Surface(onClick = { onPreset(preset) }, modifier = Modifier.fillMaxWidth()) {
-                    ListItem(
-                        headlineContent = { Text(preset.name) },
-                        supportingContent = {
-                            Text(
-                                "${preset.gender.label} · ${preset.heightCm.format()}cm · ${preset.weightKg.format()}kg\n${preset.appearance}",
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        leadingContent = { AppIcon(R.drawable.ic_mannequin, null) },
-                    )
-                }
+                SheetOption(
+                    icon = R.drawable.ic_mannequin,
+                    title = preset.name,
+                    subtitle = "${preset.gender.label} · ${preset.heightCm.format()}cm · ${preset.weightKg.format()}kg\n${preset.appearance}",
+                    onClick = { onPreset(preset) },
+                )
             }
+        }
+    }
+}
+
+/** 弹层里的选项行：圆形图标 + 标题 + 两行说明 */
+@Composable
+private fun SheetOption(icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 22.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -5,8 +5,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,7 +55,19 @@ import io.github.nix18.wardrobe.ui.AddGarmentOptions
 import io.github.nix18.wardrobe.ui.BottomBar
 import io.github.nix18.wardrobe.ui.DrawerContent
 import io.github.nix18.wardrobe.ui.TopLevelDestination
+import io.github.nix18.wardrobe.ui.components.ActionSheetContent
+import io.github.nix18.wardrobe.ui.components.AppDialogContent
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.BottomActionBar
+import io.github.nix18.wardrobe.ui.components.FormBlock
+import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormSwitchRow
+import io.github.nix18.wardrobe.ui.components.FormValueRow
+import io.github.nix18.wardrobe.ui.components.SegmentedChoice
+import io.github.nix18.wardrobe.ui.components.SelectField
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.garment.DetailBottomBar
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailContent
@@ -148,6 +166,110 @@ class ScreenshotTest {
             ) {
                 Column(Modifier.padding(top = 22.dp)) {
                     AddGarmentOptions(onCamera = {}, onGallery = {}, onBatch = {}, onDismiss = {})
+                }
+            }
+        }
+    }
+
+    /** 二级页面的表单样式（与模特编辑页相同的组件） */
+    @Test
+    fun form() = shoot("form", ThemeMode.LIGHT) { SampleForm() }
+
+    @Test
+    fun formDark() = shoot("form-dark", ThemeMode.DARK) { SampleForm() }
+
+    @Test
+    fun dialog() = shoot("dialog", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            SampleForm()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.padding(horizontal = 40.dp)) {
+                    AppDialogContent(
+                        title = "删除这件衣物？",
+                        message = "照片和标签会一起删除，此操作无法撤销。",
+                        confirmText = "删除",
+                        onConfirm = {},
+                        confirmEnabled = true,
+                        dismissText = "取消",
+                        onDismiss = {},
+                        content = null,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun actionSheet() = shoot("action-sheet", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            SampleForm()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                ActionSheetContent(
+                    title = "主题",
+                    actions = listOf(
+                        SheetAction("跟随系统", {}, selected = true),
+                        SheetAction("浅色", {}),
+                        SheetAction("深色", {}),
+                    ),
+                    onDismissRequest = {},
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun SampleForm() {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = { SubPageTopBar("编辑模特", onBack = {}) { TextButton(onClick = {}) { Text("保存") } } },
+            bottomBar = { BottomActionBar("添加模特", onClick = {}) },
+        ) { padding ->
+            Column(
+                Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormCard(title = "基本信息") {
+                    AppTextField(value = "我", onValueChange = {}, label = { Text("名称") }, singleLine = true)
+                    FormBlock(label = "性别") {
+                        SegmentedChoice(listOf("女", "男"), "女", { it }, {})
+                    }
+                    AppTextField(
+                        value = "",
+                        onValueChange = {},
+                        label = { Text("外貌描述") },
+                        placeholder = { Text("25 岁左右的亚洲女性，黑色长发，自然妆容") },
+                        minLines = 2,
+                    )
+                    AppTextField(value = "165", onValueChange = {}, label = { Text("身高") }, suffix = { Text("cm") }, singleLine = true)
+                    AppTextField(
+                        value = "300",
+                        onValueChange = {},
+                        label = { Text("体重") },
+                        suffix = { Text("kg") },
+                        isError = true,
+                        supportingText = { Text("请输入 25～250 之间的数字") },
+                        singleLine = true,
+                    )
+                    SelectField("尺码", "M", listOf("S", "M", "L"), { it }, {})
+                }
+                FormCard(title = "云同步", footer = "开启后，衣物、标签与试穿结果会自动备份到云端。") {
+                    FormValueRow("同步方式", "谷歌云盘", onClick = {})
+                    FormValueRow("学校", null, placeholder = "选择学校", onClick = {})
+                    FormSwitchRow("自动同步", checked = true, onCheckedChange = {}, description = "数据变化后在后台同步")
+                    FormSwitchRow("仅 Wi-Fi", checked = false, onCheckedChange = {})
+                }
+                FormCard(title = "风格") {
+                    FormBlock {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("简约", "通勤", "复古", "街头").forEachIndexed { i, t -> TagPill(t, selected = i < 2, onClick = {}) }
+                        }
+                    }
                 }
             }
         }

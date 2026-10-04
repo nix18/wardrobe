@@ -1,10 +1,8 @@
 package io.github.nix18.wardrobe.ui.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,8 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -26,10 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -39,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -73,12 +66,14 @@ fun BackButton(onBack: () -> Unit) {
     }
 }
 
-/** 二级页面通用顶栏：白底、标题居中、左侧返回箭头 */
+/** 二级页面通用顶栏：标题居中、左侧返回箭头 */
 @Composable
 fun SubPageTopBar(
     title: String,
     onBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    /** 顶栏底色：默认与二级页面的浅灰画布连成一片（深色为卡片色）；白底的详情页传 surface */
+    containerColor: Color = MaterialTheme.extraColors.subPageBar,
     actions: @Composable () -> Unit = {},
 ) {
     CenterAlignedTopAppBar(
@@ -87,8 +82,8 @@ fun SubPageTopBar(
         actions = { actions() },
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+            containerColor = containerColor,
+            scrolledContainerColor = containerColor,
         ),
     )
 }
@@ -106,15 +101,8 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier
-                .size(80.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(icon, null, tint = MaterialTheme.colorScheme.outline, size = 36.dp)
-        }
+        // 同类应用空状态：大号灰色线性图标，不加底色（放在浅灰画布或白色页面上都清楚）
+        AppIcon(icon, null, tint = MaterialTheme.colorScheme.outline, size = 64.dp)
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
@@ -200,6 +188,7 @@ fun SettingsItem(
     }
 }
 
+/** 确认对话框（同类应用样式，见 [AppDialog]）；[destructive] 的确认按钮同样是品牌红 */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -207,21 +196,14 @@ fun ConfirmDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    destructive: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") destructive: Boolean = false,
 ) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(); onDismiss() }) {
-                Text(
-                    confirmText,
-                    color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                )
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        title = title,
+        message = message,
+        confirmText = confirmText,
+        onConfirm = { onConfirm(); onDismiss() },
     )
 }
 
@@ -236,29 +218,22 @@ fun TextInputDialog(
     extraContent: @Composable ColumnScope.() -> Unit = {},
 ) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(label) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                extraContent()
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = text.isNotBlank(),
-                onClick = { onConfirm(text.trim()); onDismiss() },
-            ) { Text(stringResource(R.string.action_ok)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+        title = title,
+        confirmText = stringResource(R.string.action_ok),
+        confirmEnabled = text.isNotBlank(),
+        onConfirm = { onConfirm(text.trim()); onDismiss() },
+    ) {
+        AppTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        extraContent()
+    }
 }
 
 /** 卡片式分组容器：浅灰页面上的白色圆角卡片 */

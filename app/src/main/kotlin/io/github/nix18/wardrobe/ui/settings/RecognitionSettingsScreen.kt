@@ -1,16 +1,13 @@
 package io.github.nix18.wardrobe.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,13 +16,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,13 +55,19 @@ import io.github.nix18.wardrobe.data.settings.EmbeddingMode
 import io.github.nix18.wardrobe.data.settings.EmbeddingSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormDivider
+import io.github.nix18.wardrobe.ui.components.FormSwitchRow
 import io.github.nix18.wardrobe.ui.components.NoticeCard
-import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SelectField
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import io.github.nix18.wardrobe.work.ReindexWorker
 import io.github.nix18.wardrobe.work.WorkScheduler
+import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,8 +76,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import kotlin.math.roundToInt
 
 data class RecognitionUiState(
     val settings: AppSettings = AppSettings(),
@@ -191,97 +194,101 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
 
     val s = state.settings
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = { SubPageTopBar(stringResource(R.string.settings_recognition), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            SectionHeader(stringResource(R.string.recog_section_auto))
-            SwitchItem(stringResource(R.string.recog_auto_analyze), stringResource(R.string.recog_auto_analyze_desc), s.autoAnalyze, viewModel::setAutoAnalyze)
-            SwitchItem(stringResource(R.string.recog_check_dup), stringResource(R.string.recog_check_dup_desc), s.checkDuplicateOnAdd, viewModel::setCheckDuplicateOnAdd)
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FormCard(title = stringResource(R.string.recog_section_auto)) {
+                FormSwitchRow(
+                    label = stringResource(R.string.recog_auto_analyze),
+                    description = stringResource(R.string.recog_auto_analyze_desc),
+                    checked = s.autoAnalyze,
+                    onCheckedChange = viewModel::setAutoAnalyze,
+                )
+                FormSwitchRow(
+                    label = stringResource(R.string.recog_check_dup),
+                    description = stringResource(R.string.recog_check_dup_desc),
+                    checked = s.checkDuplicateOnAdd,
+                    onCheckedChange = viewModel::setCheckDuplicateOnAdd,
+                )
+            }
 
-            SectionHeader(stringResource(R.string.recog_section_routing))
-            Text(
-                stringResource(R.string.recog_routing_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
             val defaultLabel = stringResource(R.string.recog_use_default)
             val firstImageLabel = stringResource(R.string.recog_use_first_image)
             val imageSuffix = stringResource(R.string.recog_needs_image_provider)
             val visionSuffix = stringResource(R.string.recog_needs_vision)
-            AiTask.entries.forEach { task ->
-                // 对话任务只能选对话服务，图像任务只能选图像生成服务
-                val candidates = state.providers.filter { it.apiFormat.generatesImages == task.generatesImage }
-                SelectField(
-                    label = task.label + when {
-                        task.generatesImage -> imageSuffix
-                        task.needsVision -> visionSuffix
-                        else -> ""
-                    },
-                    value = s.taskProviders[task]?.takeIf { id -> candidates.any { it.id == id } },
-                    options = listOf<String?>(null) + candidates.map { it.id },
-                    optionLabel = { id ->
-                        id?.let { pid -> candidates.firstOrNull { it.id == pid }?.name }
-                            ?: if (task.generatesImage) firstImageLabel else defaultLabel
-                    },
-                    onSelect = { viewModel.setTaskProvider(task, it) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            FormCard(title = stringResource(R.string.recog_section_routing), footer = stringResource(R.string.recog_routing_desc)) {
+                AiTask.entries.forEach { task ->
+                    // 对话任务只能选对话服务，图像任务只能选图像生成服务
+                    val candidates = state.providers.filter { it.apiFormat.generatesImages == task.generatesImage }
+                    SelectField(
+                        label = task.label + when {
+                            task.generatesImage -> imageSuffix
+                            task.needsVision -> visionSuffix
+                            else -> ""
+                        },
+                        value = s.taskProviders[task]?.takeIf { id -> candidates.any { it.id == id } },
+                        options = listOf<String?>(null) + candidates.map { it.id },
+                        optionLabel = { id ->
+                            id?.let { pid -> candidates.firstOrNull { it.id == pid }?.name }
+                                ?: if (task.generatesImage) firstImageLabel else defaultLabel
+                        },
+                        onSelect = { viewModel.setTaskProvider(task, it) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            FormCard(title = stringResource(R.string.recog_section_dedupe), footer = stringResource(R.string.recog_dedupe_desc)) {
+                SliderItem(
+                    title = stringResource(R.string.recog_min_similarity),
+                    value = s.dedupe.minTagSimilarity,
+                    range = 0.2f..0.9f,
+                    format = { "${(it * 100).roundToInt()}%" },
+                    onDone = { v -> viewModel.updateDedupe { it.copy(minTagSimilarity = v) } },
+                )
+                SliderItem(
+                    title = stringResource(R.string.recog_top_k),
+                    value = s.dedupe.candidateTopK.toFloat(),
+                    range = 3f..20f,
+                    steps = 16,
+                    format = { it.roundToInt().toString() },
+                    onDone = { v -> viewModel.updateDedupe { it.copy(candidateTopK = v.roundToInt()) } },
+                )
+                SliderItem(
+                    title = stringResource(R.string.recog_max_pairs),
+                    value = s.dedupe.maxPairwiseChecks.toFloat(),
+                    range = 1f..10f,
+                    steps = 8,
+                    format = { it.roundToInt().toString() },
+                    onDone = { v -> viewModel.updateDedupe { it.copy(maxPairwiseChecks = v.roundToInt()) } },
+                )
+                SliderItem(
+                    title = stringResource(R.string.recog_image_weight),
+                    value = s.dedupe.imageWeight,
+                    range = 0f..0.6f,
+                    format = { "${(it * 100).roundToInt()}%" },
+                    onDone = { v -> viewModel.updateDedupe { it.copy(imageWeight = v) } },
+                )
+                SliderItem(
+                    title = stringResource(R.string.recog_stop_confidence),
+                    value = s.dedupe.stopConfidence,
+                    range = 0.6f..1f,
+                    format = { "${(it * 100).roundToInt()}%" },
+                    onDone = { v -> viewModel.updateDedupe { it.copy(stopConfidence = v) } },
+                )
+                FormSwitchRow(
+                    label = stringResource(R.string.recog_verify_single),
+                    description = stringResource(R.string.recog_verify_single_desc),
+                    checked = s.dedupe.verifySingleCandidate,
+                    onCheckedChange = { v -> viewModel.updateDedupe { it.copy(verifySingleCandidate = v) } },
                 )
             }
 
-            SectionHeader(stringResource(R.string.recog_section_dedupe))
-            Text(
-                stringResource(R.string.recog_dedupe_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SliderItem(
-                title = stringResource(R.string.recog_min_similarity),
-                value = s.dedupe.minTagSimilarity,
-                range = 0.2f..0.9f,
-                format = { "${(it * 100).roundToInt()}%" },
-                onDone = { v -> viewModel.updateDedupe { it.copy(minTagSimilarity = v) } },
-            )
-            SliderItem(
-                title = stringResource(R.string.recog_top_k),
-                value = s.dedupe.candidateTopK.toFloat(),
-                range = 3f..20f,
-                steps = 16,
-                format = { it.roundToInt().toString() },
-                onDone = { v -> viewModel.updateDedupe { it.copy(candidateTopK = v.roundToInt()) } },
-            )
-            SliderItem(
-                title = stringResource(R.string.recog_max_pairs),
-                value = s.dedupe.maxPairwiseChecks.toFloat(),
-                range = 1f..10f,
-                steps = 8,
-                format = { it.roundToInt().toString() },
-                onDone = { v -> viewModel.updateDedupe { it.copy(maxPairwiseChecks = v.roundToInt()) } },
-            )
-            SliderItem(
-                title = stringResource(R.string.recog_image_weight),
-                value = s.dedupe.imageWeight,
-                range = 0f..0.6f,
-                format = { "${(it * 100).roundToInt()}%" },
-                onDone = { v -> viewModel.updateDedupe { it.copy(imageWeight = v) } },
-            )
-            SliderItem(
-                title = stringResource(R.string.recog_stop_confidence),
-                value = s.dedupe.stopConfidence,
-                range = 0.6f..1f,
-                format = { "${(it * 100).roundToInt()}%" },
-                onDone = { v -> viewModel.updateDedupe { it.copy(stopConfidence = v) } },
-            )
-            SwitchItem(
-                stringResource(R.string.recog_verify_single),
-                stringResource(R.string.recog_verify_single_desc),
-                s.dedupe.verifySingleCandidate,
-            ) { v -> viewModel.updateDedupe { it.copy(verifySingleCandidate = v) } }
-
-            SectionHeader(stringResource(R.string.recog_section_vector))
             EmbeddingSection(
                 applied = s.embedding,
                 draft = draft,
@@ -298,21 +305,7 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
     }
 }
 
-@Composable
-private fun SwitchItem(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
+/** 卡片里的滑杆行：标签与当前值在上，滑杆在下 */
 @Composable
 private fun SliderItem(
     title: String,
@@ -323,18 +316,28 @@ private fun SliderItem(
     steps: Int = 0,
 ) {
     var current by remember(value) { mutableFloatStateOf(value) }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row {
-            Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Text(format(current), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Column {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
+                Text(format(current), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            Slider(
+                value = current,
+                onValueChange = { current = it },
+                onValueChangeFinished = { onDone(current) },
+                valueRange = range,
+                steps = steps,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.extraColors.brand,
+                    activeTrackColor = MaterialTheme.extraColors.brand,
+                    inactiveTrackColor = MaterialTheme.extraColors.trackOff,
+                    activeTickColor = Color.White.copy(alpha = 0.6f),
+                    inactiveTickColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                ),
+            )
         }
-        Slider(
-            value = current,
-            onValueChange = { current = it },
-            onValueChangeFinished = { onDone(current) },
-            valueRange = range,
-            steps = steps,
-        )
+        FormDivider()
     }
 }
 
@@ -352,12 +355,7 @@ private fun EmbeddingSection(
     onRebuild: () -> Unit,
 ) {
     val current = draft ?: applied
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            stringResource(R.string.recog_vector_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    FormCard(title = stringResource(R.string.recog_section_vector), footer = stringResource(R.string.recog_vector_desc)) {
         SegmentedChoice(
             options = EmbeddingMode.entries,
             selected = current.mode,
@@ -374,52 +372,57 @@ private fun EmbeddingSection(
                 onSelect = { id -> onEdit { it.copy(providerId = id) } },
                 supportingText = stringResource(R.string.recog_embedding_provider_hint),
             )
-            OutlinedTextField(
+            AppTextField(
                 value = current.model,
                 onValueChange = { v -> onEdit { it.copy(model = v) } },
                 label = { Text(stringResource(R.string.recog_embedding_model)) },
-                placeholder = { Text("text-embedding-v4 / text-embedding-3-small / BAAI/bge-m3") },
+                placeholder = { Text("text-embedding-v4") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = current.dimension.toString(),
-                    onValueChange = { v -> v.toIntOrNull()?.let { d -> onEdit { it.copy(dimension = d) } } },
-                    label = { Text(stringResource(R.string.recog_embedding_dimension)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(onClick = onProbe, enabled = !probing && current.model.isNotBlank()) {
-                    if (probing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Text(stringResource(R.string.recog_probe))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.recog_send_dimensions), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = current.sendDimensions, onCheckedChange = { v -> onEdit { it.copy(sendDimensions = v) } })
-            }
+            AppTextField(
+                value = current.dimension.toString(),
+                onValueChange = { v -> v.toIntOrNull()?.let { d -> onEdit { it.copy(dimension = d) } } },
+                label = { Text(stringResource(R.string.recog_embedding_dimension)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                trailingIcon = {
+                    TextButton(onClick = onProbe, enabled = !probing && current.model.isNotBlank()) {
+                        if (probing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        else Text(stringResource(R.string.recog_probe))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FormSwitchRow(
+                label = stringResource(R.string.recog_send_dimensions),
+                checked = current.sendDimensions,
+                onCheckedChange = { v -> onEdit { it.copy(sendDimensions = v) } },
+            )
         }
+    }
+    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (draft != null && draft != applied) {
-            NoticeCard(text = stringResource(R.string.recog_apply_hint), icon = R.drawable.ic_warning)
-            Button(onClick = onApply) { Text(stringResource(R.string.recog_apply)) }
+            NoticeCard(text = stringResource(R.string.recog_apply_hint), icon = R.drawable.ic_warning, onCanvas = true)
+            Button(onClick = onApply, modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(stringResource(R.string.recog_apply)) }
         }
-
         stats?.let {
             Text(
                 stringResource(R.string.recog_index_stats, it.embedderId, it.dimension, it.count),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
         val running = reindex?.state == WorkInfo.State.RUNNING || reindex?.state == WorkInfo.State.ENQUEUED
         if (running) {
             val done = reindex?.progress?.getInt(ReindexWorker.KEY_DONE, 0) ?: 0
             val total = reindex?.progress?.getInt(ReindexWorker.KEY_TOTAL, 0) ?: 0
-            Text(stringResource(R.string.recog_reindexing, done, total), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.recog_reindexing, done, total), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else done.toFloat() / total },
+                color = MaterialTheme.extraColors.brand,
+                trackColor = MaterialTheme.extraColors.trackOff,
                 modifier = Modifier.fillMaxWidth(),
             )
         } else if (reindex?.state == WorkInfo.State.FAILED) {
@@ -429,7 +432,8 @@ private fun EmbeddingSection(
                 icon = R.drawable.ic_error,
             )
         }
-        OutlinedButton(onClick = onRebuild, enabled = !running) { Text(stringResource(R.string.recog_rebuild)) }
-        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onRebuild, enabled = !running, modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) {
+            Text(stringResource(R.string.recog_rebuild))
+        }
     }
 }

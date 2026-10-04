@@ -13,27 +13,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,14 +62,21 @@ import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelJob
 import io.github.nix18.wardrobe.data.tryon.StepState
+import io.github.nix18.wardrobe.ui.components.ActionSheet
+import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.FormBlock
+import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormSwitchRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.NoticeCard
-import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
+import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.navigation.BodyProfileEditRoute
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -87,7 +86,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** 可编辑的数值字段及其合理范围 */
 enum class BodyField(val min: Float, val max: Float) {
@@ -369,8 +367,7 @@ fun BodyProfileEditScreen(
     }
 
     Scaffold(
-
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(
                 stringResource(if (state.isNew) R.string.body_new_title else R.string.body_edit_title),
@@ -391,41 +388,50 @@ fun BodyProfileEditScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp),
+                .padding(top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionHeader(stringResource(R.string.body_section_images))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!state.hasImageProvider) {
-                    NoticeCard(
-                        text = stringResource(R.string.body_need_image_provider),
-                        icon = R.drawable.ic_warning,
-                        action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TryOnView.entries.forEach { view ->
-                        val path = state.profile?.image(view)
-                        ViewSlot(
-                            view = view,
-                            path = path,
-                            step = state.job?.views?.get(view),
-                            canGenerate = state.hasImageProvider && !state.generating,
-                            onGenerate = {
-                                if (path != null) confirm = { viewModel.generateView(view) } else viewModel.generateView(view)
-                            },
-                            onReplace = {
-                                photoTarget = PhotoTarget.Replace(view)
-                                pickers.pickSingle()
-                            },
-                            onClear = { viewModel.clearView(view) },
-                            modifier = Modifier.weight(1f),
-                        )
+            if (!state.hasImageProvider) {
+                NoticeCard(
+                    text = stringResource(R.string.body_need_image_provider),
+                    icon = R.drawable.ic_warning,
+                    onCanvas = true,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
+                )
+            }
+            FormCard(title = stringResource(R.string.body_section_images), footer = stringResource(R.string.body_images_hint)) {
+                FormBlock {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TryOnView.entries.forEach { view ->
+                            val path = state.profile?.image(view)
+                            ViewSlot(
+                                view = view,
+                                path = path,
+                                step = state.job?.views?.get(view),
+                                canGenerate = state.hasImageProvider && !state.generating,
+                                onGenerate = {
+                                    if (path != null) confirm = { viewModel.generateView(view) } else viewModel.generateView(view)
+                                },
+                                onReplace = {
+                                    photoTarget = PhotoTarget.Replace(view)
+                                    pickers.pickSingle()
+                                },
+                                onClear = { viewModel.clearView(view) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
-                }
-                state.job?.let { job ->
-                    if (job.running || job.failedCount > 0 || job.error != null) {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Column(Modifier.padding(12.dp)) {
+                    state.job?.let { job ->
+                        if (job.running || job.failedCount > 0 || job.error != null) {
+                            Column(
+                                Modifier
+                                    .padding(top = 12.dp)
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(12.dp),
+                            ) {
                                 if (job.running && job.queued) {
                                     Text(
                                         stringResource(R.string.body_job_queued),
@@ -448,40 +454,34 @@ fun BodyProfileEditScreen(
                             }
                         }
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(
-                        onClick = { if (state.hasAnyImage) confirm = viewModel::generateAll else viewModel.generateAll() },
-                        enabled = state.hasImageProvider && !state.generating,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.body_generate_all), maxLines = 1)
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { if (state.hasAnyImage) confirm = viewModel::generateAll else viewModel.generateAll() },
+                            enabled = state.hasImageProvider && !state.generating,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        ) {
+                            AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.body_generate_all), maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                photoTarget = PhotoTarget.Generate
+                                pickers.pickSingle()
+                            },
+                            enabled = state.hasImageProvider && !state.generating,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        ) {
+                            AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.body_generate_from_photo), maxLines = 1)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            photoTarget = PhotoTarget.Generate
-                            pickers.pickSingle()
-                        },
-                        enabled = state.hasImageProvider && !state.generating,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.body_generate_from_photo), maxLines = 1)
-                    }
                 }
-                Text(
-                    stringResource(R.string.body_images_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
-            SectionHeader(stringResource(R.string.body_section_basic))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+            FormCard(title = stringResource(R.string.body_section_basic)) {
+                AppTextField(
                     value = form.name,
                     onValueChange = viewModel::setName,
                     label = { Text(stringResource(R.string.body_name)) },
@@ -489,17 +489,19 @@ fun BodyProfileEditScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(stringResource(R.string.body_gender), style = MaterialTheme.typography.labelLarge)
-                SegmentedChoice(
-                    options = BodyGender.entries,
-                    selected = form.gender,
-                    label = { it.label },
-                    onSelect = viewModel::setGender,
-                )
-                OutlinedTextField(
+                FormBlock(label = stringResource(R.string.body_gender)) {
+                    SegmentedChoice(
+                        options = BodyGender.entries,
+                        selected = form.gender,
+                        label = { it.label },
+                        onSelect = viewModel::setGender,
+                    )
+                }
+                AppTextField(
                     value = form.appearance,
                     onValueChange = viewModel::setAppearance,
                     label = { Text(stringResource(R.string.body_appearance)) },
+                    placeholder = { Text(ImagePrompts.defaultAppearance(form.gender, english = false)) },
                     supportingText = {
                         Text(stringResource(R.string.body_appearance_hint, ImagePrompts.defaultAppearance(form.gender, english = false)))
                     },
@@ -507,80 +509,81 @@ fun BodyProfileEditScreen(
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NumberField(form, BodyField.HEIGHT, R.string.body_height, R.string.unit_cm, viewModel::setValue, Modifier.weight(1f))
-                    NumberField(form, BodyField.WEIGHT, R.string.body_weight, R.string.unit_kg, viewModel::setValue, Modifier.weight(1f))
-                }
-                state.recommendation?.let { rec ->
+                NumberField(form, BodyField.HEIGHT, R.string.body_height, R.string.unit_cm, viewModel::setValue)
+                NumberField(form, BodyField.WEIGHT, R.string.body_weight, R.string.unit_kg, viewModel::setValue)
+                FormBlock {
+                    state.recommendation?.let { rec ->
+                        Text(
+                            stringResource(R.string.body_size_code, rec.sizeCode, rec.bmi.format(), rec.bmiLabel),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = viewModel::applyRecommendation,
+                        enabled = state.recommendation != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    ) {
+                        AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.body_recommend))
+                    }
                     Text(
-                        stringResource(R.string.body_size_code, rec.sizeCode, rec.bmi.format(), rec.bmiLabel),
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.body_recommend_hint),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                FilledTonalButton(
-                    onClick = viewModel::applyRecommendation,
-                    enabled = state.recommendation != null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.body_recommend))
-                }
-                Text(
-                    stringResource(R.string.body_recommend_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
-            SectionHeader(stringResource(R.string.body_section_measurements))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NumberField(form, BodyField.BUST, R.string.body_bust, R.string.unit_cm, viewModel::setValue, Modifier.weight(1f))
-                    NumberField(form, BodyField.WAIST, R.string.body_waist, R.string.unit_cm, viewModel::setValue, Modifier.weight(1f))
-                    NumberField(form, BodyField.HIP, R.string.body_hip, R.string.unit_cm, viewModel::setValue, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NumberField(form, BodyField.SHOULDER, R.string.body_shoulder, R.string.unit_cm, viewModel::setValue, Modifier.weight(1f))
-                    NumberField(form, BodyField.INSEAM, R.string.body_inseam, R.string.unit_cm, viewModel::setValue, Modifier.weight(1f))
-                }
-                Text(
-                    stringResource(R.string.body_measurements_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                state.warnings.forEach { warning ->
-                    NoticeCard(text = warning, icon = R.drawable.ic_warning)
-                }
+            FormCard(title = stringResource(R.string.body_section_measurements), footer = stringResource(R.string.body_measurements_hint)) {
+                NumberField(form, BodyField.BUST, R.string.body_bust, R.string.unit_cm, viewModel::setValue)
+                NumberField(form, BodyField.WAIST, R.string.body_waist, R.string.unit_cm, viewModel::setValue)
+                NumberField(form, BodyField.HIP, R.string.body_hip, R.string.unit_cm, viewModel::setValue)
+                NumberField(form, BodyField.SHOULDER, R.string.body_shoulder, R.string.unit_cm, viewModel::setValue)
+                NumberField(form, BodyField.INSEAM, R.string.body_inseam, R.string.unit_cm, viewModel::setValue)
+            }
+            state.warnings.forEach { warning ->
+                NoticeCard(text = warning, icon = R.drawable.ic_warning, onCanvas = true, modifier = Modifier.padding(horizontal = 12.dp))
             }
 
-            Spacer(Modifier.height(8.dp))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.body_as_default)) },
-                trailingContent = { Switch(checked = form.isDefault, onCheckedChange = viewModel::setDefault) },
-            )
+            FormCard {
+                FormSwitchRow(
+                    label = stringResource(R.string.body_as_default),
+                    checked = form.isDefault,
+                    onCheckedChange = viewModel::setDefault,
+                )
+            }
         }
     }
 
     pickedPhoto?.let { uri ->
-        PhotoUsageDialog(
-            onChoose = { cleanup ->
-                pickedPhoto = null
-                viewModel.generateFromPhoto(uri, cleanup)
-            },
-            onDismiss = { pickedPhoto = null },
+        ActionSheet(
+            onDismissRequest = { pickedPhoto = null },
+            title = stringResource(R.string.body_photo_title),
+            actions = listOf(
+                SheetAction(
+                    stringResource(R.string.body_photo_cleanup),
+                    { viewModel.generateFromPhoto(uri, true) },
+                    description = stringResource(R.string.body_photo_cleanup_desc),
+                ),
+                SheetAction(
+                    stringResource(R.string.body_photo_direct),
+                    { viewModel.generateFromPhoto(uri, false) },
+                    description = stringResource(R.string.body_photo_direct_desc),
+                ),
+            ),
         )
     }
     confirm?.let { action ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(stringResource(R.string.body_regenerate_title)) },
-            text = { Text(stringResource(R.string.body_regenerate_message)) },
-            confirmButton = {
-                TextButton(onClick = { confirm = null; action() }) { Text(stringResource(R.string.body_regenerate_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) } },
+            title = stringResource(R.string.body_regenerate_title),
+            message = stringResource(R.string.body_regenerate_message),
+            confirmText = stringResource(R.string.body_regenerate_confirm),
+            onConfirm = { confirm = null; action() },
         )
     }
 }
@@ -624,57 +627,24 @@ private fun ViewSlot(
                     AppIcon(R.drawable.ic_error, null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(2.dp))
                 }
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (path == null) R.string.body_view_generate else R.string.body_view_regenerate)) },
-                    leadingIcon = { AppIcon(R.drawable.ic_sparkle, null) },
-                    enabled = canGenerate,
-                    onClick = { menu = false; onGenerate() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.body_view_replace)) },
-                    leadingIcon = { AppIcon(R.drawable.ic_photo_library, null) },
-                    onClick = { menu = false; onReplace() },
-                )
-                if (path != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.body_view_clear)) },
-                        leadingIcon = { AppIcon(R.drawable.ic_delete, null) },
-                        onClick = { menu = false; onClear() },
-                    )
-                }
-            }
+        }
+        if (menu) {
+            ActionSheet(
+                onDismissRequest = { menu = false },
+                title = stringResource(view.labelRes()),
+                actions = listOfNotNull(
+                    if (canGenerate) {
+                        SheetAction(stringResource(if (path == null) R.string.body_view_generate else R.string.body_view_regenerate), onGenerate)
+                    } else {
+                        null
+                    },
+                    SheetAction(stringResource(R.string.body_view_replace), onReplace),
+                    if (path != null) SheetAction(stringResource(R.string.body_view_clear), onClear, destructive = true) else null,
+                ),
+            )
         }
         Text(stringResource(view.labelRes()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
     }
-}
-
-@Composable
-private fun PhotoUsageDialog(onChoose: (cleanup: Boolean) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.body_photo_title)) },
-        text = {
-            Column {
-                Surface(onClick = { onChoose(true) }, shape = MaterialTheme.shapes.medium) {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.body_photo_cleanup)) },
-                        supportingContent = { Text(stringResource(R.string.body_photo_cleanup_desc)) },
-                        leadingContent = { AppIcon(R.drawable.ic_sparkle, null) },
-                    )
-                }
-                Surface(onClick = { onChoose(false) }, shape = MaterialTheme.shapes.medium) {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.body_photo_direct)) },
-                        supportingContent = { Text(stringResource(R.string.body_photo_direct_desc)) },
-                        leadingContent = { AppIcon(R.drawable.ic_person, null) },
-                    )
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 @Composable
@@ -687,7 +657,7 @@ private fun NumberField(
     modifier: Modifier = Modifier,
 ) {
     val invalid = form.isInvalid(field)
-    OutlinedTextField(
+    AppTextField(
         value = form.text(field),
         onValueChange = { onChange(field, it) },
         label = { Text(stringResource(label)) },
