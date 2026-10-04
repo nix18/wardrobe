@@ -176,7 +176,14 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
   信息流、试穿、「我的」等分区页面用浅灰画布 + 白色卡片，表单与详情页整页白色。
 - 同类应用式的基础组件在 `ui/components/Brand.kt`：文字标签页（品牌红短指示条）、频道栏、胶囊标签、分区卡片、胶囊搜索框；
   瀑布流卡片在 `GarmentCard.kt`，封面比例来自图片宽高（限制在 3:4 到 4:3 之间），加载前即按比例占位，不会跳动。
-- 底栏与添加衣物弹层在 `WardrobeAppRoot.kt`；批量导入由应用级的 `BatchImporter` 执行，离开页面也不会中断。
+- 底栏、添加衣物弹层与左侧抽屉在 `WardrobeAppRoot.kt` / `AppDrawer.kt`；批量导入由应用级的 `BatchImporter` 执行，离开页面也不会中断。
+  底栏“我的”与抽屉“后台任务”上的角标来自 `MainViewModel.taskCount`。
+- 尺寸与深色配色按同类应用真实截图量取：信息流卡片圆角 4dp（`FeedCardShape`）、卡片间距约 5dp；
+  深色底 #0E0E10、卡片与顶栏 #1A191E、输入框与分隔 #2A292E，文字 #DCDCDE / #9B9B9D / #6D6C71。
+- 图标全部是本项目绘制的线性图标（24 网格、描边 1.7、圆头圆角），包括衣架、人台、衣柜等主题图标和
+  每种试穿版型的类别图标（`categoryIcon()`：先看类别的试穿版型，再按名称关键字猜）。
+- “我的”页参考同类应用个人主页：顶部为最近几件衣物封面的模糊拼贴（Android 12 以下只压暗），
+  上面是头像、统计、标签与快捷卡片；状态栏图标颜色随页面切换（`SystemBarIcons`）。
 - 界面截图：`app/src/test/.../ui/screenshots/ScreenshotTest.kt` 用 Robolectric 以示例数据渲染衣柜（浅色 / 深色）、详情、搜索、试穿、「我的」，
   运行 `./gradlew :app:testDebugUnitTest -Pscreenshots` 输出到 `app/build/screens`。为此衣柜、搜索、试穿页把界面拆成
   “状态 + 操作”的无状态部分（`WardrobeContent`、`TagSearchBody`、`TryOnContent`），ViewModel 只在外层页面里接线。
