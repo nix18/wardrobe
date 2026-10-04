@@ -217,7 +217,7 @@ internal fun MeContent(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.nav_me)) },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     val tasks = state.analysisTasks + state.imageTasks
                     IconButton(onClick = { onNavigate(TaskCenterRoute()) }) {

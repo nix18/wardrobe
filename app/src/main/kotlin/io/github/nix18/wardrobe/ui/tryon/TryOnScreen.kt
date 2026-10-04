@@ -120,7 +120,7 @@ fun TryOnScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.tryon_title)) },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 actions = {
                     IconButton(onClick = onManageModels) {
                         AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))

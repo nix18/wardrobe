@@ -63,7 +63,7 @@ class ScreenshotTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val outDir = File(System.getProperty("screenshotDir") ?: "build/screens").apply { mkdirs() }
 
-    /** 示例图片：test/resources/screens/*.jpg 复制到应用私有目录 thumbs/ 下，界面按相对路径读取 */
+    /** 示例图片：test/resources/screens 下的 jpg 复制到应用私有目录的 thumbs 文件夹，界面按相对路径读取 */
     private val sizes = mutableMapOf<String, Pair<Int, Int>>()
 
     @Before
