@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -75,6 +77,7 @@ fun TryOnScreen(
     onOpenOutfit: (String) -> Unit,
     onOpenWardrobe: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenTasks: () -> Unit,
     viewModel: TryOnViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -111,6 +114,11 @@ fun TryOnScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.tryon_title)) },
                 actions = {
+                    IconButton(onClick = onOpenTasks) {
+                        BadgedBox(badge = { if (state.imageTasks > 0) Badge { Text(state.imageTasks.toString()) } }) {
+                            AppIcon(R.drawable.ic_checklist, stringResource(R.string.tasks_title))
+                        }
+                    }
                     IconButton(onClick = onManageModels) {
                         AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))
                     }
@@ -235,10 +243,13 @@ fun TryOnScreen(
                 item(key = "job") {
                     JobCard(
                         job = job,
-                        onCancel = viewModel::cancelJob,
-                        onDismiss = viewModel::dismissJob,
-                        onRetry = viewModel::retryFailedViews,
+                        position = state.jobPosition,
+                        otherTasks = state.otherImageTasks,
+                        onCancel = { viewModel.cancelJob(job.id) },
+                        onDismiss = { viewModel.dismissJob(job.id) },
+                        onRetry = { viewModel.retryFailedViews(job.id) },
                         onOpen = { job.outfitId?.let(onOpenOutfit) },
+                        onOpenTasks = onOpenTasks,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
@@ -420,21 +431,32 @@ private fun GarmentTile(garment: WearableGarment, selected: Boolean, onClick: ()
     }
 }
 
+/**
+ * 最近提交的试穿任务。
+ * @param position 排队位置（1 起），已开始时为 null
+ * @param otherTasks 其他生图任务的数量，大于 0 时显示“后台任务”入口
+ */
 @Composable
 private fun JobCard(
     job: TryOnJob,
+    position: Int?,
+    otherTasks: Int,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onOpen: () -> Unit,
+    onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val done = job.views.values.count { it == StepState.Done }
+    val queued = job.running && job.queued
     val title = when {
-        job.running -> R.string.tryon_progress_running
-        job.error != null || done == 0 -> R.string.tryon_progress_failed
-        job.failedCount > 0 -> R.string.tryon_progress_partial
-        else -> R.string.tryon_progress_done
+        queued && position != null -> stringResource(R.string.tryon_progress_queued_at, position)
+        queued -> stringResource(R.string.tryon_progress_queued)
+        job.running -> stringResource(R.string.tryon_progress_running)
+        job.error != null || done == 0 -> stringResource(R.string.tryon_progress_failed)
+        job.failedCount > 0 -> stringResource(R.string.tryon_progress_partial)
+        else -> stringResource(R.string.tryon_progress_done)
     }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -442,13 +464,33 @@ private fun JobCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (job.running) {
+                if (queued) {
+                    AppIcon(R.drawable.ic_hourglass, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.dp)
+                    Spacer(Modifier.width(10.dp))
+                } else if (job.running) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
                 }
-                Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+            }
+            if (job.title.isNotBlank()) {
+                Text(
+                    job.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             ViewProgressRows(job)
+            if (otherTasks > 0) {
+                Text(
+                    stringResource(R.string.tryon_other_tasks, otherTasks),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onOpenTasks).padding(vertical = 4.dp),
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
                 if (job.running) {
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }

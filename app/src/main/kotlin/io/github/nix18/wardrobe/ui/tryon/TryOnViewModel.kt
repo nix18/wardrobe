@@ -24,6 +24,7 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelJob
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
@@ -78,7 +79,12 @@ data class TryOnUiState(
     val slot: TryOnSlot = TryOnSlot.TOP,
     val views: Set<TryOnView> = TryOnView.entries.toSet(),
     val note: String = "",
-    val job: TryOnJob? = null,
+    /** 排队中、进行中与失败的试穿任务 */
+    val jobs: List<TryOnJob> = emptyList(),
+    /** 最近一次全部成功的试穿任务 */
+    val lastSucceeded: TryOnJob? = null,
+    /** 生图队列中等待的任务 id（试穿与模特形象共用） */
+    val waiting: List<String> = emptyList(),
     val history: List<Outfit> = emptyList(),
     val hasImageProvider: Boolean = true,
     /** 可选的动作：内置 + 用户模板 */
@@ -100,10 +106,19 @@ data class TryOnUiState(
 
     fun garmentsFor(slot: TryOnSlot): List<WearableGarment> = garments.filter { it.slot == slot }
 
-    val generating: Boolean get() = job?.running == true
+    /** 试穿页显示的任务：最近提交的一个 */
+    val job: TryOnJob? get() = (jobs + listOfNotNull(lastSucceeded)).maxByOrNull { it.createdAt }
+
+    /** [job] 的排队位置（1 起），不在排队时为 null */
+    val jobPosition: Int? get() = job?.let { j -> waiting.indexOf(j.id).takeIf { it >= 0 }?.plus(1) }
+
+    /** 除 [job] 外的其他生图任务（试穿与模特形象，含失败的） */
+    val otherImageTasks: Int get() = jobs.count { it.id != job?.id } + modelJobs.size
+
+    val imageTasks: Int get() = jobs.size + modelJobs.size
 
     val canGenerate: Boolean
-        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty() && !generating
+        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
 
     companion object {
         /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
@@ -126,6 +141,7 @@ class TryOnViewModel @Inject constructor(
     modelGenerator: ModelImageGenerator,
     private val poseRepository: PoseRepository,
     private val poseDetector: PoseDetector,
+    private val runner: ImageTaskRunner,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -142,7 +158,9 @@ class TryOnViewModel @Inject constructor(
     init {
         viewModelScope.launch { bodies.profiles.collect { list -> _state.update { it.copy(models = list) } } }
         viewModelScope.launch { modelGenerator.jobs.collect { jobs -> _state.update { it.copy(modelJobs = jobs) } } }
-        viewModelScope.launch { generator.job.collect { job -> _state.update { it.copy(job = job) } } }
+        viewModelScope.launch { generator.jobs.collect { jobs -> _state.update { it.copy(jobs = jobs) } } }
+        viewModelScope.launch { generator.lastSucceeded.collect { job -> _state.update { it.copy(lastSucceeded = job) } } }
+        viewModelScope.launch { runner.waiting.collect { ids -> _state.update { it.copy(waiting = ids) } } }
         viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
         viewModelScope.launch {
             poseRepository.guides.collect { list ->
@@ -259,17 +277,31 @@ class TryOnViewModel @Inject constructor(
             _messages.trySend(problem ?: R.string.tryon_need_model_image)
             return
         }
-        if (!generator.start(model.id, s.worn.map { it.id }, s.views, s.note, s.pose?.id)) _messages.trySend(R.string.tryon_busy)
+        val garmentIds = s.worn.map { it.id }
+        val note = s.note.trim()
+        // 连点或重复提交：相同的试穿还在排队或生成中
+        val duplicate = s.jobs.any {
+            (it.queued || it.running) && it.modelId == model.id && it.garmentIds == garmentIds &&
+                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id
+        }
+        if (duplicate) {
+            _messages.trySend(R.string.tryon_busy)
+            return
+        }
+        val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
+        val title = s.worn.joinToString(" + ") { it.name }
+        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title) ?: return
+        if (busy) _messages.trySend(R.string.tryon_queued)
     }
 
-    fun cancelJob() = generator.cancel()
+    fun cancelJob(jobId: String) = generator.cancel(jobId)
 
     /** 重试失败的视角（结果写入同一条试穿记录） */
-    fun retryFailedViews() {
-        if (!generator.retryFailed()) _messages.trySend(R.string.tryon_busy)
+    fun retryFailedViews(jobId: String) {
+        generator.retryFailed(jobId)
     }
 
-    fun dismissJob() = generator.dismiss()
+    fun dismissJob(jobId: String) = generator.dismiss(jobId)
 
     private fun wear(garment: WearableGarment) = _state.update { s ->
         // 连衣裙与上装/下装互斥

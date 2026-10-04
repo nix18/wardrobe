@@ -21,6 +21,7 @@ import io.github.nix18.wardrobe.ui.settings.ai.AiProviderEditScreen
 import io.github.nix18.wardrobe.ui.settings.ai.AiProvidersScreen
 import io.github.nix18.wardrobe.ui.settings.prompt.PromptEditScreen
 import io.github.nix18.wardrobe.ui.settings.prompt.PromptTemplatesScreen
+import io.github.nix18.wardrobe.ui.tasks.TaskCenterScreen
 import io.github.nix18.wardrobe.ui.tryon.BodyProfileEditScreen
 import io.github.nix18.wardrobe.ui.tryon.BodyProfilesScreen
 import io.github.nix18.wardrobe.ui.tryon.OutfitDetailScreen
@@ -37,6 +38,7 @@ fun AppNavHost(
     val back: () -> Unit = { navController.popBackStack() }
     val openGarment: (String) -> Unit = { navController.navigate(GarmentDetailRoute(it)) }
     val openAiSettings: () -> Unit = { navController.navigate(AiProvidersRoute) }
+    val openTasks: (Int) -> Unit = { tab -> navController.navigate(TaskCenterRoute(tab)) { launchSingleTop = true } }
     // 切到“试穿”页并预选衣物；不恢复旧的试穿页状态，保证参数生效
     val openTryOn: (TryOnRoute) -> Unit = { route ->
         navController.navigate(route) {
@@ -53,6 +55,7 @@ fun AppNavHost(
                 onAddWithImages = { uris -> navController.navigate(GarmentEditRoute(imageUris = uris)) },
                 onOpenSearch = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
                 onOpenAiSettings = openAiSettings,
+                onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
             )
         }
         composable<SearchRoute> {
@@ -71,6 +74,7 @@ fun AppNavHost(
                 onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
                 onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
                 onOpenAiSettings = openAiSettings,
+                onOpenTasks = { openTasks(TaskCenterTab.IMAGES) },
             )
         }
         composable<SettingsRoute> {
@@ -139,6 +143,15 @@ fun AppNavHost(
         composable<TaxonomyRoute> { TaxonomyScreen(onBack = back) }
         composable<SyncSettingsRoute> { SyncSettingsScreen(onBack = back) }
         composable<AiLogRoute> { AiLogScreen(onBack = back) }
+        composable<TaskCenterRoute> {
+            TaskCenterScreen(
+                onBack = back,
+                onOpenGarment = openGarment,
+                onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
+                onOpenModel = { id -> navController.navigate(BodyProfileEditRoute(id)) },
+                onOpenAiSettings = openAiSettings,
+            )
+        }
         composable<AboutRoute> { AboutScreen(onBack = back) }
     }
 }

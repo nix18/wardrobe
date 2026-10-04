@@ -8,6 +8,7 @@ import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TagDimension
@@ -21,6 +22,7 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,11 +39,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** 一次 AI 试穿的进度；[outfitId] 在第一张图生成后出现 */
 data class TryOnJob(
+    val id: String,
     val modelId: String,
     val garmentIds: List<String>,
     override val views: Map<TryOnView, StepState>,
@@ -50,6 +54,11 @@ data class TryOnJob(
     override val error: String? = null,
     /** 选择的动作（内置动作或用户模板 id）；null 为默认姿势 */
     val poseId: String? = null,
+    /** 列表中显示的名称（所选衣物） */
+    val title: String = "",
+    /** 还在排队、没有开始 */
+    val queued: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
 ) : ViewsProgress
 
 /**
@@ -58,6 +67,7 @@ data class TryOnJob(
  * 生成顺序：先生成正面；侧面与背面并行生成，并把正面结果作为额外参考图，让三张图中的衣物细节保持一致。
  * 模特缺少某个视角的底图时，用正面底图并在提示词中要求模型转身。
  * 参考图数量超过模型上限时，把多出来的衣物拼成一张图。
+ * 任务通过 [ImageTaskRunner] 与模特形象生成共用一个队列，依次执行；可以随时提交新任务、取消排队中的任务。
  * 选择了动作时，正面把动作骨骼图作为第 2 张参考图；侧面与背面以正面结果为图1（人物、衣物、动作都以它为准）只转换视角，
  * 并附带由带深度的骨骼推算出的该视角骨骼——不能在模特的侧面/背面站姿底图上换装，否则编辑模型会沿用底图的站姿。
  */
@@ -71,59 +81,101 @@ class TryOnGenerator @Inject constructor(
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
     private val poses: PoseRepository,
+    private val runner: ImageTaskRunner,
 ) {
-    private val _job = MutableStateFlow<TryOnJob?>(null)
-    val job: StateFlow<TryOnJob?> = _job.asStateFlow()
-    private var running: Job? = null
+    /** 排队中、进行中与失败的任务（按提交顺序）；全部成功的任务完成后移出列表 */
+    private val _jobs = MutableStateFlow<List<TryOnJob>>(emptyList())
+    val jobs: StateFlow<List<TryOnJob>> = _jobs.asStateFlow()
+
+    /** 最近一次全部成功的任务，供试穿页显示“查看结果”，关闭后清除 */
+    private val _lastSucceeded = MutableStateFlow<TryOnJob?>(null)
+    val lastSucceeded: StateFlow<TryOnJob?> = _lastSucceeded.asStateFlow()
+
+    private val running = ConcurrentHashMap<String, Job>()
     private val outfitLock = Mutex()
 
-    val isRunning: Boolean get() = running?.isActive == true
+    fun isActive(jobId: String): Boolean = running[jobId]?.isActive == true
 
-    /** 开始生成；已有任务在运行时返回 false */
-    fun start(modelId: String, garmentIds: List<String>, views: Set<TryOnView>, note: String, poseId: String? = null): Boolean {
-        if (isRunning || garmentIds.isEmpty() || views.isEmpty()) return false
-        val job = TryOnJob(modelId, garmentIds, views.sorted().associateWith { StepState.Pending }, note.trim(), poseId = poseId)
+    /** 提交试穿任务（排队执行）；返回任务 id，参数无效时返回 null */
+    fun start(
+        modelId: String,
+        garmentIds: List<String>,
+        views: Set<TryOnView>,
+        note: String,
+        poseId: String? = null,
+        title: String = "",
+    ): String? {
+        if (garmentIds.isEmpty() || views.isEmpty()) return null
+        val job = TryOnJob(
+            id = Ids.newId(),
+            modelId = modelId,
+            garmentIds = garmentIds,
+            views = views.sorted().associateWith { StepState.Pending },
+            note = note.trim(),
+            poseId = poseId,
+            title = title,
+        )
+        _jobs.update { it + job }
         launch(job, views)
-        return true
+        return job.id
     }
 
-    /** 重试上一次任务中失败的视角，结果写入同一条试穿记录；没有可重试的视角或任务仍在运行时返回 false */
-    fun retryFailed(): Boolean {
-        val job = _job.value ?: return false
-        if (isRunning) return false
+    /** 重新排队任务中失败的视角，结果写入同一条试穿记录；没有可重试的视角或任务未结束时返回 false */
+    fun retryFailed(jobId: String): Boolean {
+        val job = _jobs.value.firstOrNull { it.id == jobId } ?: return false
+        if (isActive(jobId)) return false
         val views = job.retryableViews
         if (views.isEmpty()) return false
-        launch(job.copy(error = null, views = job.views + views.associateWith { StepState.Pending }), views)
+        val retry = job.copy(error = null, views = job.views + views.associateWith { StepState.Pending }, queued = true)
+        replace(retry)
+        launch(retry, views)
         return true
     }
 
     private fun launch(job: TryOnJob, views: Set<TryOnView>) {
-        _job.value = job
-        running = scope.launch {
+        running[job.id] = scope.launch {
             try {
-                run(job.modelId, job.garmentIds, views, job.note, job.outfitId, job.poseId)
+                runner.run(job.id, onStart = { update(job.id) { it.copy(queued = false) } }) {
+                    run(job.id, job.modelId, job.garmentIds, views, job.note, job.outfitId, job.poseId)
+                }
+                // 全部成功：移出任务列表（成功的任务不保留），留给试穿页显示结果
+                val finished = _jobs.value.firstOrNull { it.id == job.id }
+                if (finished != null && finished.failedCount == 0 && finished.error == null) {
+                    _jobs.update { list -> list.filterNot { it.id == job.id } }
+                    _lastSucceeded.value = finished
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "try-on failed", e)
-                _job.update { it?.copy(error = e.toUserMessage()) }
+                update(job.id) { it.copy(error = e.toUserMessage(), queued = false) }
+            } finally {
+                running.remove(job.id)
             }
         }
     }
 
-    fun cancel() {
-        running?.cancel()
-        running = null
-        _job.value = null
+    /** 取消排队中或进行中的任务（已生成的视角保留在试穿记录里） */
+    fun cancel(jobId: String) {
+        running.remove(jobId)?.cancel()
+        _jobs.update { list -> list.filterNot { it.id == jobId } }
     }
 
-    /** 关闭已结束任务的进度卡片 */
-    fun dismiss() {
-        if (!isRunning) _job.value = null
+    /** 移除已结束（失败）的任务，或关闭试穿页上的“完成”卡片 */
+    fun dismiss(jobId: String) {
+        if (isActive(jobId)) return
+        _jobs.update { list -> list.filterNot { it.id == jobId } }
+        _lastSucceeded.update { if (it?.id == jobId) null else it }
     }
+
+    private fun replace(job: TryOnJob) = _jobs.update { list -> list.map { if (it.id == job.id) job else it } }
+
+    private fun update(jobId: String, transform: (TryOnJob) -> TryOnJob) =
+        _jobs.update { list -> list.map { if (it.id == jobId) transform(it) else it } }
 
     /** @param existingOutfitId 重试时写入的已有试穿记录 */
     private suspend fun run(
+        jobId: String,
         modelId: String,
         garmentIds: List<String>,
         views: Set<TryOnView>,
@@ -164,7 +216,7 @@ class TryOnGenerator @Inject constructor(
 
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
-        val saver = OutfitSaver(modelId, garmentIds, outfitName, note, generatedBy, existingOutfitId, pose?.id)
+        val saver = OutfitSaver(jobId, modelId, garmentIds, outfitName, note, generatedBy, existingOutfitId, pose?.id)
 
         // 只重试侧面/背面时，用已生成的正面作为参考
         var frontResult: ImagePayload? = existingOutfitId
@@ -173,7 +225,7 @@ class TryOnGenerator @Inject constructor(
             ?.takeIf { imageStore.exists(it) }
             ?.let { imageStore.readForAi(it, BASE_SIDE) }
         if (TryOnView.FRONT in views) {
-            val ok = step(TryOnView.FRONT) {
+            val ok = step(jobId, TryOnView.FRONT) {
                 val base = imageStore.readForAi(frontBase, BASE_SIDE)
                 val skeleton = skeletons[TryOnView.FRONT]
                 val image = service.tryOn(
@@ -190,7 +242,7 @@ class TryOnGenerator @Inject constructor(
                 frontResult = imageStore.readForAi(file, BASE_SIDE)
             }
             if (!ok) {
-                skipRemaining("正面生成失败，已跳过")
+                skipRemaining(jobId, "正面生成失败，已跳过")
                 return
             }
         }
@@ -198,7 +250,7 @@ class TryOnGenerator @Inject constructor(
         coroutineScope {
             (views - TryOnView.FRONT).sorted().map { view ->
                 async {
-                    step(view) {
+                    step(jobId, view) {
                         val front = frontResult
                         val image = if (pose != null && front != null) {
                             // 有动作：以穿好衣物、摆好动作的正面结果为图1只转换视角，附带该视角的骨骼
@@ -264,6 +316,7 @@ class TryOnGenerator @Inject constructor(
 
     /** 第一张图生成时创建搭配记录，之后把各视角的图写入同一条记录 */
     private inner class OutfitSaver(
+        private val jobId: String,
         private val modelId: String,
         private val garmentIds: List<String>,
         private val name: String,
@@ -296,32 +349,32 @@ class TryOnGenerator @Inject constructor(
                     ).withImage(view, file),
                 )
                 outfitId = saved.id
-                _job.update { it?.copy(outfitId = saved.id) }
+                update(jobId) { it.copy(outfitId = saved.id) }
             } else {
                 outfits.update(id) { it.withImage(view, file) }
             }
         }
     }
 
-    private suspend fun step(view: TryOnView, block: suspend () -> Unit): Boolean {
-        setState(view, StepState.Running)
+    private suspend fun step(jobId: String, view: TryOnView, block: suspend () -> Unit): Boolean {
+        setState(jobId, view, StepState.Running)
         return try {
             block()
-            setState(view, StepState.Done)
+            setState(jobId, view, StepState.Done)
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Log.w(TAG, "try-on $view failed", e)
-            setState(view, StepState.Failed(e.toUserMessage()))
+            setState(jobId, view, StepState.Failed(e.toUserMessage()))
             false
         }
     }
 
-    private fun setState(view: TryOnView, state: StepState) = _job.update { it?.copy(views = it.views + (view to state)) }
+    private fun setState(jobId: String, view: TryOnView, state: StepState) = update(jobId) { it.copy(views = it.views + (view to state)) }
 
-    private fun skipRemaining(reason: String) = _job.update { job ->
-        job?.copy(views = job.views.mapValues { (_, s) -> if (s.finished) s else StepState.Failed(reason) })
+    private fun skipRemaining(jobId: String, reason: String) = update(jobId) { job ->
+        job.copy(views = job.views.mapValues { (_, s) -> if (s.finished) s else StepState.Failed(reason) })
     }
 
     private companion object {

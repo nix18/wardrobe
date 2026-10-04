@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">后台任务</string>
+    <string name="tasks_view">查看</string>
+    <string name="tasks_summary">识图打标 %1$d 个 · 生图 %2$d 个</string>
+    <string name="tasks_summary_empty">识图打标与生图的排队情况，失败的任务可以重试</string>
+    <string name="tasks_tab_analysis">识图打标</string>
+    <string name="tasks_tab_images">生图</string>
+    <string name="tasks_tab_count">%1$s（%2$d）</string>
+    <string name="tasks_section_running">进行中</string>
+    <string name="tasks_section_queued">排队中 · %1$d</string>
+    <string name="tasks_section_failed">失败 · %1$d</string>
+    <string name="tasks_cancel_all">全部取消</string>
+    <string name="tasks_retry_all">全部重试</string>
+    <string name="tasks_dismiss_all">全部移除</string>
+    <string name="tasks_cancel">取消任务</string>
+    <string name="tasks_dismiss">移除</string>
+    <string name="tasks_position">排队中 · 第 %1$d 位</string>
+    <string name="tasks_waiting">等待开始</string>
+    <string name="tasks_analyzing">正在识别…</string>
+    <string name="tasks_failed_unknown">识别失败</string>
+    <string name="tasks_kind_tryon">试穿</string>
+    <string name="tasks_kind_model">模特形象</string>
+    <string name="tasks_retry_views">重试 %1$d 个视角</string>
+    <string name="tasks_view_partial">查看已生成</string>
+    <string name="tasks_analysis_empty_title">没有识图任务</string>
+    <string name="tasks_analysis_empty_message">添加衣物后，AI 会在后台依次识别类别、颜色、风格等标签。识别成功的任务不保留记录</string>
+    <string name="tasks_images_empty_title">没有生图任务</string>
+    <string name="tasks_images_empty_message">试穿与模特形象生成会在这里排队，依次执行。成功的任务不保留记录，结果可在试穿记录与模特页查看</string>
+    <string name="tasks_analysis_footer">识别成功的衣物会自动移出列表。取消后衣物保持“未识别”，之后可以在编辑页手动识别</string>
+    <string name="tasks_images_footer">生图任务依次执行，成功后自动移出列表。排队中的任务只保存在内存中，应用被系统关闭后需要重新提交</string>
+    <string name="tasks_stalled">排队的衣物没有在识别：后台识别遇到 AI 服务错误后会暂停，请检查配置后重新开始</string>
+    <string name="tasks_resume">开始识别</string>
+    <string name="tasks_setup_ai">配置</string>
+    <string name="tasks_no_ai">还没有配置 AI 服务，排队中的衣物会在配置后开始识别</string>
+</resources>

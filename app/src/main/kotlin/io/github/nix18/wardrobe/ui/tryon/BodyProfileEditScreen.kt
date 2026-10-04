@@ -424,6 +424,14 @@ fun BodyProfileEditScreen(
                     if (job.running || job.failedCount > 0 || job.error != null) {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(Modifier.padding(12.dp)) {
+                                if (job.running && job.queued) {
+                                    Text(
+                                        stringResource(R.string.body_job_queued),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
                                 ViewProgressRows(job)
                                 Row(Modifier.align(Alignment.End)) {
                                     TextButton(onClick = if (job.running) viewModel::cancelJob else viewModel::dismissJob) {

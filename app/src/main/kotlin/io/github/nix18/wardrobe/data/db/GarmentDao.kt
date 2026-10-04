@@ -58,6 +58,24 @@ interface GarmentDao {
     @Query("UPDATE garments SET aiStatus = :status, aiError = :error WHERE id = :id")
     suspend fun setAiStatus(id: String, status: AnalysisStatus, error: String?)
 
+    /** 仅当当前状态为 [from] 时修改（避免与后台识别同时修改时互相覆盖） */
+    @Query("UPDATE garments SET aiStatus = :to, aiError = NULL WHERE id = :id AND aiStatus = :from")
+    suspend fun changeAiStatus(id: String, from: AnalysisStatus, to: AnalysisStatus): Int
+
+    /** 识图任务列表：排队中、识别中与失败的衣物，按排队顺序（与后台识别领取的顺序一致） */
+    @Query(
+        """
+        SELECT g.id, g.name, g.tags, g.aiStatus, g.aiError, g.createdAt,
+            (SELECT i.thumbName FROM garment_images i
+             WHERE i.garmentId = g.id AND i.deletedAt IS NULL
+             ORDER BY i.sortOrder LIMIT 1) AS thumbName
+        FROM garments g
+        WHERE g.deletedAt IS NULL AND g.aiStatus IN (:statuses)
+        ORDER BY g.createdAt
+        """,
+    )
+    fun observeAnalysisTasks(statuses: List<AnalysisStatus>): Flow<List<AnalysisTaskRow>>
+
     @Query("SELECT COUNT(*) FROM garments WHERE deletedAt IS NULL")
     fun observeCount(): Flow<Int>
 

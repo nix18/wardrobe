@@ -102,6 +102,17 @@ data class GarmentSummaryRow(
     val updatedAt: Long,
 )
 
+/** 识图任务列表的一行 */
+data class AnalysisTaskRow(
+    val id: String,
+    val name: String,
+    val tags: GarmentTags,
+    val aiStatus: AnalysisStatus,
+    val aiError: String?,
+    val createdAt: Long,
+    val thumbName: String?,
+)
+
 @Entity(
     tableName = "taxonomy",
     indices = [Index(value = ["kind", "sortOrder"]), Index("deletedAt")],

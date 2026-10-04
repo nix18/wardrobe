@@ -222,7 +222,6 @@ class GarmentRepository @Inject constructor(
 
     suspend fun pendingAnalysisIds(): List<String> = dao.idsWithStatus(AnalysisStatus.PENDING)
 
-    /** 应用被杀时可能残留 RUNNING 状态，重新排队 */
     /** 把识别失败的衣物重新排队，返回数量 */
     suspend fun requeueFailed(): Int {
         val ids = dao.idsWithStatus(AnalysisStatus.FAILED)
@@ -230,6 +229,12 @@ class GarmentRepository @Inject constructor(
         return ids.size
     }
 
+    /** 用户取消了识别中的衣物：恢复为“未识别”（已经识别完成的不受影响） */
+    suspend fun abandonAnalysis(id: String) {
+        dao.changeAiStatus(id, AnalysisStatus.RUNNING, AnalysisStatus.NONE)
+    }
+
+    /** 应用被杀时可能残留 RUNNING 状态，重新排队 */
     suspend fun requeueInterrupted() {
         dao.idsWithStatus(AnalysisStatus.RUNNING).forEach { dao.setAiStatus(it, AnalysisStatus.PENDING, null) }
     }

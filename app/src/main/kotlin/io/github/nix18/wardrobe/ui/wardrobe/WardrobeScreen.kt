@@ -60,6 +60,7 @@ fun WardrobeScreen(
     onAddWithImages: (List<String>) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenTasks: () -> Unit,
     viewModel: WardrobeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -119,6 +120,7 @@ fun WardrobeScreen(
                     text = stringResource(R.string.wardrobe_pending_analysis, state.pendingAnalysis),
                     icon = R.drawable.ic_auto_awesome,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    action = { TextButton(onClick = onOpenTasks) { Text(stringResource(R.string.tasks_view)) } },
                 )
             }
             if (failedAnalysis > 0 && state.pendingAnalysis == 0) {
@@ -126,7 +128,12 @@ fun WardrobeScreen(
                     text = stringResource(R.string.wardrobe_failed_analysis, failedAnalysis),
                     icon = R.drawable.ic_error,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    action = { TextButton(onClick = viewModel::retryFailedAnalysis) { Text(stringResource(R.string.action_retry)) } },
+                    action = {
+                        Row {
+                            TextButton(onClick = onOpenTasks) { Text(stringResource(R.string.tasks_view)) }
+                            TextButton(onClick = viewModel::retryFailedAnalysis) { Text(stringResource(R.string.action_retry)) }
+                        }
+                    },
                 )
             }
             when {

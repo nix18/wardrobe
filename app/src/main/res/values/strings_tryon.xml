@@ -109,7 +109,12 @@
     <string name="tryon_need_model_image">所选模特还没有形象图</string>
     <string name="tryon_need_garment">至少选择一件衣物</string>
     <string name="tryon_need_view">至少选择一个视角</string>
-    <string name="tryon_busy">已有试穿任务在进行中</string>
+    <string name="tryon_busy">相同的试穿已在排队或生成中</string>
+    <string name="body_job_queued">排队中：生图任务依次执行，前面的任务完成后开始</string>
+    <string name="tryon_queued">已加入生图队列，前面的任务完成后开始生成</string>
+    <string name="tryon_progress_queued">排队中</string>
+    <string name="tryon_progress_queued_at">排队中（第 %1$d 位）</string>
+    <string name="tryon_other_tasks">另有 %1$d 个生图任务，查看后台任务 ›</string>
     <string name="tryon_progress_running">正在生成试穿效果</string>
     <string name="tryon_progress_done">生成完成</string>
     <string name="tryon_progress_partial">部分视角生成失败</string>

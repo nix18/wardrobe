@@ -3,10 +3,12 @@ package io.github.nix18.wardrobe.data.tryon
 import android.net.Uri
 import android.util.Log
 import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
+import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,9 +27,13 @@ import javax.inject.Singleton
 
 /** 一个模特的形象生成进度 */
 data class ModelJob(
+    val id: String,
     val modelId: String,
     override val views: Map<TryOnView, StepState>,
     override val error: String? = null,
+    /** 还在排队、没有开始 */
+    val queued: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
 ) : ViewsProgress
 
 /**
@@ -35,7 +41,8 @@ data class ModelJob(
  * - 正面：有用户照片时按“照片预处理”任务把照片处理成干净的全身照，否则按身材与外貌描述文生图；
  * - 侧面、背面：以正面为参考图生成，保证是同一个人、同一套基础衣着。
  *
- * 任务在应用级协程中运行，离开页面不会中断（生图按次计费，中途取消会浪费已发出的请求）。
+ * 任务在应用级协程中运行，离开页面不会中断（生图按次计费，中途取消会浪费已发出的请求）；
+ * 与试穿共用 [ImageTaskRunner] 的队列依次执行。全部成功的任务结束后移出列表，失败的保留以便重试。
  */
 @Singleton
 class ModelImageGenerator @Inject constructor(
@@ -43,6 +50,7 @@ class ModelImageGenerator @Inject constructor(
     private val ai: AiService,
     private val bodies: BodyProfileRepository,
     private val imageStore: ImageStore,
+    private val runner: ImageTaskRunner,
 ) {
     private val _jobs = MutableStateFlow<Map<String, ModelJob>>(emptyMap())
     val jobs: StateFlow<Map<String, ModelJob>> = _jobs.asStateFlow()
@@ -60,13 +68,17 @@ class ModelImageGenerator @Inject constructor(
      */
     fun generateFromPhoto(modelId: String, photo: Uri, cleanup: Boolean, note: String = ""): Boolean {
         val views = if (cleanup) TryOnView.entries.toSet() else setOf(TryOnView.SIDE, TryOnView.BACK)
-        return launch(modelId, views) {
-            val stored = imageStore.import(photo)
-            bodies.update(modelId) { p ->
-                if (cleanup) p.copy(sourceImage = stored.fileName) else p.copy(sourceImage = stored.fileName, frontImage = stored.fileName)
-            } ?: throw IllegalStateException("模特不存在")
-            run(modelId, views, note)
-        }
+        return launch(
+            modelId,
+            views,
+            // 排队前先保存照片：相册授予的读取权限可能在排队期间失效
+            prepare = {
+                val stored = imageStore.import(photo)
+                bodies.update(modelId) { p ->
+                    if (cleanup) p.copy(sourceImage = stored.fileName) else p.copy(sourceImage = stored.fileName, frontImage = stored.fileName)
+                } ?: throw IllegalStateException("模特不存在")
+            },
+        ) { run(modelId, views, note) }
     }
 
     /** 重试上一次生成中失败的视角；没有可重试的视角或仍在生成时返回 false */
@@ -95,22 +107,36 @@ class ModelImageGenerator @Inject constructor(
         if (!isRunning(modelId)) _jobs.update { it - modelId }
     }
 
-    private fun launch(modelId: String, views: Set<TryOnView>, block: suspend () -> Unit): Boolean {
+    private fun launch(
+        modelId: String,
+        views: Set<TryOnView>,
+        prepare: suspend () -> Unit = {},
+        block: suspend () -> Unit,
+    ): Boolean {
         if (isRunning(modelId)) return false
-        _jobs.update { it + (modelId to ModelJob(modelId, views.sorted().associateWith { StepState.Pending })) }
+        val job = ModelJob(Ids.newId(), modelId, views.sorted().associateWith { StepState.Pending })
+        _jobs.update { it + (modelId to job) }
         running[modelId] = scope.launch {
             try {
-                block()
+                prepare()
+                runner.run(job.id, onStart = { update(modelId) { it.copy(queued = false) } }) { block() }
+                // 全部成功的任务不保留
+                val finished = _jobs.value[modelId]
+                if (finished?.id == job.id && finished.failedCount == 0 && finished.error == null) _jobs.update { it - modelId }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "model generation failed", e)
-                _jobs.update { jobs -> jobs[modelId]?.let { jobs + (modelId to it.copy(error = e.toUserMessage())) } ?: jobs }
+                update(modelId) { it.copy(error = e.toUserMessage(), queued = false) }
             } finally {
                 running.remove(modelId)
             }
         }
         return true
+    }
+
+    private fun update(modelId: String, transform: (ModelJob) -> ModelJob) = _jobs.update { jobs ->
+        jobs[modelId]?.let { jobs + (modelId to transform(it)) } ?: jobs
     }
 
     private suspend fun run(modelId: String, views: Set<TryOnView>, note: String) {

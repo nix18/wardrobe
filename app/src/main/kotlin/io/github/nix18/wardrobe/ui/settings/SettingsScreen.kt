@@ -38,6 +38,9 @@ import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.settings.ThemeMode
+import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
+import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
+import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.ui.components.GroupDivider
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SettingsGroup
@@ -49,6 +52,7 @@ import io.github.nix18.wardrobe.ui.navigation.BodyProfilesRoute
 import io.github.nix18.wardrobe.ui.navigation.PromptTemplatesRoute
 import io.github.nix18.wardrobe.ui.navigation.RecognitionSettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.SyncSettingsRoute
+import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +69,9 @@ data class SettingsOverview(
     val styleCount: Int = 0,
     val locationCount: Int = 0,
     val bodyCount: Int = 0,
+    /** 后台任务数量（排队、进行中与失败的） */
+    val analysisTasks: Int = 0,
+    val imageTasks: Int = 0,
 )
 
 @HiltViewModel
@@ -73,14 +80,22 @@ class SettingsViewModel @Inject constructor(
     providers: AiProviderRepository,
     taxonomy: TaxonomyRepository,
     bodies: BodyProfileRepository,
+    analysisTasks: AnalysisTaskRepository,
+    tryOn: TryOnGenerator,
+    models: ModelImageGenerator,
 ) : ViewModel() {
+
+    private val taskCounts = combine(analysisTasks.tasks, tryOn.jobs, models.jobs) { analysis, tryOnJobs, modelJobs ->
+        analysis.size to tryOnJobs.size + modelJobs.size
+    }
 
     val state: StateFlow<SettingsOverview> = combine(
         settingsRepository.settings,
         providers.providers,
         taxonomy.snapshot,
         bodies.profiles,
-    ) { settings, providerList, snapshot, bodyList ->
+        taskCounts,
+    ) { settings, providerList, snapshot, bodyList, (analysisCount, imageCount) ->
         SettingsOverview(
             settings = settings,
             providerCount = providerList.size,
@@ -90,6 +105,8 @@ class SettingsViewModel @Inject constructor(
             styleCount = snapshot.styles.size,
             locationCount = snapshot.locations.size,
             bodyCount = bodyList.size,
+            analysisTasks = analysisCount,
+            imageTasks = imageCount,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsOverview())
 
@@ -131,6 +148,14 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
                     subtitle = stringResource(R.string.settings_recognition_summary),
                     icon = R.drawable.ic_tune,
                     onClick = { onNavigate(RecognitionSettingsRoute) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.tasks_title),
+                    subtitle = if (state.analysisTasks + state.imageTasks == 0) stringResource(R.string.tasks_summary_empty)
+                    else stringResource(R.string.tasks_summary, state.analysisTasks, state.imageTasks),
+                    icon = R.drawable.ic_checklist,
+                    onClick = { onNavigate(TaskCenterRoute()) },
                 )
                 GroupDivider()
                 SettingsItem(

@@ -59,4 +59,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object AiLogRoute
 
+/**
+ * 后台任务（识图打标、生图）。
+ * @param tab 初始标签页，见 [TaskCenterTab]
+ */
+@Serializable data class TaskCenterRoute(val tab: Int = TaskCenterTab.ANALYSIS)
+
+object TaskCenterTab {
+    const val ANALYSIS = 0
+    const val IMAGES = 1
+}
+
 @Serializable data object AboutRoute

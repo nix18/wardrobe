@@ -23,14 +23,17 @@ import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.SyncService
+import io.github.nix18.wardrobe.data.tasks.AnalysisTracker
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -48,6 +51,7 @@ class AnalyzeWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val garments: GarmentRepository,
     private val ai: AiService,
+    private val tracker: AnalysisTracker,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -61,6 +65,8 @@ class AnalyzeWorker @AssistedInject constructor(
         suspend fun claim(): String? = claimLock.withLock {
             if (stopError.get() != null) return@withLock null
             val id = garments.pendingAnalysisIds().firstOrNull() ?: return@withLock null
+            // 清除之前残留的取消标记（例如取消时后台任务已被系统结束），之后的取消才对这次识别生效
+            tracker.consumeCancelled(id)
             garments.setAiStatus(id, AnalysisStatus.RUNNING)
             id
         }
@@ -70,7 +76,10 @@ class AnalyzeWorker @AssistedInject constructor(
                 launch {
                     while (true) {
                         val id = claim() ?: break
-                        analyze(id)?.let { stopError.compareAndSet(null, it) }
+                        // 每件衣物在独立的子任务中识别，用户可以在任务页单独取消
+                        tracker.track(id) { analyze(id) }?.let { stopError.compareAndSet(null, it) }
+                        // 用户取消的（包括还没开始就被取消的）不再排队
+                        if (tracker.consumeCancelled(id)) garments.abandonAnalysis(id)
                         setProgress(workDataOf(KEY_PROCESSED to processed.incrementAndGet()))
                     }
                 }
@@ -84,16 +93,17 @@ class AnalyzeWorker @AssistedInject constructor(
 
     /** 识别一件衣物；遇到需要停止整批的错误时返回错误信息 */
     private suspend fun analyze(id: String): String? {
-        val cover = garments.get(id)?.coverImage
-        if (cover == null) {
-            garments.setAiStatus(id, AnalysisStatus.NONE)
-            return null
-        }
         try {
+            val cover = garments.get(id)?.coverImage
+            if (cover == null) {
+                garments.setAiStatus(id, AnalysisStatus.NONE)
+                return null
+            }
             val analysis = ai.analyzeFile(cover.fileName)
             garments.applyAnalysis(id, analysis, overwrite = false)
         } catch (e: CancellationException) {
-            garments.setAiStatus(id, AnalysisStatus.PENDING)
+            // 用户取消的不再排队（由调用方处理）；整批被系统中止的重新排队。已取消的协程里要用 NonCancellable 才能写库
+            if (!tracker.isCancelled(id)) withContext(NonCancellable) { garments.setAiStatus(id, AnalysisStatus.PENDING) }
             throw e
         } catch (e: AiException) {
             garments.setAiStatus(id, AnalysisStatus.FAILED, e.userMessage)
@@ -182,6 +192,10 @@ class WorkScheduler @Inject constructor(
             OneTimeWorkRequestBuilder<AnalyzeWorker>().setConstraints(network).build(),
         )
     }
+
+    /** 后台识别是否在运行或等待运行（例如等待网络） */
+    fun observeAnalysisActive(): Flow<Boolean> =
+        workManager.getWorkInfosForUniqueWorkFlow(ANALYZE).map { infos -> infos.any { !it.state.isFinished } }
 
     fun enqueueReindex() {
         workManager.enqueueUniqueWork(
