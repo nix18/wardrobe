@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -41,6 +44,7 @@ import io.github.nix18.wardrobe.data.settings.ThemeMode
 import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.GroupDivider
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SettingsGroup
@@ -124,7 +128,21 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
     val state by viewModel.state.collectAsStateWithLifecycle()
     var themeDialog by remember { mutableStateOf(false) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_settings)) }) }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_settings)) },
+                actions = {
+                    val tasks = state.analysisTasks + state.imageTasks
+                    IconButton(onClick = { onNavigate(TaskCenterRoute()) }) {
+                        BadgedBox(badge = { if (tasks > 0) Badge { Text(tasks.toString()) } }) {
+                            AppIcon(R.drawable.ic_checklist, stringResource(R.string.tasks_title))
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             SectionHeader(stringResource(R.string.settings_section_ai))
             SettingsGroup {
@@ -148,14 +166,6 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
                     subtitle = stringResource(R.string.settings_recognition_summary),
                     icon = R.drawable.ic_tune,
                     onClick = { onNavigate(RecognitionSettingsRoute) },
-                )
-                GroupDivider()
-                SettingsItem(
-                    title = stringResource(R.string.tasks_title),
-                    subtitle = if (state.analysisTasks + state.imageTasks == 0) stringResource(R.string.tasks_summary_empty)
-                    else stringResource(R.string.tasks_summary, state.analysisTasks, state.imageTasks),
-                    icon = R.drawable.ic_checklist,
-                    onClick = { onNavigate(TaskCenterRoute()) },
                 )
                 GroupDivider()
                 SettingsItem(

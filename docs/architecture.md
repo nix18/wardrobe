@@ -154,10 +154,11 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 
 ### 后台任务页
 
-“设置 → 后台任务”（衣橱页的识别提示、试穿页右上角也有入口）分“识图打标”“生图”两个标签页，按进行中、排队中、失败分组，
+设置页右上角的“后台任务”按钮（角标为任务数；衣橱页的识别提示、试穿页的进度卡片也有入口）进入，分“打标签”“生图”两个二级标签页，
+按进行中、排队中、失败分组，
 可以取消单个任务、清空排队、重试或移除失败的任务；成功的任务不保留记录。
 
-- 识图打标：任务就是衣物上的 `aiStatus`（PENDING 排队 / RUNNING 识别中 / FAILED 失败），`AnalyzeWorker` 按添加顺序领取。
+- 打标签：任务就是衣物上的 `aiStatus`（PENDING 排队 / RUNNING 识别中 / FAILED 失败），`AnalyzeWorker` 按添加顺序领取。
   `AnalysisTracker` 让每件衣物在独立的子协程中识别，取消一件只中断这一件，衣物保持“未识别”；后台识别遇到需要停止整批的错误
   （鉴权、配置、限流等）后剩余衣物仍在排队，任务页提示并可以重新开始。
 - 生图：`TryOnGenerator.jobs` 与 `ModelImageGenerator.jobs` 中只保留排队中、进行中与失败的任务，全部成功的任务结束后移出。

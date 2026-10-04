@@ -25,8 +25,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,7 +56,7 @@ import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
 import io.github.nix18.wardrobe.ui.tryon.ViewProgressRows
 
 /**
- * 后台任务：识图打标与生图分两个标签页，按“进行中 → 排队中 → 失败”分组。
+ * 后台任务：打标签与生图分两个二级标签页，按“进行中 → 排队中 → 失败”分组。
  * 成功的任务不在这里保留，结果直接体现在衣物标签、试穿记录与模特形象上。
  */
 @Composable
@@ -74,7 +74,7 @@ fun TaskCenterScreen(
         topBar = {
             Column {
                 SubPageTopBar(stringResource(R.string.tasks_title), onBack)
-                PrimaryTabRow(selectedTabIndex = tab) {
+                SecondaryTabRow(selectedTabIndex = tab) {
                     Tab(
                         selected = tab == TaskCenterTab.ANALYSIS,
                         onClick = { viewModel.selectTab(TaskCenterTab.ANALYSIS) },

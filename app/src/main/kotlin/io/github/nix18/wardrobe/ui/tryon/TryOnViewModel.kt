@@ -115,8 +115,6 @@ data class TryOnUiState(
     /** 除 [job] 外的其他生图任务（试穿与模特形象，含失败的） */
     val otherImageTasks: Int get() = jobs.count { it.id != job?.id } + modelJobs.size
 
-    val imageTasks: Int get() = jobs.size + modelJobs.size
-
     val canGenerate: Boolean
         get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
 

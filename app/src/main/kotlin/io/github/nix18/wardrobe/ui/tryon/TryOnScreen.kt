@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -114,11 +112,6 @@ fun TryOnScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.tryon_title)) },
                 actions = {
-                    IconButton(onClick = onOpenTasks) {
-                        BadgedBox(badge = { if (state.imageTasks > 0) Badge { Text(state.imageTasks.toString()) } }) {
-                            AppIcon(R.drawable.ic_checklist, stringResource(R.string.tasks_title))
-                        }
-                    }
                     IconButton(onClick = onManageModels) {
                         AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))
                     }
