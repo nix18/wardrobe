@@ -394,6 +394,13 @@ private fun AdvancedSection(state: AiProviderEditUiState, onUpdate: ((ProviderFo
                 value = form.timeoutSeconds,
                 onValueChange = { v -> onUpdate { it.copy(timeoutSeconds = v) } },
                 label = { Text(stringResource(R.string.provider_timeout)) },
+                supportingText = {
+                    Text(
+                        stringResource(
+                            if (form.format.generatesImages) R.string.provider_timeout_image_hint else R.string.provider_timeout_hint,
+                        ),
+                    )
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),

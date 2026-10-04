@@ -105,7 +105,7 @@ class AiClient(
             .applyHeaders()
             .build()
 
-        logger.log("POST $endpoint model=${config.model} json=${request.jsonMode}")
+        logger.log("POST $endpoint model=${config.model} json=${request.jsonMode} 超时 ${config.timeoutSeconds} 秒")
         val start = System.nanoTime()
         val text = send(httpRequest)
         val root = parseRoot(text)
@@ -208,24 +208,37 @@ internal fun Request.Builder.applyAuthHeaders(config: AiProviderConfig): Request
  * 超时常常发生在读取响应体时，原样抛出的 IOException 不会按服务设置重试。
  */
 internal suspend fun OkHttpClient.fetchText(request: Request): String = withContext(Dispatchers.IO) {
+    val start = System.nanoTime()
+    val elapsed = { (System.nanoTime() - start) / 1_000_000_000 }
     try {
         newCall(request).await().use { response ->
             val text = response.body.string()
-            if (!response.isSuccessful) throw AiException.fromHttp(response.code, text, response.header("Retry-After"))
+            if (!response.isSuccessful) {
+                throw AiException.fromHttp(response.code, text, response.header("Retry-After"), elapsed())
+            }
             text
         }
     } catch (e: IOException) {
-        throw e.toAiException()
+        throw e.toAiException(elapsedSeconds = elapsed(), timeoutSeconds = readTimeoutMillis / 1000L)
     }
 }
 
-/** 网络读写异常 → [AiException]：读写超时与整体超时（都是 InterruptedIOException）为 TIMEOUT，其余为 NETWORK */
-internal fun IOException.toAiException(prefix: String = ""): AiException =
-    if (this is InterruptedIOException) {
-        AiException(AiException.Kind.TIMEOUT, prefix + (message ?: "timeout"), cause = this)
-    } else {
-        AiException(AiException.Kind.NETWORK, prefix + (message ?: javaClass.simpleName), cause = this)
+/**
+ * 网络读写异常 → [AiException]：读写超时与整体超时（都是 InterruptedIOException）为 TIMEOUT，其余为 NETWORK。
+ * 附上已等待的时间与本机的超时设置，便于区分是本机等到了上限，还是连接被服务端、网关或网络提前断开。
+ */
+internal fun IOException.toAiException(prefix: String = "", elapsedSeconds: Long? = null, timeoutSeconds: Long? = null): AiException {
+    val waited = when {
+        elapsedSeconds == null -> ""
+        timeoutSeconds != null && this is InterruptedIOException -> "已等待 $elapsedSeconds 秒（本机超时设置 $timeoutSeconds 秒）："
+        else -> "第 $elapsedSeconds 秒时连接中断："
     }
+    return if (this is InterruptedIOException) {
+        AiException(AiException.Kind.TIMEOUT, prefix + waited + (message ?: "timeout"), cause = this)
+    } else {
+        AiException(AiException.Kind.NETWORK, prefix + waited + (message ?: javaClass.simpleName), cause = this)
+    }
+}
 
 /** OkHttp 调用的协程封装，协程取消时同步取消请求 */
 internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->

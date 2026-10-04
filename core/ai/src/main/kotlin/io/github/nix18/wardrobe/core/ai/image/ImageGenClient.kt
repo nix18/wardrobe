@@ -66,7 +66,7 @@ class ImageGenClient(
             .post(adapter.buildBody(config, request))
             .applyAuthHeaders(config)
             .build()
-        logger.log("POST $url model=${config.model} 参考图 ${request.images.size} 张")
+        logger.log("POST $url model=${config.model} 参考图 ${request.images.size} 张，超时 $timeoutSeconds 秒")
         val start = System.nanoTime()
         val text = send(httpRequest)
         val root = parseRoot(text)
@@ -114,10 +114,12 @@ class ImageGenClient(
         } catch (e: Exception) {
             throw AiException(AiException.Kind.PARSE, "响应不是合法的 JSON：${text.take(200)}", responseBody = text.take(2000), cause = e)
         }
-        // 部分服务以 HTTP 200 返回错误体
+        // 部分服务以 HTTP 200 返回错误体（中转的上游超时也常这样返回）
         val hasResult = listOf("data", "candidates", "output", "choices").any { root[it] != null && root[it] != JsonNull }
         if (!hasResult && (root["error"] != null && root["error"] != JsonNull)) {
-            throw AiException(AiException.Kind.BAD_REQUEST, ErrorMessages.extract(text), responseBody = text.take(2000))
+            val detail = ErrorMessages.extract(text)
+            val kind = if (AiException.mentionsTimeout(detail)) AiException.Kind.SERVER_TIMEOUT else AiException.Kind.BAD_REQUEST
+            throw AiException(kind, detail, responseBody = text.take(2000))
         }
         return root
     }

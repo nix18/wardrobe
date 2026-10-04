@@ -120,6 +120,35 @@ class RequestPolicyTest {
     }
 
     @Test
+    fun gatewayTimeoutIsServerTimeout_andNotRetriedForImagesByDefault() = runTest {
+        server.enqueue(MockResponse.Builder().code(504).body("<html>504 Gateway Time-out</html>").build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"$png"}]}""").build())
+        val e = assertFailsWith<AiException> { ImageGenClient(config("gw", retries = 2), http).generate(ImageGenRequest("p")) }
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, e.kind)
+        assertTrue("秒时服务端返回超时" in e.message.orEmpty(), e.message)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun relayTimeoutInsideErrorBodyIsServerTimeout() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"error":{"message":"upstream request timeout"}}""").build())
+        val e = assertFailsWith<AiException> { ImageGenClient(config("relay", retries = 0), http).generate(ImageGenRequest("p")) }
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, e.kind)
+    }
+
+    @Test
+    fun httpStatusesMapToKinds() {
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(408, "", null).kind)
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(524, "A timeout occurred", null).kind)
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(502, """{"error":{"message":"DEADLINE_EXCEEDED"}}""", null).kind)
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(500, """{"message":"请求上游超时"}""", null).kind)
+        assertEquals(AiException.Kind.SERVER, AiException.fromHttp(500, "internal error", null).kind)
+        assertEquals(AiException.Kind.SERVER, AiException.fromHttp(503, "overloaded", null).kind)
+        val e = AiException.fromHttp(504, "Gateway Time-out", null, elapsedSeconds = 201)
+        assertEquals("第 201 秒时服务端返回超时：Gateway Time-out", e.message)
+    }
+
+    @Test
     fun timeoutRetryDefaultsDependOnServiceKind() {
         val timeout = AiException(AiException.Kind.TIMEOUT, "timeout")
         val image = config("img")
@@ -127,6 +156,10 @@ class RequestPolicyTest {
         assertFalse(RetryPolicy.shouldRetry(timeout, image))
         assertTrue(RetryPolicy.shouldRetry(timeout, chat))
         assertTrue(RetryPolicy.shouldRetry(timeout, image.copy(retryOnTimeout = true)))
+        val serverTimeout = AiException(AiException.Kind.SERVER_TIMEOUT, "504")
+        assertFalse(RetryPolicy.shouldRetry(serverTimeout, image))
+        assertTrue(RetryPolicy.shouldRetry(serverTimeout, chat))
+        assertTrue(RetryPolicy.shouldRetry(serverTimeout, image.copy(retryOnTimeout = true)))
         assertEquals(1, image.effectiveMaxRetries)
         assertEquals(2, chat.effectiveMaxRetries)
         assertEquals(AiProviderConfig.MAX_RETRIES, chat.copy(maxRetries = 99).effectiveMaxRetries)

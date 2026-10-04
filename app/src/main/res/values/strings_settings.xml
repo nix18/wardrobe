@@ -66,6 +66,8 @@
     <string name="provider_advanced">高级</string>
     <string name="provider_auth_style">鉴权方式</string>
     <string name="provider_timeout">超时（秒）</string>
+    <string name="provider_timeout_hint">本机等待服务端响应的最长时间。服务商或中转网关自己的超时限制不受这里影响</string>
+    <string name="provider_timeout_image_hint">本机等待服务端响应的最长时间，生图至少按 180 秒计算。服务商或中转网关自己的超时限制不受这里影响</string>
     <string name="provider_extra_headers">额外请求头（每行 Key: Value）</string>
     <string name="provider_extra_body">额外请求参数（JSON）</string>
     <string name="provider_extra_body_hint">深度合并进请求体；值为 null 表示删除该字段</string>

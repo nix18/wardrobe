@@ -276,6 +276,7 @@ class AiClientTest {
         val cfg = config(ApiFormat.CHAT_COMPLETIONS) { copy(timeoutSeconds = 1, maxRetries = 2, retryOnTimeout = false) }
         val error = assertFailsWith<AiException> { AiClient(cfg, http).chat(visionRequest()) }
         assertEquals(AiException.Kind.TIMEOUT, error.kind)
+        assertTrue("本机超时设置 1 秒" in error.message.orEmpty(), error.message)
         assertEquals(1, server.requestCount)
     }
 }
