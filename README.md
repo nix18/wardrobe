@@ -63,11 +63,14 @@
 
 ```bash
 ./gradlew :app:assembleDebug          # 调试 APK：app/build/outputs/apk/debug/
+./gradlew :app:assemblePreview        # 流畅版 APK（不可调试，日常使用）：app/build/outputs/apk/preview/
 ./gradlew :core:model:test :core:ai:test :core:vector:test :core:domain:test :core:sync:test
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # 主要界面截图：app/build/screens/
 ```
 
-GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构建调试 APK（可在运行记录的 Artifacts 中下载）。
+GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构建两个 APK（在运行记录的 Artifacts 中下载）：
+`wardrobe-preview-apk` 为流畅版，日常安装用这个；`wardrobe-debug-apk` 为可调试的调试包，用于排查问题。
+两者包名与签名相同，可以互相覆盖安装、数据保留。可调试的包不会使用 Compose 自带的基线配置文件，滑动与页面切换会明显更卡。
 
 版本号：`versionCode` 取 git 提交数（版本名 `0.2.<提交数>`），每次提交自动增加；调试包使用仓库内固定的 `app/debug.keystore` 签名，
 因此任意一次 CI 构建的调试包都可以直接覆盖安装之前的版本。发布版请另行配置自己的签名。

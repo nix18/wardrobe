@@ -59,6 +59,19 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // 流畅版：与调试包同包名、同签名（可直接覆盖安装，数据保留），但不可调试。
+        // 可调试的包不会使用 Compose 自带的基线配置文件、运行时优化也受限，滑动和转场明显更卡；日常使用装这个。
+        // 暂不开启 R8 混淆，避免反射与序列化在未经真机验证时出问题。
+        create("preview") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {

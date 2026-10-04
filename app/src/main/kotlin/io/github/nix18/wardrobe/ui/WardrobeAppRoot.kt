@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,7 +31,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
@@ -172,27 +170,22 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
             gesturesEnabled = drawerState.isOpen,
             drawerContent = { AppDrawer(taskCount = taskCount, onEntry = onDrawerItem) },
         ) {
-            Scaffold(
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    if (current != null) {
-                        BottomBar(
-                            current = current,
-                            onSelect = { navController.navigateTopLevel(it) },
-                            onAdd = { showAddSheet = true },
-                            badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
-                        )
-                    }
+            // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
+            AppNavHost(
+                navController = navController,
+                onNavigateTopLevel = { navController.navigateTopLevel(it) },
+                onOpenDrawer = { scope.launch { drawerState.open() } },
+                onOpenDedupe = openDedupe,
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                bottomBar = { destination ->
+                    BottomBar(
+                        current = destination,
+                        onSelect = { if (it != destination) navController.navigateTopLevel(it) },
+                        onAdd = { showAddSheet = true },
+                        badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
+                    )
                 },
-            ) { padding ->
-                AppNavHost(
-                    navController = navController,
-                    onNavigateTopLevel = { navController.navigateTopLevel(it) },
-                    onOpenDrawer = { scope.launch { drawerState.open() } },
-                    onOpenDedupe = openDedupe,
-                    modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-                )
-            }
+            )
         }
 
         if (showAddSheet) {

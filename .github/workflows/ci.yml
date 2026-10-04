@@ -37,6 +37,10 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
 
+      # 流畅版：不可调试、与调试包同包名同签名，日常安装用这个
+      - name: Build preview APK
+        run: ./gradlew :app:assemblePreview --stacktrace
+
       - name: APK version and signer
         run: |
           apk=$(ls app/build/outputs/apk/debug/*.apk)
@@ -50,6 +54,13 @@ jobs:
         with:
           name: wardrobe-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: wardrobe-preview-apk
+          path: app/build/outputs/apk/preview/*.apk
           retention-days: 14
 
       - name: Upload reports

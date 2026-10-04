@@ -1,7 +1,24 @@
 package io.github.nix18.wardrobe.ui.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -36,6 +53,8 @@ fun AppNavHost(
     onOpenDrawer: () -> Unit,
     onOpenDedupe: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 顶级页面底部的底栏：放在各页面里，二级页面推入时整页盖住底栏（不再让底栏突然消失、内容区高度跳变） */
+    bottomBar: @Composable (TopLevelDestination) -> Unit = {},
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     val openGarment: (String) -> Unit = { navController.navigate(GarmentDetailRoute(it)) }
@@ -49,45 +68,62 @@ fun AppNavHost(
         }
     }
 
-    NavHost(navController = navController, startDestination = WardrobeRoute, modifier = modifier) {
+    NavHost(
+        navController = navController,
+        startDestination = WardrobeRoute,
+        modifier = modifier,
+        // 底栏切换（顶级页面之间）不做动画，与同类应用一致；进入二级页面从右侧推入，返回时反向（支持预测性返回手势）
+        enterTransition = { if (isTabSwitch()) EnterTransition.None else PushEnter },
+        exitTransition = { if (isTabSwitch()) ExitTransition.None else PushExit },
+        popEnterTransition = { if (isTabSwitch()) EnterTransition.None else PopEnter },
+        popExitTransition = { if (isTabSwitch()) ExitTransition.None else PopExit },
+    ) {
         // ---- 顶级页面
         composable<WardrobeRoute> {
-            WardrobeScreen(
-                onOpenGarment = openGarment,
-                onAddWithImages = { uris -> navController.navigate(GarmentEditRoute(imageUris = uris)) },
-                onOpenSearch = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
-                onOpenAiSettings = openAiSettings,
-                onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
-                onOpenDrawer = onOpenDrawer,
-            )
+            TopLevelPage(TopLevelDestination.WARDROBE, bottomBar) {
+                WardrobeScreen(
+                    onOpenGarment = openGarment,
+                    onAddWithImages = { uris -> navController.navigate(GarmentEditRoute(imageUris = uris)) },
+                    onOpenSearch = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
+                    onOpenAiSettings = openAiSettings,
+                    onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
+                    onOpenDrawer = onOpenDrawer,
+                )
+            }
         }
         composable<SearchRoute> { entry ->
-            SearchScreen(
-                initialTab = entry.toRoute<SearchRoute>().tab,
-                onOpenGarment = openGarment,
-                onCreateFromImage = { uri, handoffKey ->
-                    navController.navigate(GarmentEditRoute(imageUris = listOf(uri), handoffKey = handoffKey))
-                },
-                onOpenAiSettings = openAiSettings,
-            )
+            TopLevelPage(TopLevelDestination.SEARCH, bottomBar) {
+                SearchScreen(
+                    initialTab = entry.toRoute<SearchRoute>().tab,
+                    onOpenGarment = openGarment,
+                    onCreateFromImage = { uri, handoffKey ->
+                        navController.navigate(GarmentEditRoute(imageUris = listOf(uri), handoffKey = handoffKey))
+                    },
+                    onOpenAiSettings = openAiSettings,
+                )
+            }
         }
         composable<TryOnRoute> {
-            TryOnScreen(
-                onManageModels = { navController.navigate(BodyProfilesRoute) },
-                onEditModel = { id -> navController.navigate(BodyProfileEditRoute(id)) },
-                onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
-                onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
-                onOpenAiSettings = openAiSettings,
-                onOpenTasks = { openTasks(TaskCenterTab.IMAGES) },
-            )
+            TopLevelPage(TopLevelDestination.TRY_ON, bottomBar) {
+                TryOnScreen(
+                    onManageModels = { navController.navigate(BodyProfilesRoute) },
+                    onEditModel = { id -> navController.navigate(BodyProfileEditRoute(id)) },
+                    onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
+                    onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
+                    onOpenAiSettings = openAiSettings,
+                    onOpenTasks = { openTasks(TaskCenterTab.IMAGES) },
+                )
+            }
         }
         composable<SettingsRoute> {
-            SettingsScreen(
-                onNavigate = { route -> navController.navigate(route) },
-                onOpenDrawer = onOpenDrawer,
-                onOpenDedupe = onOpenDedupe,
-                onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
-            )
+            TopLevelPage(TopLevelDestination.SETTINGS, bottomBar) {
+                SettingsScreen(
+                    onNavigate = { route -> navController.navigate(route) },
+                    onOpenDrawer = onOpenDrawer,
+                    onOpenDedupe = onOpenDedupe,
+                    onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
+                )
+            }
         }
 
         // ---- 衣物
@@ -164,3 +200,37 @@ fun AppNavHost(
         composable<AboutRoute> { AboutScreen(onBack = back) }
     }
 }
+
+/** 顶级页面：内容在上，底栏在下；内容区不再处理导航栏边距（由底栏处理） */
+@Composable
+private fun TopLevelPage(
+    destination: TopLevelDestination,
+    bottomBar: @Composable (TopLevelDestination) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) { content() }
+        bottomBar(destination)
+    }
+}
+
+// ---------------------------------------------------------------------- 页面转场
+
+/** 推入与返回的时长和缓动：减速曲线，前段快、收尾柔和 */
+private val PageEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private const val PAGE_MS = 300
+
+/** 新页面从右侧整页推入；下面的页面向左让出 1/4 并稍微变暗（淡出一点） */
+private val PushEnter: EnterTransition = slideInHorizontally(tween(PAGE_MS, easing = PageEasing)) { it }
+private val PushExit: ExitTransition =
+    slideOutHorizontally(tween(PAGE_MS, easing = PageEasing)) { -it / 4 } + fadeOut(tween(PAGE_MS), targetAlpha = 0.6f)
+private val PopEnter: EnterTransition =
+    slideInHorizontally(tween(PAGE_MS, easing = PageEasing)) { -it / 4 } + fadeIn(tween(PAGE_MS), initialAlpha = 0.6f)
+private val PopExit: ExitTransition = slideOutHorizontally(tween(PAGE_MS, easing = PageEasing)) { it }
+
+/** 两个顶级页面（底栏的四个页面）之间的切换 */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.isTopLevel() && targetState.destination.isTopLevel()
+
+private fun NavDestination.isTopLevel(): Boolean =
+    generateSequence(this) { it.parent }.any { d -> TopLevelDestination.entries.any { it.matches(d) } }
