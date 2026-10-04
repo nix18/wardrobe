@@ -150,7 +150,7 @@ fun GarmentDetailScreen(
 }
 
 @Composable
-private fun GarmentDetailContent(
+internal fun GarmentDetailContent(
     garment: Garment,
     taxonomy: TaxonomySnapshot,
     modifier: Modifier = Modifier,
@@ -267,7 +267,7 @@ private fun GarmentDetailContent(
 
 /** 底部操作栏：编辑信息（灰色胶囊）、收藏、试穿这件（品牌红按钮） */
 @Composable
-private fun DetailBottomBar(
+internal fun DetailBottomBar(
     favorite: Boolean,
     onEdit: () -> Unit,
     onToggleFavorite: () -> Unit,

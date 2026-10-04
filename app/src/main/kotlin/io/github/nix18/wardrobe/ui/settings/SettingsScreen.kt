@@ -173,6 +173,45 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
     val state by viewModel.state.collectAsStateWithLifecycle()
     var themeDialog by remember { mutableStateOf(false) }
 
+    MeContent(
+        state = state,
+        onNavigate = onNavigate,
+        onTheme = { themeDialog = true },
+        onDynamicColor = viewModel::setDynamicColor,
+    )
+
+    if (themeDialog) {
+        AlertDialog(
+            onDismissRequest = { themeDialog = false },
+            title = { Text(stringResource(R.string.settings_theme)) },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { mode ->
+                        ListItem(
+                            headlineContent = { Text(mode.label) },
+                            leadingContent = {
+                                RadioButton(
+                                    selected = state.settings.themeMode == mode,
+                                    onClick = { viewModel.setThemeMode(mode); themeDialog = false },
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { themeDialog = false }) { Text(stringResource(R.string.action_close)) } },
+        )
+    }
+}
+
+/** “我的”页面内容（与 ViewModel 分离，便于截图测试） */
+@Composable
+internal fun MeContent(
+    state: SettingsOverview,
+    onNavigate: (Any) -> Unit,
+    onTheme: () -> Unit,
+    onDynamicColor: (Boolean) -> Unit,
+) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -277,7 +316,7 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
                     title = stringResource(R.string.settings_theme),
                     value = state.settings.themeMode.label,
                     icon = R.drawable.ic_dark_mode,
-                    onClick = { themeDialog = true },
+                    onClick = onTheme,
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     GroupDivider()
@@ -285,9 +324,9 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
                         title = stringResource(R.string.settings_dynamic_color),
                         subtitle = stringResource(R.string.settings_dynamic_color_summary),
                         icon = R.drawable.ic_palette,
-                        onClick = { viewModel.setDynamicColor(!state.settings.dynamicColor) },
+                        onClick = { onDynamicColor(!state.settings.dynamicColor) },
                         trailing = {
-                            Switch(checked = state.settings.dynamicColor, onCheckedChange = viewModel::setDynamicColor)
+                            Switch(checked = state.settings.dynamicColor, onCheckedChange = onDynamicColor)
                         },
                     )
                 }
@@ -300,29 +339,6 @@ fun SettingsScreen(onNavigate: (Any) -> Unit, viewModel: SettingsViewModel = hil
             }
             Spacer(Modifier.height(32.dp))
         }
-    }
-
-    if (themeDialog) {
-        AlertDialog(
-            onDismissRequest = { themeDialog = false },
-            title = { Text(stringResource(R.string.settings_theme)) },
-            text = {
-                Column {
-                    ThemeMode.entries.forEach { mode ->
-                        ListItem(
-                            headlineContent = { Text(mode.label) },
-                            leadingContent = {
-                                RadioButton(
-                                    selected = state.settings.themeMode == mode,
-                                    onClick = { viewModel.setThemeMode(mode); themeDialog = false },
-                                )
-                            },
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { themeDialog = false }) { Text(stringResource(R.string.action_close)) } },
-        )
     }
 }
 

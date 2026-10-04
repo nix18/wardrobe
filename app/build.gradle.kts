@@ -18,6 +18,9 @@ val gitCommitCount: Int = runCatching {
     }.standardOutput.asText.get().trim().toInt()
 }.getOrDefault(1)
 
+/** 运行界面截图测试：./gradlew :app:testDebugUnitTest -Pscreenshots */
+val screenshots: Boolean = providers.gradleProperty("screenshots").isPresent
+
 base {
     // APK 文件名带上版本，便于区分不同构建：wardrobe-0.2.15-debug.apk
     archivesName = "wardrobe-0.2.$gitCommitCount"
@@ -66,6 +69,21 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric 渲染界面截图需要应用资源
+            isIncludeAndroidResources = true
+            all { test ->
+                // 界面截图（ui/screenshots）只在 -Pscreenshots 时运行，见 .github/workflows/screenshots.yml
+                if (screenshots) {
+                    test.systemProperty("screenshotDir", layout.buildDirectory.dir("screens").get().asFile.absolutePath)
+                } else {
+                    test.exclude("**/screenshots/**")
+                }
+            }
+        }
     }
 
     packaging {
@@ -144,4 +162,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

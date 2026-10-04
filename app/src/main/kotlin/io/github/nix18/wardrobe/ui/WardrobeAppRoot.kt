@@ -143,7 +143,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
  * 同类应用式底栏：纯文字标签（选中加粗变深），中间是品牌红圆角矩形的添加按钮。
  */
 @Composable
-private fun BottomBar(
+internal fun BottomBar(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
     onAdd: () -> Unit,

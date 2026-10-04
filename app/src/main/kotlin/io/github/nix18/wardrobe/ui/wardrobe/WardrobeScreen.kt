@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.wardrobe
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.model.GarmentSummary
+import io.github.nix18.wardrobe.data.tasks.ImportProgress
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ChannelTabs
 import io.github.nix18.wardrobe.ui.components.EmptyState
@@ -76,7 +79,6 @@ fun WardrobeScreen(
     val message by viewModel.messages.collectAsStateWithLifecycle()
     val failedAnalysis by viewModel.failedAnalysis.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var showFilters by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
         message?.let {
@@ -85,8 +87,55 @@ fun WardrobeScreen(
         }
     }
 
-    val singlePickers = rememberImagePickers { uris -> onAddWithImages(uris.map { it.toString() }) }
-    val batchPickers = rememberImagePickers(maxItems = 50) { uris -> viewModel.batchImport(uris) }
+    WardrobeContent(
+        state = state,
+        importProgress = importProgress,
+        failedAnalysis = failedAnalysis,
+        snackbar = snackbar,
+        actions = WardrobeActions(
+            onOpenGarment = onOpenGarment,
+            onAddWithImages = onAddWithImages,
+            onOpenSearch = onOpenSearch,
+            onOpenAiSettings = onOpenAiSettings,
+            onOpenTasks = onOpenTasks,
+            onFavoritesOnly = viewModel::setFavoritesOnly,
+            onCategory = viewModel::selectCategory,
+            onSort = actions.onSort,
+            onLocation = actions.onLocation,
+            onToggleFavorite = viewModel::toggleFavorite,
+            onRetryFailed = viewModel::retryFailedAnalysis,
+            onBatchImport = viewModel::batchImport,
+        ),
+    )
+}
+
+/** 衣柜首页的操作回调（界面与 ViewModel 分离，便于截图测试） */
+internal class WardrobeActions(
+    val onOpenGarment: (String) -> Unit = {},
+    val onAddWithImages: (List<String>) -> Unit = {},
+    val onOpenSearch: () -> Unit = {},
+    val onOpenAiSettings: () -> Unit = {},
+    val onOpenTasks: () -> Unit = {},
+    val onFavoritesOnly: (Boolean) -> Unit = {},
+    val onCategory: (String?) -> Unit = {},
+    val onSort: (WardrobeSort) -> Unit = {},
+    val onLocation: (String?) -> Unit = {},
+    val onToggleFavorite: (GarmentSummary) -> Unit = {},
+    val onRetryFailed: () -> Unit = {},
+    val onBatchImport: (List<Uri>) -> Unit = {},
+)
+
+@Composable
+internal fun WardrobeContent(
+    state: WardrobeUiState,
+    importProgress: ImportProgress?,
+    failedAnalysis: Int,
+    snackbar: SnackbarHostState,
+    actions: WardrobeActions,
+) {
+    var showFilters by remember { mutableStateOf(false) }
+    val singlePickers = rememberImagePickers { uris -> actions.onAddWithImages(uris.map { it.toString() }) }
+    val batchPickers = rememberImagePickers(maxItems = 50) { uris -> actions.onBatchImport(uris) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -94,9 +143,9 @@ fun WardrobeScreen(
             WardrobeHeader(
                 state = state,
                 onFilters = { showFilters = true },
-                onSearch = onOpenSearch,
-                onFavoritesOnly = viewModel::setFavoritesOnly,
-                onCategory = viewModel::selectCategory,
+                onSearch = actions.onOpenSearch,
+                onFavoritesOnly = actions.onFavoritesOnly,
+                onCategory = actions.onCategory,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -129,7 +178,7 @@ fun WardrobeScreen(
                     icon = R.drawable.ic_auto_awesome,
                     onCanvas = true,
                     modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp),
-                    action = { TextButton(onClick = onOpenTasks) { Text(stringResource(R.string.tasks_view)) } },
+                    action = { TextButton(onClick = actions.onOpenTasks) { Text(stringResource(R.string.tasks_view)) } },
                 )
             }
             if (failedAnalysis > 0 && state.pendingAnalysis == 0) {
@@ -140,8 +189,8 @@ fun WardrobeScreen(
                     modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp),
                     action = {
                         Row {
-                            TextButton(onClick = onOpenTasks) { Text(stringResource(R.string.tasks_view)) }
-                            TextButton(onClick = viewModel::retryFailedAnalysis) { Text(stringResource(R.string.action_retry)) }
+                            TextButton(onClick = actions.onOpenTasks) { Text(stringResource(R.string.tasks_view)) }
+                            TextButton(onClick = actions.onRetryFailed) { Text(stringResource(R.string.action_retry)) }
                         }
                     },
                 )
@@ -169,7 +218,7 @@ fun WardrobeScreen(
                     }
                     if (!state.aiConfigured) {
                         Spacer(Modifier.height(12.dp))
-                        TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.wardrobe_setup_ai)) }
+                        TextButton(onClick = actions.onOpenAiSettings) { Text(stringResource(R.string.wardrobe_setup_ai)) }
                     }
                 }
                 state.garments.isEmpty() && state.filters.favoritesOnly -> EmptyState(
@@ -197,8 +246,8 @@ fun WardrobeScreen(
                         GarmentCard(
                             garment = garment,
                             subtitle = subtitle,
-                            onClick = { onOpenGarment(garment.id) },
-                            onToggleFavorite = { viewModel.toggleFavorite(garment) },
+                            onClick = { actions.onOpenGarment(garment.id) },
+                            onToggleFavorite = { actions.onToggleFavorite(garment) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -218,7 +267,7 @@ fun WardrobeScreen(
 }
 
 @Composable
-private fun WardrobeHeader(
+internal fun WardrobeHeader(
     state: WardrobeUiState,
     onFilters: () -> Unit,
     onSearch: () -> Unit,

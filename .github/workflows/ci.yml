@@ -59,3 +59,43 @@ jobs:
           name: build-reports
           path: '**/build/reports/**'
           retention-days: 7
+
+  # 界面截图：只在提交说明含 [screenshots] 时运行，用示例数据渲染主要界面，
+  # 截图以检查运行（check run）的形式附在提交上，并上传为产物
+  screenshots:
+    name: UI screenshots
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[screenshots]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Render screenshots
+        run: ./gradlew :app:testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*' --stacktrace
+
+      - name: Publish screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet pillow
+          python3 .github/scripts/publish_screenshots.py app/build/screens
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots
+          path: app/build/screens/*.png
+          retention-days: 7
