@@ -183,7 +183,7 @@ class ImageStore @Inject constructor(
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
     }
 
-    /** 保存到系统相册（Pictures/衣橱管家）；Android 10 以下需要存储权限，暂不支持，返回 false */
+    /** 保存到系统相册（Pictures/小衣柜）；Android 10 以下需要存储权限，暂不支持，返回 false */
     suspend fun saveToGallery(fileName: String, displayName: String): Boolean = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
         val resolver = context.contentResolver
@@ -453,6 +453,6 @@ class ImageStore @Inject constructor(
         private const val ORIGINAL_QUALITY = 88
         private const val THUMB_QUALITY = 82
         private const val AI_QUALITY = 85
-        private const val GALLERY_DIR = "衣橱管家"
+        private const val GALLERY_DIR = "小衣柜"
     }
 }

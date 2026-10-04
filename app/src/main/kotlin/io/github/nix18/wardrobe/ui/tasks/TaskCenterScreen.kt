@@ -26,8 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +50,7 @@ import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterTab
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
 import io.github.nix18.wardrobe.ui.tryon.ViewProgressRows
@@ -74,16 +74,16 @@ fun TaskCenterScreen(
         topBar = {
             Column {
                 SubPageTopBar(stringResource(R.string.tasks_title), onBack)
-                SecondaryTabRow(selectedTabIndex = tab) {
-                    Tab(
-                        selected = tab == TaskCenterTab.ANALYSIS,
-                        onClick = { viewModel.selectTab(TaskCenterTab.ANALYSIS) },
-                        text = { TabLabel(R.string.tasks_tab_analysis, state.analysis.size) },
-                    )
-                    Tab(
-                        selected = tab == TaskCenterTab.IMAGES,
-                        onClick = { viewModel.selectTab(TaskCenterTab.IMAGES) },
-                        text = { TabLabel(R.string.tasks_tab_images, state.images.size) },
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    TextTabs(
+                        titles = listOf(
+                            tabLabel(R.string.tasks_tab_analysis, state.analysis.size),
+                            tabLabel(R.string.tasks_tab_images, state.images.size),
+                        ),
+                        selected = tab,
+                        onSelect = viewModel::selectTab,
+                        fontSize = 15,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
                     )
                 }
             }
@@ -100,9 +100,9 @@ fun TaskCenterScreen(
 }
 
 @Composable
-private fun TabLabel(@StringRes label: Int, count: Int) {
+private fun tabLabel(@StringRes label: Int, count: Int): String {
     val text = stringResource(label)
-    Text(if (count > 0) stringResource(R.string.tasks_tab_count, text, count) else text, maxLines = 1)
+    return if (count > 0) stringResource(R.string.tasks_tab_count, text, count) else text
 }
 
 // ---------------------------------------------------------------------- 识图打标

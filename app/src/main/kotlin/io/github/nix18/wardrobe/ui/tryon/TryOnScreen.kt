@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,9 +26,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +37,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,9 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
@@ -61,9 +64,14 @@ import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.CardAction
+import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.SectionCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
+import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -108,9 +116,11 @@ fun TryOnScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.tryon_title)) },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 actions = {
                     IconButton(onClick = onManageModels) {
                         AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))
@@ -121,7 +131,8 @@ fun TryOnScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             if (!state.hasImageProvider) {
@@ -129,17 +140,18 @@ fun TryOnScreen(
                     NoticeCard(
                         text = stringResource(R.string.body_need_image_provider),
                         icon = R.drawable.ic_warning,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        onCanvas = true,
+                        modifier = Modifier.padding(horizontal = 10.dp),
                         action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
                     )
                 }
             }
 
             item(key = "models") {
-                Column {
-                    SectionHeader(stringResource(R.string.tryon_model)) {
-                        TextButton(onClick = onManageModels) { Text(stringResource(R.string.tryon_manage_models)) }
-                    }
+                SectionCard(
+                    title = stringResource(R.string.tryon_model),
+                    action = { CardAction(stringResource(R.string.tryon_manage_models), onManageModels) },
+                ) {
                     ModelRow(state = state, onSelect = viewModel::selectModel, onManage = onManageModels)
                     val model = state.model
                     if (model != null && model.frontImage == null && state.modelJobs[model.id]?.running != true) {
@@ -153,15 +165,13 @@ fun TryOnScreen(
             }
 
             item(key = "garments") {
-                Column {
-                    SectionHeader(
-                        stringResource(R.string.tryon_garments) +
-                            if (state.worn.isNotEmpty()) " · " + stringResource(R.string.tryon_wearing, state.worn.size) else "",
-                    ) {
-                        if (state.worn.isNotEmpty()) {
-                            TextButton(onClick = viewModel::takeOffAll) { Text(stringResource(R.string.action_clear)) }
-                        }
-                    }
+                SectionCard(
+                    title = stringResource(R.string.tryon_garments) +
+                        if (state.worn.isNotEmpty()) " · " + stringResource(R.string.tryon_wearing, state.worn.size) else "",
+                    action = {
+                        if (state.worn.isNotEmpty()) CardAction(stringResource(R.string.action_clear), viewModel::takeOffAll)
+                    },
+                ) {
                     GarmentPicker(
                         state = state,
                         onSlot = viewModel::selectSlot,
@@ -173,8 +183,7 @@ fun TryOnScreen(
             }
 
             item(key = "pose") {
-                Column {
-                    SectionHeader(stringResource(R.string.pose_section))
+                SectionCard(title = stringResource(R.string.pose_section)) {
                     PoseRow(
                         poses = state.poses,
                         selectedId = state.pose?.id,
@@ -187,19 +196,13 @@ fun TryOnScreen(
             }
 
             item(key = "options") {
-                Column {
-                    SectionHeader(stringResource(R.string.tryon_views))
+                SectionCard(title = stringResource(R.string.tryon_views)) {
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TryOnView.entries.forEach { view ->
-                            FilterChip(
+                            TagPill(
+                                text = stringResource(view.labelRes()),
                                 selected = view in state.views,
                                 onClick = { viewModel.toggleView(view) },
-                                label = { Text(stringResource(view.labelRes())) },
-                                leadingIcon = if (view in state.views) {
-                                    { AppIcon(R.drawable.ic_check, null, size = 18.dp) }
-                                } else {
-                                    null
-                                },
                             )
                         }
                     }
@@ -214,7 +217,7 @@ fun TryOnScreen(
                     Button(
                         onClick = viewModel::generate,
                         enabled = state.canGenerate,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 46.dp),
                     ) {
                         AppIcon(R.drawable.ic_auto_awesome, null, size = 18.dp)
                         Spacer(Modifier.width(8.dp))
@@ -226,7 +229,8 @@ fun TryOnScreen(
                             stringResource(R.string.tryon_generate_cost, state.views.size, rounds * 15, rounds * 60),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
                         )
                     }
                 }
@@ -243,7 +247,7 @@ fun TryOnScreen(
                         onRetry = { viewModel.retryFailedViews(job.id) },
                         onOpen = { job.outfitId?.let(onOpenOutfit) },
                         onOpenTasks = onOpenTasks,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp),
                     )
                 }
             }
@@ -255,14 +259,14 @@ fun TryOnScreen(
                         stringResource(R.string.tryon_history_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
             } else {
                 items(state.history.chunked(HISTORY_COLUMNS), key = { row -> row.first().id }) { row ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         row.forEach { outfit ->
                             HistoryTile(outfit, onClick = { onOpenOutfit(outfit.id) }, modifier = Modifier.weight(1f))
@@ -275,7 +279,7 @@ fun TryOnScreen(
     }
 }
 
-private const val HISTORY_COLUMNS = 3
+private const val HISTORY_COLUMNS = 2
 
 @Composable
 private fun ModelRow(state: TryOnUiState, onSelect: (String) -> Unit, onManage: () -> Unit) {
@@ -297,7 +301,7 @@ private fun ModelRow(state: TryOnUiState, onSelect: (String) -> Unit, onManage: 
                         .aspectRatio(3f / 4f)
                         .clip(MaterialTheme.shapes.medium)
                         .border(selectionBorder(false), MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(onClick = onManage),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -343,12 +347,12 @@ private fun GarmentPicker(
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(TryOnUiState.SLOTS, key = { it.name }) { slot ->
             val count = state.garmentsFor(slot).size
-            FilterChip(
+            TagPill(
+                text = if (count > 0) "${slot.label} $count" else slot.label,
                 selected = slot == state.slot,
                 onClick = { onSlot(slot) },
-                label = { Text(if (count > 0) "${slot.label} $count" else slot.label) },
-                leadingIcon = if (state.selection.containsKey(slot)) {
-                    { AppIcon(R.drawable.ic_check, null, size = 18.dp) }
+                leading = if (state.selection.containsKey(slot)) {
+                    { AppIcon(R.drawable.ic_check, null, size = 14.dp) }
                 } else {
                     null
                 },
@@ -387,7 +391,7 @@ private fun TakeOffTile(selected: Boolean, onClick: () -> Unit) {
                 .size(TileSize)
                 .clip(MaterialTheme.shapes.medium)
                 .border(selectionBorder(selected), MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -504,22 +508,38 @@ private fun JobCard(
 @Composable
 private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
-    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
-        GeneratedImage(
-            path = outfit.views.firstOrNull()?.let(outfit::image),
-            modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(MaterialTheme.shapes.medium),
-        )
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.extraColors.card)
+            .clickable(onClick = onClick),
+    ) {
+        Box {
+            GeneratedImage(
+                path = outfit.views.firstOrNull()?.let(outfit::image),
+                modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f),
+            )
+            if (outfit.views.size > 1) {
+                ImageLabel(
+                    outfit.views.joinToString("·") { it.label.take(1) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
+            }
+        }
         Text(
             outfit.name,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
         )
         Text(
-            format.format(Date(outfit.createdAt)) + " · " + outfit.views.joinToString("") { it.label.take(1) },
-            style = MaterialTheme.typography.labelSmall,
+            format.format(Date(outfit.createdAt)),
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp),
         )
     }
 }

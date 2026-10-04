@@ -106,6 +106,8 @@ fun GarmentEditScreen(
     val pickers = rememberImagePickers { viewModel.addImages(it) }
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             SubPageTopBar(
                 title = stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
@@ -341,7 +343,7 @@ private fun PhotoStrip(
                 Surface(
                     onClick = { menu = true },
                     shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.size(width = 108.dp, height = 144.dp),
                 ) {

@@ -100,6 +100,9 @@ data class GarmentSummaryRow(
     val thumbName: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    /** 封面图原图尺寸（瀑布流占位用） */
+    val coverWidth: Int? = null,
+    val coverHeight: Int? = null,
 )
 
 /** 识图任务列表的一行 */

@@ -77,10 +77,10 @@
     <string name="tryon_view_side">侧面</string>
     <string name="tryon_view_back">背面</string>
     <string name="tryon_take_off">不穿</string>
-    <string name="tryon_slot_empty">衣橱里还没有这一类衣物</string>
+    <string name="tryon_slot_empty">衣柜里还没有这一类衣物</string>
     <string name="tryon_no_garments_title">还没有可以试穿的衣物</string>
-    <string name="tryon_no_garments_message">在衣橱里添加衣物后，按类别（上装、下装、连衣裙等）选择即可让模特试穿</string>
-    <string name="tryon_go_wardrobe">去衣橱添加</string>
+    <string name="tryon_no_garments_message">在衣柜里添加衣物后，按类别（上装、下装、连衣裙等）选择即可让模特试穿</string>
+    <string name="tryon_go_wardrobe">去衣柜添加</string>
     <string name="tryon_wearing">已选 %1$d 件</string>
     <string name="pose_section">动作（可选）</string>
     <string name="pose_default">默认</string>
@@ -132,7 +132,7 @@
     <string name="outfit_share">分享</string>
     <string name="outfit_share_title">分享试穿效果</string>
     <string name="outfit_save">保存到相册</string>
-    <string name="outfit_saved">已保存到相册 Pictures/衣橱管家</string>
+    <string name="outfit_saved">已保存到相册 Pictures/小衣柜</string>
     <string name="outfit_save_failed">保存失败：%1$s</string>
     <string name="outfit_save_unsupported">当前系统版本请通过“分享”保存图片</string>
     <string name="outfit_delete_title">删除这条试穿记录？</string>

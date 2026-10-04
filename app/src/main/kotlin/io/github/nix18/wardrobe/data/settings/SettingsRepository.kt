@@ -52,7 +52,7 @@ data class EmbeddingSettings(
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     /** 默认 AI 服务（对话类任务） */
     val defaultProviderId: String? = null,
     /** 按任务指定的服务（覆盖默认）；图像任务未指定时使用第一个图像生成服务 */
@@ -126,7 +126,7 @@ class SettingsRepository @Inject constructor(
     val settings: Flow<AppSettings> = store.data.map { p ->
         AppSettings(
             themeMode = p[Keys.THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
-            dynamicColor = p[Keys.DYNAMIC_COLOR] ?: true,
+            dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
             defaultProviderId = p[Keys.DEFAULT_PROVIDER],
             taskProviders = p[Keys.TASK_PROVIDERS]?.let { raw ->
                 decode(taskMapSerializer, raw, emptyMap())

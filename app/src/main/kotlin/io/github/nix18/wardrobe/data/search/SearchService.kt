@@ -6,6 +6,7 @@ import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.allCategoryIds
+import io.github.nix18.wardrobe.data.db.aspectOf
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,6 +62,7 @@ class SearchService @Inject constructor(
                     aiStatus = g.aiStatus,
                     createdAt = g.createdAt,
                     updatedAt = g.updatedAt,
+                    coverAspect = aspectOf(cover?.width, cover?.height),
                 ),
                 score = hit.score,
                 matchedTerms = hit.matchedTerms,

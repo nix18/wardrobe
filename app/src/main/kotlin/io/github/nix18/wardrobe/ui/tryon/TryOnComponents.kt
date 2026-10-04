@@ -38,6 +38,7 @@ import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.ViewsProgress
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.LocalImage
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -67,7 +68,7 @@ fun GeneratedImage(
 
 @Composable
 fun selectionBorder(selected: Boolean) = if (selected) {
-    BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
+    BorderStroke(2.dp, MaterialTheme.extraColors.brand)
 } else {
     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 }
@@ -109,7 +110,7 @@ fun ModelImageOrPlaceholder(path: String?, modifier: Modifier = Modifier) {
         GeneratedImage(path, modifier)
     } else {
         Column(
-            modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(6.dp),
+            modifier.background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

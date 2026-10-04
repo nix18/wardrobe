@@ -89,7 +89,7 @@ fun PoseRow(
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "default") {
             PoseTileFrame(stringResource(R.string.pose_default), selected = selectedId == null, onClick = { onSelect(null) }) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     AppIcon(R.drawable.ic_accessibility_new, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -115,7 +115,7 @@ fun PoseRow(
         }
         item(key = "create") {
             PoseTileFrame(stringResource(R.string.pose_from_photo), selected = false, onClick = onCreate) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     AppIcon(R.drawable.ic_add_photo_alternate, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -369,6 +369,8 @@ fun BodyProfileEditScreen(
     }
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             SubPageTopBar(
                 stringResource(if (state.isNew) R.string.body_new_title else R.string.body_edit_title),
@@ -422,7 +424,7 @@ fun BodyProfileEditScreen(
                 }
                 state.job?.let { job ->
                     if (job.running || job.failedCount > 0 || job.error != null) {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                             Column(Modifier.padding(12.dp)) {
                                 if (job.running && job.queued) {
                                     Text(
@@ -608,7 +610,7 @@ private fun ViewSlot(
             if (path != null) {
                 GeneratedImage(path, Modifier.fillMaxSize())
             } else {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     AppIcon(R.drawable.ic_add, null, tint = MaterialTheme.colorScheme.outline)
                 }
             }

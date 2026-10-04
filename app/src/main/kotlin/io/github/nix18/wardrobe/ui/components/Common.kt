@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,7 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,12 +43,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /** 资源图标的简写 */
 @Composable
@@ -63,11 +69,11 @@ fun AppIcon(
 @Composable
 fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
-        AppIcon(R.drawable.ic_arrow_back, stringResource(R.string.action_back))
+        AppIcon(R.drawable.ic_chevron_left, stringResource(R.string.action_back), size = 28.dp)
     }
 }
 
-/** 二级页面通用顶栏 */
+/** 二级页面通用顶栏：白底、标题居中、左侧返回箭头 */
 @Composable
 fun SubPageTopBar(
     title: String,
@@ -75,11 +81,15 @@ fun SubPageTopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable () -> Unit = {},
 ) {
-    TopAppBar(
+    CenterAlignedTopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = { BackButton(onBack) },
         actions = { actions() },
         scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+        ),
     )
 }
 
@@ -98,14 +108,14 @@ fun EmptyState(
     ) {
         Box(
             Modifier
-                .size(88.dp)
+                .size(80.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, size = 40.dp)
+            AppIcon(icon, null, tint = MaterialTheme.colorScheme.outline, size = 36.dp)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -119,45 +129,51 @@ fun EmptyState(
     }
 }
 
+/** 分组标题：加粗深色文字（同类应用不用彩色小标题），右侧可放操作 */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 6.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 16.dp, end = 8.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         action()
     }
 }
 
-/** 设置列表项 */
+/**
+ * 设置列表项。可点击且没有自定义尾部内容时显示右箭头。
+ * @param value 右侧的当前值（灰色小字），如“跟随系统”
+ */
 @Composable
 fun SettingsItem(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     @DrawableRes icon: Int? = null,
+    value: String? = null,
     onClick: (() -> Unit)? = null,
-    trailing: @Composable () -> Unit = {},
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(16.dp))
+            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurface, size = 22.dp)
+            Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
@@ -168,7 +184,19 @@ fun SettingsItem(
                 )
             }
         }
-        trailing()
+        if (!value.isNullOrBlank()) {
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        when {
+            trailing != null -> trailing()
+            onClick != null -> AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp)
+        }
     }
 }
 
@@ -233,13 +261,13 @@ fun TextInputDialog(
     )
 }
 
-/** 卡片式分组容器 */
+/** 卡片式分组容器：浅灰页面上的白色圆角卡片 */
 @Composable
 fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.extraColors.card,
     ) {
         Column(content = content)
     }
@@ -247,8 +275,9 @@ fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScop
 
 @Composable
 fun GroupDivider() = HorizontalDivider(
-    modifier = Modifier.padding(start = 56.dp),
-    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+    modifier = Modifier.padding(start = 52.dp),
+    thickness = 0.5.dp,
+    color = MaterialTheme.colorScheme.outlineVariant,
 )
 
 @Composable
@@ -280,21 +309,28 @@ fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 提示条（信息/警告/错误） */
+/** 提示条（信息/警告/错误）：同类应用式的细长条，图标用品牌红点缀 */
 @Composable
 fun NoticeCard(
     text: String,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int = R.drawable.ic_info,
     isError: Boolean = false,
+    /** 放在浅灰画布（信息流、分区页面）上时用白色卡片，否则用浅灰填充 */
+    onCanvas: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
-    val container = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
-    val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
-    Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(icon, null, size = 20.dp)
-            Spacer(Modifier.width(10.dp))
+    val container = when {
+        isError -> MaterialTheme.colorScheme.errorContainer
+        onCanvas -> MaterialTheme.extraColors.card
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+    val iconTint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.extraColors.brand
+    Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(icon, null, tint = iconTint, size = 18.dp)
+            Spacer(Modifier.width(8.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             action?.invoke()
         }

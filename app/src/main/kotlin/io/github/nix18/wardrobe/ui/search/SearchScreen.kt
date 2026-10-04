@@ -1,6 +1,6 @@
 package io.github.nix18.wardrobe.ui.search
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,31 +13,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,9 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -59,10 +60,15 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.EmptyState
+import io.github.nix18.wardrobe.ui.components.GarmentCard
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.PillSearchField
+import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.garment.DuplicateCandidateUi
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -73,20 +79,24 @@ fun SearchScreen(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Column {
-                TopAppBar(title = { Text(stringResource(R.string.nav_search)) })
-                PrimaryTabRow(selectedTabIndex = tab) {
-                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.search_tab_tags)) })
-                    Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.search_tab_image)) })
-                }
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                TextTabs(
+                    titles = listOf(stringResource(R.string.search_tab_tags), stringResource(R.string.search_tab_image)),
+                    selected = tab,
+                    onSelect = { tab = it },
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().height(52.dp),
+                )
             }
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 0 -> TagSearchContent(onOpenGarment)
-                else -> DuplicateCheckContent(onOpenGarment, onCreateFromImage, onOpenAiSettings)
+                else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    DuplicateCheckContent(onOpenGarment, onCreateFromImage, onOpenAiSettings)
+                }
             }
         }
     }
@@ -100,6 +110,7 @@ private val QUICK_DIMENSIONS = listOf(
     TagDimension.STYLE, TagDimension.MATERIAL, TagDimension.PATTERN,
 )
 
+/** 搜索条件（白色区块）与结果（双列瀑布流卡片）放在同一个瀑布流里，一起滚动 */
 @Composable
 private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -109,81 +120,107 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
-            item {
-                OutlinedTextField(
-                    value = state.text,
-                    onValueChange = viewModel::setText,
-                    placeholder = { Text(stringResource(if (state.aiConfigured) R.string.search_hint_ai else R.string.search_hint)) },
-                    leadingIcon = { AppIcon(R.drawable.ic_search, null) },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (state.interpreting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
+            contentPadding = PaddingValues(start = 5.dp, end = 5.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalItemSpacing = 5.dp,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "query", span = StaggeredGridItemSpan.FullLine) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .bleedHorizontally(5.dp)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                ) {
+                    PillSearchField(
+                        value = state.text,
+                        onValueChange = viewModel::setText,
+                        placeholder = stringResource(if (state.aiConfigured) R.string.search_hint_ai else R.string.search_hint),
+                        leading = { AppIcon(R.drawable.ic_search, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp) },
+                        trailing = {
+                            if (state.interpreting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             if (state.aiConfigured && state.text.isNotBlank() && !state.interpreting) {
                                 IconButton(onClick = viewModel::interpretWithAi) {
-                                    AppIcon(R.drawable.ic_auto_awesome, stringResource(R.string.search_ai_understand), tint = MaterialTheme.colorScheme.primary)
+                                    AppIcon(R.drawable.ic_auto_awesome, stringResource(R.string.search_ai_understand), tint = MaterialTheme.extraColors.brand, size = 20.dp)
                                 }
                             }
                             if (state.hasCriteria) {
-                                IconButton(onClick = viewModel::clear) { AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear)) }
+                                IconButton(onClick = viewModel::clear) {
+                                    AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { if (state.aiConfigured) viewModel.interpretWithAi() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // 已选标签
+                    val selected = TagDimension.entries.flatMap { d -> state.tags[d].map { d to it } }
+                    if (selected.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            selected.forEach { (d, v) ->
+                                TagPill(
+                                    text = "${d.label}：$v",
+                                    selected = true,
+                                    onClick = { viewModel.toggleTag(d, v) },
+                                    leading = { AppIcon(R.drawable.ic_close, null, size = 14.dp) },
+                                )
                             }
                         }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { if (state.aiConfigured) viewModel.interpretWithAi() }),
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                )
-            }
-
-            // 已选标签
-            val selected = TagDimension.entries.flatMap { d -> state.tags[d].map { d to it } }
-            if (selected.isNotEmpty()) {
-                item {
-                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        selected.forEach { (d, v) ->
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.toggleTag(d, v) },
-                                label = { Text("${d.label}：$v") },
-                                trailingIcon = { AppIcon(R.drawable.ic_close, null, size = 16.dp) },
-                            )
-                        }
                     }
-                }
-            }
 
-            // 结构化筛选
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
+                    // 结构化筛选
                     FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.name }, state.categoryIds, viewModel::toggleCategory)
                     FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.name }, state.styleIds, viewModel::toggleStyle)
                     FilterRow(stringResource(R.string.edit_location), state.taxonomy.locations.map { it.id to it.name }, state.locationIds, viewModel::toggleLocation)
-                    Row(Modifier.padding(top = 4.dp)) {
-                        FilterChip(
-                            selected = state.favoritesOnly,
-                            onClick = viewModel::toggleFavorites,
-                            label = { Text(stringResource(R.string.wardrobe_favorites_only)) },
-                            leadingIcon = { AppIcon(R.drawable.ic_favorite, null, size = 16.dp) },
-                        )
-                    }
+                    Spacer(Modifier.height(10.dp))
+                    TagPill(
+                        text = stringResource(R.string.wardrobe_favorites_only),
+                        selected = state.favoritesOnly,
+                        onClick = viewModel::toggleFavorites,
+                        leading = {
+                            AppIcon(
+                                if (state.favoritesOnly) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
+                                null,
+                                size = 14.dp,
+                            )
+                        },
+                    )
                 }
             }
 
             if (!state.searched) {
                 // 常用标签
-                QUICK_DIMENSIONS.forEach { dimension ->
-                    val terms = state.vocabulary[dimension].orEmpty().map { it.value }.ifEmpty { dimension.examples.take(10) }
-                    if (terms.isNotEmpty()) {
-                        item(key = "quick-${dimension.key}") {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                                Text(dimension.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item(key = "quick", span = StaggeredGridItemSpan.FullLine) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 5.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
+                    ) {
+                        Text(stringResource(R.string.search_quick_tags), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
+                        QUICK_DIMENSIONS.forEach { dimension ->
+                            val terms = state.vocabulary[dimension].orEmpty().map { it.value }.ifEmpty { dimension.examples.take(10) }
+                            if (terms.isNotEmpty()) {
+                                Text(
+                                    dimension.label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     terms.take(16).forEach { term ->
-                                        FilterChip(
+                                        TagPill(
+                                            text = term,
                                             selected = term in state.tags[dimension],
                                             onClick = { viewModel.toggleTag(dimension, term) },
-                                            label = { Text(term) },
                                         )
                                     }
                                 }
@@ -192,9 +229,11 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                     }
                 }
             } else {
-                item {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                item(key = "count", span = StaggeredGridItemSpan.FullLine) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 10.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             stringResource(R.string.search_result_count, state.results.size),
                             style = MaterialTheme.typography.titleSmall,
@@ -204,7 +243,7 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                     }
                 }
                 if (state.results.isEmpty() && !state.searching) {
-                    item {
+                    item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
                         EmptyState(
                             icon = R.drawable.ic_search,
                             title = stringResource(R.string.search_empty_title),
@@ -214,36 +253,19 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                     }
                 }
                 items(state.results, key = { it.garment.id }) { result ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenGarment(result.garment.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        LocalImage(result.garment.thumbName, result.garment.name, Modifier.size(64.dp, 84.dp).clip(MaterialTheme.shapes.small))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(result.garment.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                            Text(
-                                listOfNotNull(
-                                    state.taxonomy.names(result.garment.categoryIds).joinToString("/").ifEmpty { null },
-                                    state.taxonomy.name(result.garment.locationId),
-                                ).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (result.matchedTerms.isNotEmpty()) {
-                                Text(
-                                    stringResource(R.string.search_matched, result.matchedTerms.joinToString("、")),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { result.score.coerceIn(0f, 1f) },
-                                modifier = Modifier.padding(top = 6.dp).width(120.dp),
-                            )
-                        }
+                    val subtitle = if (result.matchedTerms.isNotEmpty()) {
+                        stringResource(R.string.search_matched, result.matchedTerms.joinToString("、"))
+                    } else {
+                        listOfNotNull(
+                            state.taxonomy.names(result.garment.categoryIds).joinToString("/").ifEmpty { null },
+                            state.taxonomy.name(result.garment.locationId),
+                        ).joinToString(" · ")
                     }
+                    GarmentCard(
+                        garment = result.garment,
+                        subtitle = subtitle,
+                        onClick = { onOpenGarment(result.garment.id) },
+                    )
                 }
             }
         }
@@ -251,13 +273,26 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
     }
 }
 
+/** 向左右各延伸 [amount]，抵消瀑布流的左右内边距，让顶部白色区块铺满整行 */
+private fun Modifier.bleedHorizontally(amount: Dp) = layout { measurable, constraints ->
+    val extra = (amount * 2).roundToPx()
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
 @Composable
 private fun FilterRow(label: String, options: List<Pair<String, String>>, selected: Set<String>, onToggle: (String) -> Unit) {
     if (options.isEmpty()) return
-    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, name) ->
-            FilterChip(selected = id in selected, onClick = { onToggle(id) }, label = { Text(name) })
+            TagPill(text = name, selected = id in selected, onClick = { onToggle(id) })
         }
     }
 }
@@ -383,7 +418,7 @@ private fun CandidateCard(candidate: DuplicateCandidateUi, onClick: () -> Unit) 
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSame) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = if (isSame) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
         ),
     ) {
         Row(Modifier.padding(12.dp)) {

@@ -191,6 +191,7 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
 
     val s = state.settings
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = { SubPageTopBar(stringResource(R.string.settings_recognition), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->

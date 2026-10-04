@@ -176,6 +176,8 @@ fun OutfitDetailScreen(
     val unsupportedText = stringResource(R.string.outfit_save_unsupported)
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             SubPageTopBar(outfit?.name ?: stringResource(R.string.outfit_title), onBack) {
                 if (outfit != null) {

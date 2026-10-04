@@ -273,6 +273,8 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
     }
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = { SubPageTopBar(stringResource(R.string.settings_sync), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->

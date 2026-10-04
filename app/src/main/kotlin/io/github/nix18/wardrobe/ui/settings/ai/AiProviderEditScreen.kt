@@ -82,6 +82,8 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
     }
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             SubPageTopBar(
                 title = stringResource(if (state.isNew) R.string.provider_add else R.string.provider_edit),

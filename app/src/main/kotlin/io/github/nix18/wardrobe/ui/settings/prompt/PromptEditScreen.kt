@@ -171,6 +171,8 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
     LaunchedEffect(Unit) { viewModel.saved.collect { onBack() } }
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             SubPageTopBar(
                 title = "${viewModel.family.label} · ${viewModel.task.label}",

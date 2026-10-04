@@ -1,10 +1,15 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -43,6 +50,7 @@ class AiLogViewModel @Inject constructor(private val buffer: AiLogBuffer) : View
 fun AiLogScreen(onBack: () -> Unit, viewModel: AiLogViewModel = hiltViewModel()) {
     val lines by viewModel.lines.collectAsStateWithLifecycle()
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             SubPageTopBar(stringResource(R.string.settings_ai_log), onBack) {
                 TextButton(onClick = viewModel::clear) { Text(stringResource(R.string.action_clear)) }
@@ -70,9 +78,11 @@ fun AiLogScreen(onBack: () -> Unit, viewModel: AiLogViewModel = hiltViewModel())
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    Scaffold(topBar = { SubPageTopBar(stringResource(R.string.settings_about), onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.surface, topBar = { SubPageTopBar(stringResource(R.string.settings_about), onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(72.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
                 Text(
                     stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),

@@ -158,7 +158,7 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 
 ### 后台任务页
 
-设置页右上角的“后台任务”按钮（角标为任务数；衣橱页的识别提示、试穿页的进度卡片也有入口）进入，分“打标签”“生图”两个二级标签页，
+「我的」页右上角的“后台任务”按钮（角标为任务数；衣柜页的识别提示、试穿页的进度卡片也有入口）进入，分“打标签”“生图”两个二级标签页，
 按进行中、排队中、失败分组，
 可以取消单个任务、清空排队、重试或移除失败的任务；成功的任务不保留记录。
 
@@ -167,6 +167,16 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
   （鉴权、配置、限流等）后剩余衣物仍在排队，任务页提示并可以重新开始。
 - 生图：`TryOnGenerator.jobs` 与 `ModelImageGenerator.jobs` 中只保留排队中、进行中与失败的任务，全部成功的任务结束后移出。
 - 提示词：图像任务没有 system 角色，模板只用 user 段；GPT / Gemini / 开源模型用英文，国产模型用中文，参考图按“图1、图2…”编号说明用途。
+
+## 界面与主题
+
+- 设计令牌集中在 `ui/theme`：`Color.kt` 为浅色 / 深色配色（Material 3 配色 + `ExtraColors` 品牌红、话题链接色、图片标签底色、卡片色），
+  `Theme.kt` 为字号与圆角。页面不写死颜色，全部取自 `MaterialTheme.colorScheme` 与 `MaterialTheme.extraColors`。
+- 画布（`background`）为浅灰，卡片、顶栏、弹层为白色；`surfaceVariant` 是白色表面上的浅灰填充（输入框、标签、图片占位）。
+  信息流、试穿、「我的」等分区页面用浅灰画布 + 白色卡片，表单与详情页整页白色。
+- 同类应用式的基础组件在 `ui/components/Brand.kt`：文字标签页（品牌红短指示条）、频道栏、胶囊标签、分区卡片、胶囊搜索框；
+  瀑布流卡片在 `GarmentCard.kt`，封面比例来自图片宽高（限制在 3:4 到 4:3 之间），加载前即按比例占位，不会跳动。
+- 底栏与添加衣物弹层在 `WardrobeAppRoot.kt`；批量导入由应用级的 `BatchImporter` 执行，离开页面也不会中断。
 
 ## 扩展指南
 

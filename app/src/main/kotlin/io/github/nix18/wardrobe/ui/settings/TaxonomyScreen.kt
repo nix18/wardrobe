@@ -87,6 +87,8 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
     val kind = viewModel.kind
 
     Scaffold(
+
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = { SubPageTopBar(kind.label, onBack) },
         floatingActionButton = {
             ExtendedFloatingActionButton(

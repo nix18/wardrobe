@@ -129,4 +129,6 @@ data class GarmentSummary(
     val aiStatus: AnalysisStatus,
     val createdAt: Long,
     val updatedAt: Long,
+    /** 封面图宽高比（宽 / 高），用于瀑布流按比例占位；未知时为 null */
+    val coverAspect: Float? = null,
 )

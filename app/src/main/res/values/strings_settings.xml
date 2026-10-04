@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="me_stat_garments">衣物</string>
+    <string name="me_stat_favorites">收藏</string>
+    <string name="me_stat_outfits">试穿</string>
+    <string name="me_stat_models">模特</string>
+    <string name="me_sync_off">未开启云同步</string>
     <!-- 设置首页 -->
     <string name="settings_section_ai">AI</string>
-    <string name="settings_section_wardrobe">衣橱</string>
+    <string name="settings_section_wardrobe">衣柜</string>
     <string name="settings_section_data">数据</string>
     <string name="settings_section_appearance">外观与关于</string>
     <string name="settings_ai_providers">AI 服务</string>

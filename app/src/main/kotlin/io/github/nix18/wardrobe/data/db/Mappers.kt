@@ -114,7 +114,12 @@ fun GarmentSummaryRow.toDomain() = GarmentSummary(
     aiStatus = aiStatus,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    coverAspect = aspectOf(coverWidth, coverHeight),
 )
+
+/** 宽高比（宽 / 高）；尺寸未知时为 null */
+fun aspectOf(width: Int?, height: Int?): Float? =
+    if (width != null && height != null && width > 0 && height > 0) width.toFloat() / height else null
 
 fun TaxonomyEntity.toDomain() = TaxonomyItem(
     id = id,

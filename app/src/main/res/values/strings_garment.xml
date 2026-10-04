@@ -13,6 +13,15 @@
     <string name="detail_info">信息</string>
     <string name="detail_created">添加时间</string>
     <string name="detail_analyzed_by">识别模型</string>
+    <string name="detail_more">更多</string>
+    <string name="detail_edit_info">编辑信息</string>
+    <string name="detail_try_on_this">试穿这件</string>
+    <string name="detail_added">%1$s 添加</string>
+    <string name="detail_ai_tagged">AI 识别</string>
+    <string name="detail_category">类别</string>
+    <string name="detail_style">风格</string>
+    <string name="detail_location">位置</string>
+    <string name="detail_image_index">%1$d/%2$d</string>
 
     <!-- 编辑 -->
     <string name="edit_title_new">添加衣物</string>
@@ -49,7 +58,7 @@
     <string name="edit_reanalyze_title">重新识别</string>
     <string name="edit_reanalyze_message">识别结果将覆盖名称、类别、风格和标签。</string>
     <string name="edit_reanalyze_overwrite">覆盖</string>
-    <string name="edit_dup_found">衣橱里有 %1$d 件相似的衣物</string>
+    <string name="edit_dup_found">衣柜里有 %1$d 件相似的衣物</string>
     <string name="edit_dup_confirmed">AI 判断有 %1$d 件可能是同一件</string>
     <string name="edit_dup_none_same">AI 比对后未发现同一件衣物</string>
     <string name="edit_dup_error">比对失败</string>

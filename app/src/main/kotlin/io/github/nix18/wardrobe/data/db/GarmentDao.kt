@@ -15,7 +15,13 @@ interface GarmentDao {
         SELECT g.id, g.name, g.categoryId, g.categoryIds, g.locationId, g.favorite, g.tags, g.aiStatus, g.createdAt, g.updatedAt,
             (SELECT i.thumbName FROM garment_images i
              WHERE i.garmentId = g.id AND i.deletedAt IS NULL
-             ORDER BY i.sortOrder LIMIT 1) AS thumbName
+             ORDER BY i.sortOrder LIMIT 1) AS thumbName,
+            (SELECT i.width FROM garment_images i
+             WHERE i.garmentId = g.id AND i.deletedAt IS NULL
+             ORDER BY i.sortOrder LIMIT 1) AS coverWidth,
+            (SELECT i.height FROM garment_images i
+             WHERE i.garmentId = g.id AND i.deletedAt IS NULL
+             ORDER BY i.sortOrder LIMIT 1) AS coverHeight
         FROM garments g
         WHERE g.deletedAt IS NULL
         ORDER BY g.createdAt DESC
