@@ -117,6 +117,8 @@ class TryOnAiServiceTest {
         assertTrue(prompt.contains("图2：动作骨骼图"))
         assertTrue(prompt.contains("图3：上装——白色衬衫"))
         assertTrue(prompt.contains("动作改为图2骨骼所示的姿势（右手叉腰）"))
+        assertTrue(prompt.contains("左右以画面位置为准、不要镜像"), "正面要求按骨骼在画面中的位置摆放")
+        assertTrue(prompt.contains("动作说明里的“左、右”指人物自身的左右"))
         assertFalse(prompt.contains("姿势与图1保持一致"))
         assertFalse(prompt.contains("保持此人的外貌、身材与姿势"), "选择了动作时不能再要求保持原姿势")
     }
@@ -158,6 +160,7 @@ class TryOnAiServiceTest {
         assertTrue(prompt.contains("图2：动作骨骼图（OpenPose 风格"))
         assertTrue(prompt.contains("侧面视角：身体向右转 90 度、面朝画面左侧"))
         assertTrue(prompt.contains("动作与图1完全相同（行走）；转到侧面视角后的样子如图2骨骼所示"))
+        assertTrue(prompt.contains("较暗的是远离镜头的人物右侧肢体"))
         assertFalse(prompt.contains("只更换衣物"), "转换视角时不能要求只更换衣物")
         assertFalse(prompt.contains("标准侧身站姿"))
     }
@@ -177,6 +180,7 @@ class TryOnAiServiceTest {
         val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GEMINI, AiTask.TRY_ON), vars)
         assertTrue(prompt.contains("Image 1: the same model already wearing these items in the requested pose"))
         assertTrue(prompt.contains("Pose: exactly the same pose as in Image 1 (hands on hips), only seen from the back view."))
+        assertTrue(prompt.contains("left and right swap in the image"), "背面要说明左右在画面中与正面相反")
         assertTrue(prompt.contains("Image 2: top — white shirt"))
     }
 

@@ -45,6 +45,16 @@ data class PoseSkeleton(val points: List<PosePoint?>) {
 
     val visibleJoints: Int get() = points.count { it != null }
 
+    /**
+     * 左右翻转：画面水平镜像，同时交换左右关节，得到“另一只手/脚”做同样动作的骨骼。
+     * 用于修正镜子自拍等左右颠倒的照片生成的模板。
+     */
+    fun mirrored(): PoseSkeleton = PoseSkeleton(
+        PoseJoint.entries.map { joint ->
+            get(MIRROR[joint] ?: joint)?.let { p -> PosePoint(1f - p.x, p.y, p.z) }
+        },
+    )
+
     /** 所有关节都有深度信息时，可以推算侧面、背面的骨骼 */
     val hasDepth: Boolean get() = points.any { it != null } && points.all { it == null || it.z != null }
 
@@ -55,6 +65,24 @@ data class PoseSkeleton(val points: List<PosePoint?>) {
             (get(PoseJoint.RIGHT_HIP) != null || get(PoseJoint.LEFT_HIP) != null)
 
     companion object {
+        /** 人物右侧的关节（面向镜头时在画面左侧） */
+        val RIGHT_SIDE: Set<PoseJoint> = setOf(
+            PoseJoint.RIGHT_SHOULDER, PoseJoint.RIGHT_ELBOW, PoseJoint.RIGHT_WRIST,
+            PoseJoint.RIGHT_HIP, PoseJoint.RIGHT_KNEE, PoseJoint.RIGHT_ANKLE, PoseJoint.RIGHT_EYE, PoseJoint.RIGHT_EAR,
+        )
+
+        /** 左右对应的关节 */
+        private val MIRROR: Map<PoseJoint, PoseJoint> = listOf(
+            PoseJoint.RIGHT_SHOULDER to PoseJoint.LEFT_SHOULDER,
+            PoseJoint.RIGHT_ELBOW to PoseJoint.LEFT_ELBOW,
+            PoseJoint.RIGHT_WRIST to PoseJoint.LEFT_WRIST,
+            PoseJoint.RIGHT_HIP to PoseJoint.LEFT_HIP,
+            PoseJoint.RIGHT_KNEE to PoseJoint.LEFT_KNEE,
+            PoseJoint.RIGHT_ANKLE to PoseJoint.LEFT_ANKLE,
+            PoseJoint.RIGHT_EYE to PoseJoint.LEFT_EYE,
+            PoseJoint.RIGHT_EAR to PoseJoint.LEFT_EAR,
+        ).flatMap { (r, l) -> listOf(r to l, l to r) }.toMap()
+
         /** 画布宽高比（宽 / 高），即竖版 3:4 */
         const val ASPECT = 3f / 4f
 

@@ -156,14 +156,15 @@ object ImagePrompts {
     private fun skeletonRole(skeletonView: TryOnView, english: Boolean): String = if (english) {
         val how = when (skeletonView) {
             TryOnView.FRONT -> "front view: the figure faces the camera, so its right side is on the left of the image"
-            TryOnView.SIDE -> "side view: the body is turned 90° to the right and faces the left of the image; only the eye and ear facing the camera are drawn"
+            TryOnView.SIDE -> "side view: the body is turned 90° to the right and faces the left of the image; only the eye and ear facing the camera are drawn; " +
+                "the dimmer, thinner lines are the arm and leg on the far side (the model's right side), partly hidden behind the body"
             TryOnView.BACK -> "back view: the figure has its back to the camera, so no face points are drawn and its left side is on the left of the image"
         }
         "pose skeleton (OpenPose style: coloured lines join the head, shoulders, elbows, wrists, hips, knees and ankles; $how). It only defines the pose"
     } else {
         val how = when (skeletonView) {
             TryOnView.FRONT -> "正面视角：骨骼面向镜头，画面左侧是人物的右手边"
-            TryOnView.SIDE -> "侧面视角：身体向右转 90 度、面朝画面左侧，只画出朝向镜头一侧的眼睛和耳朵"
+            TryOnView.SIDE -> "侧面视角：身体向右转 90 度、面朝画面左侧，只画出朝向镜头一侧的眼睛和耳朵；颜色较暗、较细的线条是远离镜头一侧（人物右侧）的手臂和腿，被身体挡住一部分"
             TryOnView.BACK -> "背面视角：人物背对镜头，没有画五官，画面左侧是人物的左手边"
         }
         "动作骨骼图（OpenPose 风格：彩色线条连接头、肩、肘、腕、髋、膝、踝等关节；$how），只用来确定姿势"
@@ -181,7 +182,14 @@ object ImagePrompts {
         if (pose == null) return if (english) "Keep the pose of Image 1 and only change the clothes." else "姿势与图1保持一致，只更换衣物。"
         val description = pose.description.trim()
         val skeletonView = pose.imageView
-        return if (english) {
+        // 图像模型很容易把动作左右做反：说明里明确左右以画面位置还是以人物自身为准
+        val sides = sideRule(view, hasSkeleton = poseIndex != null, english = english)
+        val descNote = when {
+            description.isEmpty() -> ""
+            english -> " \"Left\" and \"right\" in the description mean the model's own left and right."
+            else -> "动作说明里的“左、右”指人物自身的左右。"
+        }
+        val rule = if (english) {
             val desc = if (description.isNotEmpty()) " ($description)" else ""
             val v = viewName(view, true)
             val noLines = " The skeleton is only a guide: no skeleton lines, coloured dots or black background may appear in the photo."
@@ -215,6 +223,31 @@ object ImagePrompts {
                     "动作参考图${poseIndex}骨骼（正面视角）所示的姿势$desc，按${view.label}视角呈现同一个姿势。$noLines"
                 else -> "动作：$description" + if (view != TryOnView.FRONT) "，按${view.label}视角呈现。" else "。"
             }
+        }
+        return rule + (if (english && sides.isNotEmpty()) " " else "") + sides + descNote
+    }
+
+    /** 各视角的左右说明 */
+    private fun sideRule(view: TryOnView, hasSkeleton: Boolean, english: Boolean): String = if (english) {
+        when (view) {
+            TryOnView.FRONT -> if (hasSkeleton) {
+                "Left and right follow the positions in the image; do not mirror the pose: an arm or leg on the left side of the skeleton image " +
+                    "must also be on the left side of the photo (that is the model's right side)."
+            } else {
+                ""
+            }
+            TryOnView.SIDE -> "The model faces the left of the image with their left side towards the camera. The arm and leg doing the movement must be " +
+                "the same ones as in the front view (in the skeleton the far-side limbs are drawn dimmer); do not swap left and right."
+            TryOnView.BACK -> "The back view is the front view turned around 180°, so left and right swap in the image: an arm or leg that is on the " +
+                "left side of the image in the front view (the model's right side) appears on the right side of the image in the back view" +
+                if (hasSkeleton) ", exactly as in the back-view skeleton." else "."
+        }
+    } else {
+        when (view) {
+            TryOnView.FRONT -> if (hasSkeleton) "左右以画面位置为准、不要镜像：骨骼在画面左侧的手臂和腿，生成后也在画面左侧（即人物的右侧）。" else ""
+            TryOnView.SIDE -> "人物面朝画面左侧，身体左侧朝向镜头；做动作的是哪只手、哪条腿要与正面一致（骨骼中较暗的是远离镜头的人物右侧肢体），不要左右颠倒。"
+            TryOnView.BACK -> "背面是正面转身 180 度后的样子，左右在画面中与正面相反：正面图中在画面左侧的手臂和腿（人物的右侧），在背面图中位于画面右侧" +
+                if (hasSkeleton) "，与背面骨骼一致。" else "。"
         }
     }
 
@@ -273,8 +306,8 @@ object ImagePrompts {
             when (view) {
                 TryOnView.FRONT -> "Front view: the model faces the camera and the front of every garment is fully visible."
                 TryOnView.SIDE -> when {
-                    posed -> "Side view: the model's body is turned 90° to the right. "
-                    turned -> "Side view: turn the model 90° to the right into a standard profile stance. "
+                    posed -> "Side view: the model's body is turned 90° to the right, facing the left of the image. "
+                    turned -> "Side view: turn the model 90° to the right (facing the left of the image) into a standard profile stance. "
                     else -> "Side view: keep the profile stance of Image 1. "
                 } + "Show the side silhouette of the clothes, the sleeves and the side of the trousers or skirt."
                 TryOnView.BACK -> when {
@@ -287,8 +320,8 @@ object ImagePrompts {
             when (view) {
                 TryOnView.FRONT -> "正面视角：模特面向镜头，完整展示每件衣物的正面。"
                 TryOnView.SIDE -> when {
-                    posed -> "侧面视角：模特身体向右转 90 度，"
-                    turned -> "侧面视角：把模特转为身体向右转 90 度的标准侧身站姿，"
+                    posed -> "侧面视角：模特身体向右转 90 度、面朝画面左侧，"
+                    turned -> "侧面视角：把模特转为身体向右转 90 度（面朝画面左侧）的标准侧身站姿，"
                     else -> "侧面视角：保持图1中的侧身站姿，"
                 } + "展示衣物的侧面轮廓、袖子以及裤腿或裙摆的侧面形态。"
                 TryOnView.BACK -> when {

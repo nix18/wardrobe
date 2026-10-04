@@ -17,6 +17,13 @@ object PoseViews {
     private val hiddenInSide = setOf(PoseJoint.RIGHT_EYE, PoseJoint.RIGHT_EAR)
     private val hiddenInBack = setOf(PoseJoint.NOSE, PoseJoint.RIGHT_EYE, PoseJoint.LEFT_EYE)
 
+    /**
+     * 该视角下远离镜头一侧的关节：侧面朝画面左侧时，人物的右侧在后面。
+     * 画骨骼时把这些肢体画得暗一些、细一些——侧面投影中两条手臂、两条腿几乎重叠，
+     * 不区分远近的话模型分不清是哪只手、哪条腿在做动作，容易左右颠倒。
+     */
+    fun farJoints(view: TryOnView): Set<PoseJoint> = if (view == TryOnView.SIDE) PoseSkeleton.RIGHT_SIDE else emptySet()
+
     /** @return 该视角的骨骼；侧面、背面需要深度信息，没有时返回 null */
     fun project(skeleton: PoseSkeleton, view: TryOnView): PoseSkeleton? {
         if (view == TryOnView.FRONT) return skeleton

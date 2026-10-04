@@ -205,6 +205,16 @@ class TryOnViewModel @Inject constructor(
         s.copy(poseCreation = ready.copy(name = name.take(20), description = description.take(80)))
     }
 
+    /** 左右翻转识别出的动作（照片骨骼一起翻转，保持与照片对应关系一目了然） */
+    fun mirrorPoseDraft() = _state.update { s ->
+        val ready = s.poseCreation as? PoseCreation.Ready ?: return@update s
+        s.copy(poseCreation = ready.copy(skeleton = ready.skeleton.mirrored()))
+    }
+
+    fun mirrorPose(id: String) {
+        viewModelScope.launch { poseRepository.mirror(id) }
+    }
+
     fun savePoseDraft() {
         val ready = _state.value.poseCreation as? PoseCreation.Ready ?: return
         if (ready.saving) return

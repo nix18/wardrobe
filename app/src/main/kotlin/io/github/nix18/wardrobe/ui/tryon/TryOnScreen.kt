@@ -91,6 +91,7 @@ fun TryOnScreen(
             selected = pose.id == state.poseId,
             onUse = { viewModel.selectPose(pose.id); previewPoseId = null },
             onSave = { name, description -> viewModel.updatePose(pose.id, name, description); previewPoseId = null },
+            onMirror = { viewModel.mirrorPose(pose.id) },
             onDelete = { viewModel.deletePose(pose.id); previewPoseId = null },
             onDismiss = { previewPoseId = null },
         )
@@ -99,6 +100,7 @@ fun TryOnScreen(
         PoseCreateDialog(
             creation = creation,
             onEdit = viewModel::editPoseDraft,
+            onMirror = viewModel::mirrorPoseDraft,
             onSave = viewModel::savePoseDraft,
             onDismiss = viewModel::dismissPoseCreation,
         )

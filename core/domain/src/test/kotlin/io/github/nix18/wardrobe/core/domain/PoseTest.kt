@@ -87,6 +87,37 @@ class PoseTest {
     }
 
     @Test
+    fun mirroringSwapsWhichHandDoesTheMove() {
+        val wave = PosePresets.get("pose-wave")!!.skeleton
+        // 举起的是人物右手，在画面左侧
+        assertTrue(wave[PoseJoint.RIGHT_WRIST]!!.y < 0.2f && wave[PoseJoint.RIGHT_WRIST]!!.x < 0.5f)
+        val mirrored = wave.mirrored()
+        // 翻转后换成左手举起，位于画面右侧；高度和深度不变
+        assertTrue(mirrored[PoseJoint.LEFT_WRIST]!!.y < 0.2f && mirrored[PoseJoint.LEFT_WRIST]!!.x > 0.5f)
+        assertTrue(mirrored[PoseJoint.RIGHT_WRIST]!!.y > 0.4f)
+        assertEquals(wave[PoseJoint.RIGHT_WRIST]!!.z, mirrored[PoseJoint.LEFT_WRIST]!!.z)
+        assertTrue(PoseFitter.distance(wave, mirrored.mirrored()) < 1e-5f, "翻转两次还原")
+    }
+
+    @Test
+    fun sideViewMarksTheFarSideLimbs() {
+        assertTrue(PoseJoint.RIGHT_WRIST in PoseViews.farJoints(TryOnView.SIDE))
+        assertTrue(PoseJoint.LEFT_WRIST !in PoseViews.farJoints(TryOnView.SIDE))
+        assertTrue(PoseViews.farJoints(TryOnView.FRONT).isEmpty())
+        assertTrue(PoseViews.farJoints(TryOnView.BACK).isEmpty())
+    }
+
+    /** 说明文字只写“右手”时模型常按观看者的左右理解，内置动作要写明在画面哪一侧 */
+    @Test
+    fun asymmetricPresetDescriptionsNameTheImageSide() {
+        listOf("pose-hand-hip", "pose-one-pocket", "pose-walk", "pose-wave", "pose-cross-legs", "pose-hand-head").forEach { id ->
+            val p = PosePresets.get(id)!!
+            assertTrue("画面" in p.description, id)
+            assertTrue("side of the image" in p.descriptionEn, id)
+        }
+    }
+
+    @Test
     fun skeletonsWithoutDepthOnlyHaveAFrontView() {
         val flat = PoseSkeleton(PosePresets.get("pose-stand")!!.skeleton.points.map { it?.copy(z = null) })
         assertEquals(flat, PoseViews.project(flat, TryOnView.FRONT))

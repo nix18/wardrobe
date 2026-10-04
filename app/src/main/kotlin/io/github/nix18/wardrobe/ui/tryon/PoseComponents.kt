@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.model.PoseGuide
+import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
@@ -61,9 +62,14 @@ private val SkeletonBackground = Color(0xFF14161B)
 
 /** 按 OpenPose 风格画出动作骨骼（与发送给图像模型的骨骼图同一画法） */
 @Composable
-fun PoseSkeletonView(skeleton: PoseSkeleton, modifier: Modifier = Modifier, background: Color = SkeletonBackground) {
+fun PoseSkeletonView(
+    skeleton: PoseSkeleton,
+    modifier: Modifier = Modifier,
+    background: Color = SkeletonBackground,
+    far: Set<PoseJoint> = emptySet(),
+) {
     Canvas(modifier.background(background)) {
-        drawIntoCanvas { PoseRenderer.draw(it.nativeCanvas, skeleton, 0f, 0f, size.width, size.height) }
+        drawIntoCanvas { PoseRenderer.draw(it.nativeCanvas, skeleton, 0f, 0f, size.width, size.height, far) }
     }
 }
 
@@ -153,6 +159,7 @@ fun PosePreviewDialog(
     selected: Boolean,
     onUse: () -> Unit,
     onSave: (name: String, description: String) -> Unit,
+    onMirror: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -166,6 +173,7 @@ fun PosePreviewDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PoseViewsPreview(pose.skeleton)
+                if (!pose.isPreset) MirrorRow(onMirror)
                 if (pose.isPreset) {
                     Text(pose.description, style = MaterialTheme.typography.bodyMedium)
                 } else {
@@ -217,6 +225,7 @@ fun PosePreviewDialog(
 fun PoseCreateDialog(
     creation: PoseCreation,
     onEdit: (name: String, description: String) -> Unit,
+    onMirror: () -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -249,6 +258,7 @@ fun PoseCreateDialog(
                         )
                     }
                     if (creation.skeleton.hasDepth) PoseViewsPreview(creation.skeleton)
+                    MirrorRow(onMirror)
                     Text(
                         stringResource(R.string.pose_create_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -286,6 +296,24 @@ fun PoseCreateDialog(
     )
 }
 
+/** 左右翻转：镜子自拍、部分前置摄像头拍出的照片左右是反的 */
+@Composable
+private fun MirrorRow(onMirror: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.pose_mirror_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onMirror) {
+            AppIcon(R.drawable.ic_swap_horiz, null, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.pose_mirror))
+        }
+    }
+}
+
 /** 正面、侧面、背面三个视角的骨骼（侧面、背面由深度推算，与生成时发送给模型的一致）；没有深度时只显示正面 */
 @Composable
 fun PoseViewsPreview(skeleton: PoseSkeleton) {
@@ -299,7 +327,11 @@ fun PoseViewsPreview(skeleton: PoseSkeleton) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         views.forEach { (view, projected) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                PoseSkeletonView(projected, Modifier.fillMaxWidth().aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small))
+                PoseSkeletonView(
+                    projected,
+                    Modifier.fillMaxWidth().aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small),
+                    far = PoseViews.farJoints(view),
+                )
                 Text(stringResource(view.labelRes()), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
             }
         }

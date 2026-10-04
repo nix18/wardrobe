@@ -53,5 +53,11 @@ class PoseRepository @Inject constructor(private val dao: PoseTemplateDao) {
         )
     }
 
+    /** 左右翻转模板（修正镜像照片生成的左右颠倒） */
+    suspend fun mirror(id: String) {
+        val current = dao.get(id)?.toDomain() ?: return
+        dao.upsert(current.copy(skeleton = current.skeleton.mirrored(), updatedAt = System.currentTimeMillis()).toEntity())
+    }
+
     suspend fun delete(id: String) = dao.softDelete(id, System.currentTimeMillis())
 }

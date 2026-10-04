@@ -98,6 +98,8 @@
     <string name="pose_detecting">正在识别照片中的人体动作…（在本机离线完成）</string>
     <string name="pose_create_hint">上面是在照片上识别出的关节与生成的动作模板，下面是由关节深度推算的三个视角。手臂或腿被遮挡时对应的骨骼会缺失，模型会自行补全。</string>
     <string name="pose_save">保存模板</string>
+    <string name="pose_mirror">左右翻转</string>
+    <string name="pose_mirror_hint">镜子自拍或前置摄像头拍的照片左右可能是反的，可以翻转后再保存</string>
     <string name="pose_saved">已保存动作模板，并选为本次试穿的动作</string>
     <string name="tryon_views">生成视角</string>
     <string name="tryon_note">补充要求（可选）</string>

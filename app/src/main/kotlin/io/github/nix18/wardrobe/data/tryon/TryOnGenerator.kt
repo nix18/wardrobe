@@ -152,7 +152,9 @@ class TryOnGenerator @Inject constructor(
         val skeletons: Map<TryOnView, ImagePayload> = if (pose != null && oneExtra) {
             withContext(Dispatchers.Default) {
                 // 三个视角都准备好：只重试侧面/背面且骨骼没有深度时，要退回正面骨骼
-                TryOnView.entries.mapNotNull { view -> PoseViews.project(pose.skeleton, view)?.let { view to PoseRenderer.renderForAi(it) } }.toMap()
+                TryOnView.entries.mapNotNull { view ->
+                    PoseViews.project(pose.skeleton, view)?.let { view to PoseRenderer.renderForAi(it, PoseViews.farJoints(view)) }
+                }.toMap()
             }
         } else {
             emptyMap()
