@@ -198,7 +198,10 @@ class TryOnAiServiceTest {
         )
         val prompt = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.startsWith("换装：图1："))
-        assertTrue(prompt.trimEnd().endsWith("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"))
+        // 动作要求追加在末尾（含“不要画出骨骼”和左右说明）
+        val appended = prompt.substringAfter("换装：").substringAfter("\n")
+        assertTrue(appended.contains("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"))
+        assertTrue(prompt.trimEnd().endsWith("动作说明里的“左、右”指人物自身的左右。"))
     }
 
     @Test
