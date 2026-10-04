@@ -100,8 +100,8 @@ fun WardrobeScreen(
             onOpenTasks = onOpenTasks,
             onFavoritesOnly = viewModel::setFavoritesOnly,
             onCategory = viewModel::selectCategory,
-            onSort = actions.onSort,
-            onLocation = actions.onLocation,
+            onSort = viewModel::setSort,
+            onLocation = viewModel::selectLocation,
             onToggleFavorite = viewModel::toggleFavorite,
             onRetryFailed = viewModel::retryFailedAnalysis,
             onBatchImport = viewModel::batchImport,
@@ -259,8 +259,8 @@ internal fun WardrobeContent(
     if (showFilters) {
         FilterSheet(
             state = state,
-            onSort = viewModel::setSort,
-            onLocation = viewModel::selectLocation,
+            onSort = actions.onSort,
+            onLocation = actions.onLocation,
             onDismiss = { showFilters = false },
         )
     }
