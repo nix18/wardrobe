@@ -10,6 +10,8 @@ import io.github.nix18.wardrobe.core.ai.RequestLimiter
 import io.github.nix18.wardrobe.core.ai.RetryPolicy
 import io.github.nix18.wardrobe.core.ai.applyAuthHeaders
 import io.github.nix18.wardrobe.core.ai.await
+import io.github.nix18.wardrobe.core.ai.fetchText
+import io.github.nix18.wardrobe.core.ai.toAiException
 import io.github.nix18.wardrobe.core.ai.withRetries
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +22,6 @@ import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -92,34 +93,20 @@ class ImageGenClient(
             GeneratedImage(bytes, ref.mimeType ?: sniffImageMime(bytes))
         }
         is ImageRef.Remote -> {
-            // 结果链接自带签名，不附加鉴权头
-            val response = try {
-                http.newCall(Request.Builder().url(ref.url).get().build()).await()
+            // 结果链接自带签名，不附加鉴权头；读取图片时的超时、断线同样按服务设置重试
+            val bytes = try {
+                http.newCall(Request.Builder().url(ref.url).get().build()).await().use {
+                    if (!it.isSuccessful) throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败（HTTP ${it.code}）", httpStatus = it.code)
+                    it.body.bytes()
+                }
             } catch (e: IOException) {
-                throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败：${e.message}", cause = e)
-            }
-            val bytes = response.use {
-                if (!it.isSuccessful) throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败（HTTP ${it.code}）", httpStatus = it.code)
-                it.body.bytes()
+                throw e.toAiException("下载生成的图片失败：")
             }
             GeneratedImage(bytes, sniffImageMime(bytes))
         }
     }
 
-    private suspend fun send(request: Request): String {
-        val response = try {
-            http.newCall(request).await()
-        } catch (e: InterruptedIOException) {
-            throw AiException(AiException.Kind.TIMEOUT, e.message ?: "timeout", cause = e)
-        } catch (e: IOException) {
-            throw AiException(AiException.Kind.NETWORK, e.message ?: e.javaClass.simpleName, cause = e)
-        }
-        return response.use {
-            val text = it.body.string()
-            if (!it.isSuccessful) throw AiException.fromHttp(it.code, text, it.header("Retry-After"))
-            text
-        }
-    }
+    private suspend fun send(request: Request): String = http.fetchText(request)
 
     private fun parseRoot(text: String): JsonObject {
         val root = try {

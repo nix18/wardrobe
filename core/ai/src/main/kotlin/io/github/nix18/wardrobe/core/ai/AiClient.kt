@@ -118,20 +118,7 @@ class AiClient(
         return result.copy(latencyMs = latency)
     }
 
-    private suspend fun send(request: Request): String = withContext(Dispatchers.IO) {
-        val response = try {
-            http.newCall(request).await()
-        } catch (e: InterruptedIOException) {
-            throw AiException(AiException.Kind.TIMEOUT, e.message ?: "timeout", cause = e)
-        } catch (e: IOException) {
-            throw AiException(AiException.Kind.NETWORK, e.message ?: e.javaClass.simpleName, cause = e)
-        }
-        response.use {
-            val text = it.body.string()
-            if (!it.isSuccessful) throw AiException.fromHttp(it.code, text, it.header("Retry-After"))
-            text
-        }
-    }
+    private suspend fun send(request: Request): String = http.fetchText(request)
 
     private fun parseRoot(text: String): JsonObject {
         val root = try {
@@ -214,6 +201,31 @@ internal fun Request.Builder.applyAuthHeaders(config: AiProviderConfig): Request
         if (name.isNotBlank()) header(name.trim(), value.trim())
     }
 }
+
+/**
+ * 发送请求并读取完整的响应体（文本），非 2xx 按状态码转换为 [AiException]。
+ * 读取响应体时的超时与断线也要转换：不少服务（或前面的网关）先返回响应头、生成完才写响应体，
+ * 超时常常发生在读取响应体时，原样抛出的 IOException 不会按服务设置重试。
+ */
+internal suspend fun OkHttpClient.fetchText(request: Request): String = withContext(Dispatchers.IO) {
+    try {
+        newCall(request).await().use { response ->
+            val text = response.body.string()
+            if (!response.isSuccessful) throw AiException.fromHttp(response.code, text, response.header("Retry-After"))
+            text
+        }
+    } catch (e: IOException) {
+        throw e.toAiException()
+    }
+}
+
+/** 网络读写异常 → [AiException]：读写超时与整体超时（都是 InterruptedIOException）为 TIMEOUT，其余为 NETWORK */
+internal fun IOException.toAiException(prefix: String = ""): AiException =
+    if (this is InterruptedIOException) {
+        AiException(AiException.Kind.TIMEOUT, prefix + (message ?: "timeout"), cause = this)
+    } else {
+        AiException(AiException.Kind.NETWORK, prefix + (message ?: javaClass.simpleName), cause = this)
+    }
 
 /** OkHttp 调用的协程封装，协程取消时同步取消请求 */
 internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->

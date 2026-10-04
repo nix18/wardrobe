@@ -15,8 +15,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -83,18 +81,7 @@ class RemoteEmbedder(
         }
         provider.extraHeaders.forEach { (k, v) -> if (k.isNotBlank()) builder.header(k.trim(), v.trim()) }
 
-        val response = try {
-            http.newCall(builder.build()).await()
-        } catch (e: InterruptedIOException) {
-            throw AiException(AiException.Kind.TIMEOUT, e.message ?: "timeout", cause = e)
-        } catch (e: IOException) {
-            throw AiException(AiException.Kind.NETWORK, e.message ?: e.javaClass.simpleName, cause = e)
-        }
-        val text = response.use {
-            val t = it.body.string()
-            if (!it.isSuccessful) throw AiException.fromHttp(it.code, t, it.header("Retry-After"))
-            t
-        }
+        val text = http.fetchText(builder.build())
         val root = runCatching { LenientJson.parseToJsonElement(text).jsonObject }.getOrNull()
             ?: throw AiException(AiException.Kind.PARSE, "Embedding 响应不是 JSON", responseBody = text.take(1000))
         val data = root["data"].asArrayOrNull()

@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -250,5 +251,31 @@ class AiClientTest {
         val cfg = config(ApiFormat.CHAT_COMPLETIONS) { copy(extraHeaders = mapOf("X-Title" to "Wardrobe")) }
         AiClient(cfg, http).chat(visionRequest())
         assertEquals("Wardrobe", server.takeRequest().headers["X-Title"])
+    }
+
+    /** 先返回响应头、迟迟不写响应体（不少服务和网关在生成完成后才写响应体）：超时发生在读取响应体时 */
+    private fun slowBody(body: String) = MockResponse.Builder()
+        .code(200)
+        .setHeader("Content-Type", "application/json")
+        .bodyDelay(3, TimeUnit.SECONDS)
+        .body(body)
+        .build()
+
+    @Test
+    fun timeoutWhileReadingBody_isRetriedWhenEnabled() = runTest {
+        server.enqueue(slowBody("""{"choices":[{"message":{"content":"late"}}]}"""))
+        server.enqueue(json("""{"choices":[{"message":{"content":"ok"}}]}"""))
+        val cfg = config(ApiFormat.CHAT_COMPLETIONS) { copy(timeoutSeconds = 1, maxRetries = 1, retryOnTimeout = true) }
+        assertEquals("ok", AiClient(cfg, http).chat(visionRequest()).text)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun timeoutWhileReadingBody_isReportedAsTimeout() = runTest {
+        server.enqueue(slowBody("""{"choices":[{"message":{"content":"late"}}]}"""))
+        val cfg = config(ApiFormat.CHAT_COMPLETIONS) { copy(timeoutSeconds = 1, maxRetries = 2, retryOnTimeout = false) }
+        val error = assertFailsWith<AiException> { AiClient(cfg, http).chat(visionRequest()) }
+        assertEquals(AiException.Kind.TIMEOUT, error.kind)
+        assertEquals(1, server.requestCount)
     }
 }
