@@ -299,7 +299,12 @@ internal fun DetailBottomBar(
                     Modifier
                         .heightIn(min = 44.dp)
                         .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onToggleFavorite)
+                        // 文字显示当前状态（已收藏），读屏的点击说明给出操作（取消收藏）
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = stringResource(if (favorite) R.string.card_unfavorite else R.string.card_favorite),
+                            onClick = onToggleFavorite,
+                        )
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -311,7 +316,7 @@ internal fun DetailBottomBar(
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
-                        stringResource(if (favorite) R.string.card_unfavorite else R.string.detail_favorite),
+                        stringResource(if (favorite) R.string.detail_favorited else R.string.detail_favorite),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

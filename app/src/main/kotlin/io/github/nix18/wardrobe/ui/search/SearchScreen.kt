@@ -118,7 +118,38 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() }
     }
+    TagSearchBody(
+        state = state,
+        snackbar = snackbar,
+        actions = SearchActions(
+            onOpenGarment = onOpenGarment,
+            onText = viewModel::setText,
+            onInterpret = viewModel::interpretWithAi,
+            onClear = viewModel::clear,
+            onToggleTag = viewModel::toggleTag,
+            onToggleCategory = viewModel::toggleCategory,
+            onToggleStyle = viewModel::toggleStyle,
+            onToggleLocation = viewModel::toggleLocation,
+            onToggleFavorites = viewModel::toggleFavorites,
+        ),
+    )
+}
 
+/** 按标签搜索的操作；默认空实现便于预览与截图 */
+internal class SearchActions(
+    val onOpenGarment: (String) -> Unit = {},
+    val onText: (String) -> Unit = {},
+    val onInterpret: () -> Unit = {},
+    val onClear: () -> Unit = {},
+    val onToggleTag: (TagDimension, String) -> Unit = { _, _ -> },
+    val onToggleCategory: (String) -> Unit = {},
+    val onToggleStyle: (String) -> Unit = {},
+    val onToggleLocation: (String) -> Unit = {},
+    val onToggleFavorites: () -> Unit = {},
+)
+
+@Composable
+internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, actions: SearchActions) {
     Box(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
@@ -137,24 +168,24 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                 ) {
                     PillSearchField(
                         value = state.text,
-                        onValueChange = viewModel::setText,
+                        onValueChange = actions.onText,
                         placeholder = stringResource(if (state.aiConfigured) R.string.search_hint_ai else R.string.search_hint),
                         leading = { AppIcon(R.drawable.ic_search, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp) },
                         trailing = {
                             if (state.interpreting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             if (state.aiConfigured && state.text.isNotBlank() && !state.interpreting) {
-                                IconButton(onClick = viewModel::interpretWithAi) {
+                                IconButton(onClick = actions.onInterpret) {
                                     AppIcon(R.drawable.ic_auto_awesome, stringResource(R.string.search_ai_understand), tint = MaterialTheme.extraColors.brand, size = 20.dp)
                                 }
                             }
                             if (state.hasCriteria) {
-                                IconButton(onClick = viewModel::clear) {
+                                IconButton(onClick = actions.onClear) {
                                     AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
                                 }
                             }
                         },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { if (state.aiConfigured) viewModel.interpretWithAi() }),
+                        keyboardActions = KeyboardActions(onSearch = { if (state.aiConfigured) actions.onInterpret() }),
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -167,7 +198,7 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                                 TagPill(
                                     text = "${d.label}：$v",
                                     selected = true,
-                                    onClick = { viewModel.toggleTag(d, v) },
+                                    onClick = { actions.onToggleTag(d, v) },
                                     leading = { AppIcon(R.drawable.ic_close, null, size = 14.dp) },
                                 )
                             }
@@ -175,14 +206,14 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                     }
 
                     // 结构化筛选
-                    FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.name }, state.categoryIds, viewModel::toggleCategory)
-                    FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.name }, state.styleIds, viewModel::toggleStyle)
-                    FilterRow(stringResource(R.string.edit_location), state.taxonomy.locations.map { it.id to it.name }, state.locationIds, viewModel::toggleLocation)
+                    FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.name }, state.categoryIds, actions.onToggleCategory)
+                    FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.name }, state.styleIds, actions.onToggleStyle)
+                    FilterRow(stringResource(R.string.edit_location), state.taxonomy.locations.map { it.id to it.name }, state.locationIds, actions.onToggleLocation)
                     Spacer(Modifier.height(10.dp))
                     TagPill(
                         text = stringResource(R.string.wardrobe_favorites_only),
                         selected = state.favoritesOnly,
-                        onClick = viewModel::toggleFavorites,
+                        onClick = actions.onToggleFavorites,
                         leading = {
                             AppIcon(
                                 if (state.favoritesOnly) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
@@ -220,7 +251,7 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                                         TagPill(
                                             text = term,
                                             selected = term in state.tags[dimension],
-                                            onClick = { viewModel.toggleTag(dimension, term) },
+                                            onClick = { actions.onToggleTag(dimension, term) },
                                         )
                                     }
                                 }
@@ -264,7 +295,7 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
                     GarmentCard(
                         garment = result.garment,
                         subtitle = subtitle,
-                        onClick = { onOpenGarment(result.garment.id) },
+                        onClick = { actions.onOpenGarment(result.garment.id) },
                     )
                 }
             }

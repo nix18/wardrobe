@@ -59,6 +59,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.tryon.StepState
@@ -115,6 +116,60 @@ fun TryOnScreen(
         )
     }
 
+    TryOnContent(
+        state = state,
+        snackbar = snackbar,
+        actions = TryOnActions(
+            onManageModels = onManageModels,
+            onEditModel = onEditModel,
+            onOpenOutfit = onOpenOutfit,
+            onOpenWardrobe = onOpenWardrobe,
+            onOpenAiSettings = onOpenAiSettings,
+            onOpenTasks = onOpenTasks,
+            onSelectModel = viewModel::selectModel,
+            onSlot = viewModel::selectSlot,
+            onToggle = viewModel::toggle,
+            onTakeOff = viewModel::takeOff,
+            onTakeOffAll = viewModel::takeOffAll,
+            onSelectPose = viewModel::selectPose,
+            onPreviewPose = { previewPoseId = it.id },
+            onCreatePose = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onToggleView = viewModel::toggleView,
+            onNote = viewModel::setNote,
+            onGenerate = viewModel::generate,
+            onCancelJob = viewModel::cancelJob,
+            onDismissJob = viewModel::dismissJob,
+            onRetryJob = viewModel::retryFailedViews,
+        ),
+    )
+}
+
+/** 试穿页的操作；默认空实现便于预览与截图 */
+internal class TryOnActions(
+    val onManageModels: () -> Unit = {},
+    val onEditModel: (String) -> Unit = {},
+    val onOpenOutfit: (String) -> Unit = {},
+    val onOpenWardrobe: () -> Unit = {},
+    val onOpenAiSettings: () -> Unit = {},
+    val onOpenTasks: () -> Unit = {},
+    val onSelectModel: (String) -> Unit = {},
+    val onSlot: (TryOnSlot) -> Unit = {},
+    val onToggle: (WearableGarment) -> Unit = {},
+    val onTakeOff: (TryOnSlot) -> Unit = {},
+    val onTakeOffAll: () -> Unit = {},
+    val onSelectPose: (String?) -> Unit = {},
+    val onPreviewPose: (PoseGuide) -> Unit = {},
+    val onCreatePose: () -> Unit = {},
+    val onToggleView: (TryOnView) -> Unit = {},
+    val onNote: (String) -> Unit = {},
+    val onGenerate: () -> Unit = {},
+    val onCancelJob: (String) -> Unit = {},
+    val onDismissJob: (String) -> Unit = {},
+    val onRetryJob: (String) -> Unit = {},
+)
+
+@Composable
+internal fun TryOnContent(state: TryOnUiState, snackbar: SnackbarHostState, actions: TryOnActions) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -122,7 +177,7 @@ fun TryOnScreen(
                 title = { Text(stringResource(R.string.tryon_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 actions = {
-                    IconButton(onClick = onManageModels) {
+                    IconButton(onClick = actions.onManageModels) {
                         AppIcon(R.drawable.ic_person, stringResource(R.string.tryon_manage_models))
                     }
                 },
@@ -142,7 +197,7 @@ fun TryOnScreen(
                         icon = R.drawable.ic_warning,
                         onCanvas = true,
                         modifier = Modifier.padding(horizontal = 10.dp),
-                        action = { TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
+                        action = { TextButton(onClick = actions.onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
                     )
                 }
             }
@@ -150,15 +205,15 @@ fun TryOnScreen(
             item(key = "models") {
                 SectionCard(
                     title = stringResource(R.string.tryon_model),
-                    action = { CardAction(stringResource(R.string.tryon_manage_models), onManageModels) },
+                    action = { CardAction(stringResource(R.string.tryon_manage_models), actions.onManageModels) },
                 ) {
-                    ModelRow(state = state, onSelect = viewModel::selectModel, onManage = onManageModels)
+                    ModelRow(state = state, onSelect = actions.onSelectModel, onManage = actions.onManageModels)
                     val model = state.model
                     if (model != null && model.frontImage == null && state.modelJobs[model.id]?.running != true) {
                         NoticeCard(
                             text = stringResource(R.string.tryon_need_model_image),
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                            action = { TextButton(onClick = { onEditModel(model.id) }) { Text(stringResource(R.string.tryon_model_generate)) } },
+                            action = { TextButton(onClick = { actions.onEditModel(model.id) }) { Text(stringResource(R.string.tryon_model_generate)) } },
                         )
                     }
                 }
@@ -169,15 +224,15 @@ fun TryOnScreen(
                     title = stringResource(R.string.tryon_garments) +
                         if (state.worn.isNotEmpty()) " · " + stringResource(R.string.tryon_wearing, state.worn.size) else "",
                     action = {
-                        if (state.worn.isNotEmpty()) CardAction(stringResource(R.string.action_clear), viewModel::takeOffAll)
+                        if (state.worn.isNotEmpty()) CardAction(stringResource(R.string.action_clear), actions.onTakeOffAll)
                     },
                 ) {
                     GarmentPicker(
                         state = state,
-                        onSlot = viewModel::selectSlot,
-                        onToggle = viewModel::toggle,
-                        onTakeOff = viewModel::takeOff,
-                        onOpenWardrobe = onOpenWardrobe,
+                        onSlot = actions.onSlot,
+                        onToggle = actions.onToggle,
+                        onTakeOff = actions.onTakeOff,
+                        onOpenWardrobe = actions.onOpenWardrobe,
                     )
                 }
             }
@@ -187,9 +242,9 @@ fun TryOnScreen(
                     PoseRow(
                         poses = state.poses,
                         selectedId = state.pose?.id,
-                        onSelect = viewModel::selectPose,
-                        onPreview = { previewPoseId = it.id },
-                        onCreate = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onSelect = actions.onSelectPose,
+                        onPreview = actions.onPreviewPose,
+                        onCreate = actions.onCreatePose,
                     )
                     PoseHint(state.pose)
                 }
@@ -202,20 +257,20 @@ fun TryOnScreen(
                             TagPill(
                                 text = stringResource(view.labelRes()),
                                 selected = view in state.views,
-                                onClick = { viewModel.toggleView(view) },
+                                onClick = { actions.onToggleView(view) },
                             )
                         }
                     }
                     OutlinedTextField(
                         value = state.note,
-                        onValueChange = viewModel::setNote,
+                        onValueChange = actions.onNote,
                         label = { Text(stringResource(R.string.tryon_note)) },
                         placeholder = { Text(stringResource(R.string.tryon_note_placeholder)) },
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                     Button(
-                        onClick = viewModel::generate,
+                        onClick = actions.onGenerate,
                         enabled = state.canGenerate,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 46.dp),
                     ) {
@@ -242,11 +297,11 @@ fun TryOnScreen(
                         job = job,
                         position = state.jobPosition,
                         otherTasks = state.otherImageTasks,
-                        onCancel = { viewModel.cancelJob(job.id) },
-                        onDismiss = { viewModel.dismissJob(job.id) },
-                        onRetry = { viewModel.retryFailedViews(job.id) },
-                        onOpen = { job.outfitId?.let(onOpenOutfit) },
-                        onOpenTasks = onOpenTasks,
+                        onCancel = { actions.onCancelJob(job.id) },
+                        onDismiss = { actions.onDismissJob(job.id) },
+                        onRetry = { actions.onRetryJob(job.id) },
+                        onOpen = { job.outfitId?.let(actions.onOpenOutfit) },
+                        onOpenTasks = actions.onOpenTasks,
                         modifier = Modifier.padding(horizontal = 10.dp),
                     )
                 }
@@ -269,7 +324,7 @@ fun TryOnScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         row.forEach { outfit ->
-                            HistoryTile(outfit, onClick = { onOpenOutfit(outfit.id) }, modifier = Modifier.weight(1f))
+                            HistoryTile(outfit, onClick = { actions.onOpenOutfit(outfit.id) }, modifier = Modifier.weight(1f))
                         }
                         repeat(HISTORY_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                     }

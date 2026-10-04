@@ -2,6 +2,7 @@
 <resources>
     <!-- 详情 -->
     <string name="detail_favorite">收藏</string>
+    <string name="detail_favorited">已收藏</string>
     <string name="detail_not_found">衣物不存在或已删除</string>
     <string name="detail_delete_title">删除这件衣物？</string>
     <string name="detail_delete_message">照片和标签会一起删除，此操作无法撤销。</string>

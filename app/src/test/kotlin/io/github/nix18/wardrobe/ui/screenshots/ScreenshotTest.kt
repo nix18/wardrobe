@@ -5,10 +5,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,29 +19,44 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
+import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TaxonomyItem
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.search.SearchResult
 import io.github.nix18.wardrobe.data.settings.ThemeMode
 import io.github.nix18.wardrobe.ui.BottomBar
 import io.github.nix18.wardrobe.ui.TopLevelDestination
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.garment.DetailBottomBar
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailContent
+import io.github.nix18.wardrobe.ui.search.SearchActions
+import io.github.nix18.wardrobe.ui.search.SearchUiState
+import io.github.nix18.wardrobe.ui.search.TagSearchBody
 import io.github.nix18.wardrobe.ui.settings.MeContent
 import io.github.nix18.wardrobe.ui.settings.SettingsOverview
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
+import io.github.nix18.wardrobe.ui.tryon.TryOnActions
+import io.github.nix18.wardrobe.ui.tryon.TryOnContent
+import io.github.nix18.wardrobe.ui.tryon.TryOnUiState
+import io.github.nix18.wardrobe.ui.tryon.WearableGarment
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeActions
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeContent
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeFilters
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeUiState
+import java.io.File
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +64,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * 主要界面的截图（用示例数据渲染真实的 Compose 界面），用于检查设计改动。
@@ -54,7 +71,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi", application = Application::class)
+@Config(sdk = [36], qualifiers = "zh-rCN-w390dp-h844dp-xhdpi", application = Application::class)
 class ScreenshotTest {
 
     @get:Rule
@@ -69,7 +86,7 @@ class ScreenshotTest {
     @Before
     fun copyImages() {
         val dir = File(context.filesDir, "thumbs").apply { mkdirs() }
-        listOf("tee", "dress", "sneaker", "jeans", "coat", "hat", "shirt", "bag").forEach { name ->
+        listOf("tee", "dress", "sneaker", "jeans", "coat", "hat", "shirt", "bag", "look1", "look2", "look3").forEach { name ->
             val bytes = javaClass.getResourceAsStream("/screens/$name.jpg")!!.use { it.readBytes() }
             File(dir, "$name.jpg").writeBytes(bytes)
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -115,6 +132,73 @@ class ScreenshotTest {
                     onNavigate = {},
                     onTheme = {},
                     onDynamicColor = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun search() = shoot("search", ThemeMode.LIGHT) {
+        Scaffold(
+            topBar = {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    TextTabs(
+                        titles = listOf("按标签", "以图查重"),
+                        selected = 0,
+                        onSelect = {},
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                }
+            },
+            bottomBar = { BottomBar(TopLevelDestination.SEARCH, onSelect = {}, onAdd = {}) },
+        ) { padding ->
+            Box(Modifier.padding(padding)) {
+                TagSearchBody(
+                    state = SearchUiState(
+                        text = "秋冬通勤穿的外套",
+                        tags = GarmentTags(values = mapOf(TagDimension.SEASON.key to listOf("秋冬"), TagDimension.OCCASION.key to listOf("通勤"))),
+                        categoryIds = setOf("c4"),
+                        aiConfigured = true,
+                        searched = true,
+                        results = sampleSummaries().filter { it.id in setOf("5", "7", "4", "2") }
+                            .map { SearchResult(it, score = 1f, matchedTerms = emptyList()) },
+                        taxonomy = taxonomy,
+                    ),
+                    snackbar = remember { SnackbarHostState() },
+                    actions = SearchActions(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun tryOn() = shoot("try-on", ThemeMode.LIGHT) {
+        Scaffold(bottomBar = { BottomBar(TopLevelDestination.TRY_ON, onSelect = {}, onAdd = {}) }) { padding ->
+            Box(Modifier.padding(padding)) {
+                TryOnContent(
+                    state = TryOnUiState(
+                        loading = false,
+                        models = listOf(
+                            model("m1", "我", "thumbs/look1.jpg", default = true),
+                            model("m2", "妈妈", "thumbs/look3.jpg"),
+                            model("m3", "新模特", null),
+                        ),
+                        garments = listOf(
+                            WearableGarment("1", "白色纯棉圆领短袖 T 恤", "thumbs/tee.jpg", TryOnSlot.TOP),
+                            WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP),
+                            WearableGarment("5", "驼色双排扣羊毛大衣", "thumbs/coat.jpg", TryOnSlot.OUTER),
+                            WearableGarment("4", "深蓝直筒牛仔裤", "thumbs/jeans.jpg", TryOnSlot.BOTTOM),
+                        ),
+                        selection = mapOf(TryOnSlot.TOP to "1", TryOnSlot.BOTTOM to "4"),
+                        history = listOf(
+                            outfit("o1", "thumbs/look2.jpg"),
+                            outfit("o2", "thumbs/look1.jpg"),
+                            outfit("o3", "thumbs/look3.jpg"),
+                        ),
+                        poses = PosePresets.all,
+                    ),
+                    snackbar = remember { SnackbarHostState() },
+                    actions = TryOnActions(),
                 )
             }
         }
@@ -202,6 +286,25 @@ class ScreenshotTest {
         summary("7", "浅蓝牛津纺长袖衬衫", "shirt", "c1", "l0"),
         summary("8", "焦糖色皮质托特包", "bag", "c6"),
     )
+
+    private fun model(id: String, name: String, image: String?, default: Boolean = false) = BodyProfile(
+        id = id,
+        name = name,
+        heightCm = 165f,
+        weightKg = 52f,
+        bustCm = 84f,
+        waistCm = 66f,
+        hipCm = 90f,
+        shoulderCm = 39f,
+        inseamCm = 76f,
+        isDefault = default,
+        frontImage = image,
+        createdAt = now,
+        updatedAt = now,
+    )
+
+    private fun outfit(id: String, image: String) =
+        Outfit(id = id, name = "", frontImage = image, createdAt = now, updatedAt = now)
 
     private fun sampleGarment(): Garment {
         fun image(id: String, name: String, order: Int): GarmentImage {
