@@ -177,6 +177,10 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 - 同类应用式的基础组件在 `ui/components/Brand.kt`：文字标签页（品牌红短指示条）、频道栏、胶囊标签、分区卡片、胶囊搜索框；
   瀑布流卡片在 `GarmentCard.kt`，封面比例来自图片宽高（限制在 3:4 到 4:3 之间），加载前即按比例占位，不会跳动。
 - 底栏与添加衣物弹层在 `WardrobeAppRoot.kt`；批量导入由应用级的 `BatchImporter` 执行，离开页面也不会中断。
+- 界面截图：`app/src/test/.../ui/screenshots/ScreenshotTest.kt` 用 Robolectric 以示例数据渲染衣柜（浅色 / 深色）、详情、搜索、试穿、「我的」，
+  运行 `./gradlew :app:testDebugUnitTest -Pscreenshots` 输出到 `app/build/screens`。为此衣柜、搜索、试穿页把界面拆成
+  “状态 + 操作”的无状态部分（`WardrobeContent`、`TagSearchBody`、`TryOnContent`），ViewModel 只在外层页面里接线。
+  CI 中提交说明含 `[screenshots]` 时运行截图任务，图片上传为 Artifacts。
 
 ## 扩展指南
 

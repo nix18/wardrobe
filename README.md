@@ -61,6 +61,7 @@
 ```bash
 ./gradlew :app:assembleDebug          # 调试 APK：app/build/outputs/apk/debug/
 ./gradlew :core:model:test :core:ai:test :core:vector:test :core:domain:test :core:sync:test
+./gradlew :app:testDebugUnitTest -Pscreenshots   # 主要界面截图：app/build/screens/
 ```
 
 GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构建调试 APK（可在运行记录的 Artifacts 中下载）。
