@@ -170,6 +170,8 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 
 ## 界面与主题
 
+- 动态取色（设置里开启，Android 12+）时，`ExtraColors` 也从壁纸配色推导（品牌色 = 主色，卡片 / 画布 / 底栏按同样的层次取自
+  surfaceContainer 系列），整套界面一起变色；关闭时为固定的小衣柜红配色。
 - 设计令牌集中在 `ui/theme`：`Color.kt` 为浅色 / 深色配色（Material 3 配色 + `ExtraColors` 品牌红、话题链接色、图片标签底色、卡片色），
   `Theme.kt` 为字号与圆角。页面不写死颜色，全部取自 `MaterialTheme.colorScheme` 与 `MaterialTheme.extraColors`。
 - 画布（`background`）为浅灰，卡片、顶栏、弹层为白色；`surfaceVariant` 是白色表面上的浅灰填充（输入框、标签、图片占位）。
@@ -183,7 +185,7 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 - 图标全部是本项目绘制的线性图标（24 网格、描边 1.7、圆头圆角），包括衣架、人台、衣柜等主题图标和
   每种试穿版型的类别图标（`categoryIcon()`：先看类别的试穿版型，再按名称关键字猜）。
 - 页面切换：底栏四个页面之间直接切换、不做动画；进入二级页面从右侧整页推入（下层页面左移 1/4 并略变暗），返回时反向，
-  支持预测性返回手势（`AppNavHost` 的转场）。底栏放在各顶级页面内部（`TopLevelPage`），二级页面推入时直接盖住底栏，
+  侧滑返回手势用同样的推出动画（覆盖导航库默认的缩小淡出，`predictivePopExitTransition`），点返回与侧滑表现一致（`AppNavHost` 的转场）。底栏放在各顶级页面内部（`TopLevelPage`），二级页面推入时直接盖住底栏，
   避免底栏突然消失导致内容区高度跳变、两页在动画中重新排版。
 - 二级页面统一为浅灰画布 + 白色 16dp 圆角分组卡片（参考同类应用“编辑资料”页），顶栏与画布同色（深色模式为卡片色）：
   `components/Form.kt` 的 `FormCard` 里，`AppTextField` / `SelectField` / `SegmentedChoice` 自动改为“灰色标签 + 内容”的行样式，

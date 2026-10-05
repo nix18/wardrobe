@@ -107,7 +107,8 @@ fun GarmentEditScreen(
     val handleBack = {
         if (state.dirty) confirmDiscard = true else if (state.isNew) viewModel.discard() else onBack()
     }
-    BackHandler(onBack = handleBack)
+    // 只在需要确认（有改动）或要清理新建草稿时拦截返回；否则交给导航，侧滑返回有推出动画
+    BackHandler(enabled = state.dirty || state.isNew, onBack = handleBack)
 
     val pickers = rememberImagePickers { viewModel.addImages(it) }
 

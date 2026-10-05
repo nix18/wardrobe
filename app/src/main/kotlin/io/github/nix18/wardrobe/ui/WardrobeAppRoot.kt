@@ -281,7 +281,7 @@ internal fun CountBadge(count: Int, modifier: Modifier = Modifier) {
     ) {
         Text(
             if (count > 99) "99+" else count.toString(),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onPrimary,
             fontSize = 11.sp,
             lineHeight = 13.sp,
             fontWeight = FontWeight.SemiBold,
@@ -304,7 +304,7 @@ private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 .background(MaterialTheme.extraColors.brand),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(R.drawable.ic_plus_bold, stringResource(R.string.nav_add), tint = Color.White, size = 22.dp)
+            AppIcon(R.drawable.ic_plus_bold, stringResource(R.string.nav_add), tint = MaterialTheme.colorScheme.onPrimary, size = 22.dp)
         }
     }
 }

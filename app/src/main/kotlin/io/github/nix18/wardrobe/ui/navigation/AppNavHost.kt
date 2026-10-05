@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,6 +78,9 @@ fun AppNavHost(
         exitTransition = { if (isTabSwitch()) ExitTransition.None else PushExit },
         popEnterTransition = { if (isTabSwitch()) EnterTransition.None else PopEnter },
         popExitTransition = { if (isTabSwitch()) ExitTransition.None else PopExit },
+        // 侧滑返回手势：导航库默认把页面缩小到 70% 并淡出，这里改成与点返回相同的推出，页面跟手向右滑走
+        predictivePopEnterTransition = { if (isTabSwitch()) EnterTransition.None else GesturePopEnter },
+        predictivePopExitTransition = { if (isTabSwitch()) ExitTransition.None else GesturePopExit },
     ) {
         // ---- 顶级页面
         composable<WardrobeRoute> {
@@ -227,6 +231,11 @@ private val PushExit: ExitTransition =
 private val PopEnter: EnterTransition =
     slideInHorizontally(tween(PAGE_MS, easing = PageEasing)) { -it / 4 } + fadeIn(tween(PAGE_MS), initialAlpha = 0.6f)
 private val PopExit: ExitTransition = slideOutHorizontally(tween(PAGE_MS, easing = PageEasing)) { it }
+
+/** 手势返回时进度由手指决定，用线性曲线让页面位置与手指同步 */
+private val GesturePopEnter: EnterTransition =
+    slideInHorizontally(tween(PAGE_MS, easing = LinearEasing)) { -it / 4 } + fadeIn(tween(PAGE_MS, easing = LinearEasing), initialAlpha = 0.6f)
+private val GesturePopExit: ExitTransition = slideOutHorizontally(tween(PAGE_MS, easing = LinearEasing)) { it }
 
 /** 两个顶级页面（底栏的四个页面）之间的切换 */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
