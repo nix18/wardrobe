@@ -142,6 +142,13 @@ class ScreenshotTest {
         }
     }
 
+    /** 动态取色：整套界面（含品牌色、卡片、底栏）跟随壁纸配色 */
+    @Test
+    fun wardrobeDynamic() = shoot("wardrobe-dynamic", ThemeMode.LIGHT, dynamic = true) { WardrobeHome() }
+
+    @Test
+    fun formDynamic() = shoot("form-dynamic", ThemeMode.LIGHT, dynamic = true) { SampleForm() }
+
     @Test
     fun me() = shoot("me", ThemeMode.LIGHT) { MeHome() }
 
@@ -408,8 +415,8 @@ class ScreenshotTest {
         }
     }
 
-    private fun shoot(name: String, theme: ThemeMode, content: @Composable () -> Unit) {
-        compose.setContent { WardrobeTheme(themeMode = theme) { content() } }
+    private fun shoot(name: String, theme: ThemeMode, dynamic: Boolean = false, content: @Composable () -> Unit) {
+        compose.setContent { WardrobeTheme(themeMode = theme, dynamicColor = dynamic) { content() } }
         // 等图片在后台解码完成
         repeat(30) {
             Thread.sleep(50)
