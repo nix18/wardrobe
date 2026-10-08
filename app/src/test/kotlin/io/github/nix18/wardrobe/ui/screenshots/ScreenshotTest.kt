@@ -66,6 +66,7 @@ import io.github.nix18.wardrobe.ui.components.FormValueRow
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SelectField
 import io.github.nix18.wardrobe.ui.components.SheetAction
+import io.github.nix18.wardrobe.ui.components.SheetTitle
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
@@ -86,7 +87,6 @@ import io.github.nix18.wardrobe.ui.wardrobe.WardrobeActions
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeContent
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeFilters
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeUiState
-import java.io.File
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -94,6 +94,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * 主要界面的截图（用示例数据渲染真实的 Compose 界面），用于检查设计改动。
@@ -168,11 +169,12 @@ class ScreenshotTest {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             ) {
-                Column(Modifier.padding(top = 22.dp)) {
-                    AddGarmentOptions(onCamera = {}, onGallery = {}, onBatch = {}, onDismiss = {})
+                Column {
+                    SheetTitle("添加衣物", onClose = {})
+                    AddGarmentOptions(onCamera = {}, onGallery = {}, onBatch = {})
                 }
             }
         }
@@ -213,7 +215,7 @@ class ScreenshotTest {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             ) {
                 ActionSheetContent(
@@ -303,7 +305,7 @@ class ScreenshotTest {
                         garmentCount = 128,
                         favoriteCount = 36,
                         outfitCount = 12,
-                        recentCovers = listOf("thumbs/coat.jpg", "thumbs/dress.jpg", "thumbs/shirt.jpg"),
+                        recentCovers = listOf("thumbs/coat.jpg", "thumbs/dress.jpg", "thumbs/shirt.jpg", "thumbs/sneaker.jpg"),
                     ),
                     actions = MeActions(),
                 )
@@ -316,7 +318,11 @@ class ScreenshotTest {
         Box(Modifier.fillMaxSize()) {
             WardrobeHome()
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
-            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.width(300.dp).fillMaxHeight()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+                modifier = Modifier.width(300.dp).fillMaxHeight(),
+            ) {
                 DrawerContent(taskCount = 2, onEntry = {})
             }
         }

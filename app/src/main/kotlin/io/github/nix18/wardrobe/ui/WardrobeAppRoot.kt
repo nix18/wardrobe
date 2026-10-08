@@ -3,8 +3,10 @@ package io.github.nix18.wardrobe.ui
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,13 +23,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
@@ -44,14 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -80,7 +78,7 @@ import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
 import io.github.nix18.wardrobe.ui.navigation.TryOnRoute
 import io.github.nix18.wardrobe.ui.navigation.WardrobeRoute
-import io.github.nix18.wardrobe.ui.theme.Tile
+import io.github.nix18.wardrobe.ui.settings.PrivacyConsentDialog
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlinx.coroutines.launch
@@ -90,11 +88,12 @@ enum class TopLevelDestination(
     val route: Any,
     val matches: (NavDestination) -> Boolean,
     @StringRes val label: Int,
+    @DrawableRes val icon: Int,
 ) {
-    WARDROBE(WardrobeRoute, { it.hasRoute<WardrobeRoute>() }, R.string.nav_wardrobe),
-    SEARCH(SearchRoute(), { it.hasRoute<SearchRoute>() }, R.string.nav_search),
-    TRY_ON(TryOnRoute(), { it.hasRoute<TryOnRoute>() }, R.string.nav_try_on),
-    SETTINGS(SettingsRoute, { it.hasRoute<SettingsRoute>() }, R.string.nav_me),
+    WARDROBE(WardrobeRoute, { it.hasRoute<WardrobeRoute>() }, R.string.nav_wardrobe, R.drawable.ic_hanger),
+    SEARCH(SearchRoute(), { it.hasRoute<SearchRoute>() }, R.string.nav_search, R.drawable.ic_search),
+    TRY_ON(TryOnRoute(), { it.hasRoute<TryOnRoute>() }, R.string.nav_try_on, R.drawable.ic_sparkle),
+    SETTINGS(SettingsRoute, { it.hasRoute<SettingsRoute>() }, R.string.nav_me, R.drawable.ic_person),
 }
 
 @Composable
@@ -131,7 +130,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
             }
         }
 
-        // 左侧抽屉（衣柜页与“我的”页左上角的菜单），盖住底栏，与同类应用一致；只在打开后允许手势关闭
+        // 左侧抽屉（衣柜页与“我的”页左上角的菜单），盖住底栏；只在打开后允许手势关闭
         val drawerState = rememberDrawerState(DrawerValue.Closed)
         val openDedupe: () -> Unit = {
             navController.navigate(SearchRoute(tab = 1)) {
@@ -158,12 +157,9 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
 
         BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
 
-        // 状态栏图标颜色跟随应用主题（而非系统主题）；“我的”页顶部是深色背景，用浅色图标
+        // 状态栏、导航栏图标颜色跟随应用主题（而非系统主题）
         val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
-        SystemBarIcons(
-            darkStatusBar = lightTheme && !(current == TopLevelDestination.SETTINGS && drawerState.targetValue == DrawerValue.Closed),
-            darkNavigationBar = lightTheme,
-        )
+        SystemBarIcons(darkStatusBar = lightTheme, darkNavigationBar = lightTheme)
 
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -186,6 +182,13 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
                     )
                 },
             )
+        }
+
+        // 首次打开或隐私政策更新后：同意才能使用，不同意则退出
+        val privacyAccepted by viewModel.privacyAccepted.collectAsStateWithLifecycle()
+        if (privacyAccepted == false) {
+            val activity = LocalActivity.current
+            PrivacyConsentDialog(onAgree = viewModel::acceptPrivacy, onDisagree = { activity?.finishAffinity() })
         }
 
         if (showAddSheet) {
@@ -213,8 +216,8 @@ private fun SystemBarIcons(darkStatusBar: Boolean, darkNavigationBar: Boolean) {
 }
 
 /**
- * 同类应用式底栏：纯文字标签（都是半粗体，选中变深），中间是品牌红圆角矩形的添加按钮；
- * 尺寸按截图量取。[badges] 为标签右上角的红色数字角标。
+ * 底栏：四个“图标 + 文字”的标签（选中为主色），中间是主色圆形的添加按钮。
+ * [badges] 为图标右上角的数字角标。
  */
 @Composable
 internal fun BottomBar(
@@ -227,7 +230,7 @@ internal fun BottomBar(
         Column(Modifier.navigationBarsPadding()) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.extraColors.navDivider)
             Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val items = TopLevelDestination.entries
@@ -247,43 +250,51 @@ private fun NavItem(
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    val color by animateColorAsState(
+        if (selected) MaterialTheme.extraColors.brand else MaterialTheme.extraColors.navInactive,
+        label = "nav",
+    )
+    Column(
         modifier
             .fillMaxHeight()
             .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item) }),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Box {
-            Text(
-                stringResource(item.label),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.extraColors.navInactive,
-            )
+            AppIcon(item.icon, null, tint = color, size = 24.dp)
             if (badge > 0) {
-                CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 14.dp, y = (-8).dp))
+                CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
             }
         }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            stringResource(item.label),
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = color,
+        )
     }
 }
 
-/** 红底白字的数字角标（超过 99 显示 99+） */
+/** 数字角标（超过 99 显示 99+），用错误色以便在任何主题色下都醒目 */
 @Composable
 internal fun CountBadge(count: Int, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .heightIn(min = 17.dp)
-            .widthIn(min = 17.dp)
+            .heightIn(min = 16.dp)
+            .widthIn(min = 16.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.extraColors.brand)
+            .background(MaterialTheme.colorScheme.error)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             if (count > 99) "99+" else count.toString(),
-            color = MaterialTheme.colorScheme.onPrimary,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
+            color = MaterialTheme.colorScheme.onError,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -291,17 +302,13 @@ internal fun CountBadge(count: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxHeight()
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(width = 50.dp, height = 38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.extraColors.brand),
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.extraColors.brand)
+                .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             AppIcon(R.drawable.ic_plus_bold, stringResource(R.string.nav_add), tint = MaterialTheme.colorScheme.onPrimary, size = 22.dp)
@@ -309,7 +316,7 @@ private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** 添加衣物的底部弹层：三个彩色图标块（参考同类应用消息页顶部的“赞和收藏 / 新增关注 / 评论和@”）+ 取消 */
+/** 添加衣物的底部弹层：拍照、相册、批量导入三行 */
 @Composable
 private fun AddGarmentSheet(
     onDismiss: () -> Unit,
@@ -317,8 +324,8 @@ private fun AddGarmentSheet(
     onGallery: () -> Unit,
     onBatch: () -> Unit,
 ) {
-    AppBottomSheet(onDismissRequest = onDismiss) {
-        AddGarmentOptions(onCamera, onGallery, onBatch, onDismiss)
+    AppBottomSheet(onDismissRequest = onDismiss, title = stringResource(R.string.wardrobe_add_title)) {
+        AddGarmentOptions(onCamera, onGallery, onBatch)
     }
 }
 
@@ -327,67 +334,45 @@ internal fun AddGarmentOptions(
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onBatch: () -> Unit,
-    onDismiss: () -> Unit,
 ) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
-        Text(
-            stringResource(R.string.wardrobe_add_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            val colors = MaterialTheme.extraColors
-            AddOption(R.drawable.ic_photo_camera, colors.tileRed, R.string.wardrobe_add_camera_short, R.string.wardrobe_add_camera_hint, onCamera, Modifier.weight(1f))
-            AddOption(R.drawable.ic_photo_library, colors.tileBlue, R.string.wardrobe_add_gallery_short, R.string.wardrobe_add_gallery_hint, onGallery, Modifier.weight(1f))
-            AddOption(R.drawable.ic_add_photo_alternate, colors.tileGreen, R.string.wardrobe_batch_import, R.string.wardrobe_batch_hint, onBatch, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(20.dp))
-        FilledTonalButton(
-            onClick = onDismiss,
-            colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-        ) {
-            Text(stringResource(R.string.action_cancel), fontSize = 15.sp)
-        }
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+        AddOption(R.drawable.ic_photo_camera, R.string.wardrobe_add_camera, R.string.wardrobe_add_camera_desc, onCamera)
+        AddOption(R.drawable.ic_photo_library, R.string.wardrobe_add_gallery, R.string.wardrobe_add_gallery_desc, onGallery)
+        AddOption(R.drawable.ic_add_photo_alternate, R.string.wardrobe_batch_import, R.string.wardrobe_batch_import_desc, onBatch)
     }
 }
 
 @Composable
 private fun AddOption(
     @DrawableRes icon: Int,
-    tile: Tile,
     @StringRes title: Int,
-    @StringRes hint: Int,
+    @StringRes description: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier
+    Row(
+        Modifier
+            .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(tile.container),
+            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(icon, null, tint = tile.content, size = 28.dp)
+            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 22.dp)
         }
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(title), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
-        Spacer(Modifier.height(2.dp))
-        Text(
-            stringResource(hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

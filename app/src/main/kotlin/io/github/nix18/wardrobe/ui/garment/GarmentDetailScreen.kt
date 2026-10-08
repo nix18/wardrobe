@@ -1,10 +1,10 @@
 package io.github.nix18.wardrobe.ui.garment
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,7 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,13 +62,15 @@ import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.feedAspectRatio
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.DateFormat
 import java.util.Date
 
 /**
- * 衣物详情（参考同类应用笔记详情）：顶部图片轮播，下方标题、描述与 #标签，底部操作栏放编辑、收藏与“试穿这件”。
+ * 衣物详情：顶部图片轮播，下方名称、描述与标签，再往下是品牌、尺码等信息；
+ * 底部操作栏放收藏、编辑与“试穿这件”。
  */
 @Composable
 fun GarmentDetailScreen(
@@ -204,19 +207,16 @@ internal fun GarmentDetailContent(
                 Text(garment.tags.description, fontSize = 15.sp, lineHeight = 24.sp)
             }
 
-            // #话题：类别、风格与 AI 识别的各维度标签
-            val topics = (
+            // 标签：类别、风格与 AI 识别的各维度标签
+            val tags = (
                 taxonomy.names(garment.categoryIds) + taxonomy.names(garment.styleIds) +
                     TagDimension.entries.flatMap { garment.tags[it] }
                 ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            if (topics.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    topics.joinToString(" ") { "#$it" },
-                    fontSize = 15.sp,
-                    lineHeight = 24.sp,
-                    color = MaterialTheme.extraColors.link,
-                )
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tags.forEach { TagPill(it, selected = false, onClick = null) }
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -261,7 +261,7 @@ internal fun GarmentDetailContent(
     }
 }
 
-/** 底部操作栏：编辑信息（灰色胶囊）、收藏、试穿这件（品牌红按钮） */
+/** 底部操作栏：收藏（图标开关）、编辑（描边按钮）与“试穿这件”（主按钮） */
 @Composable
 internal fun DetailBottomBar(
     favorite: Boolean,
@@ -273,52 +273,27 @@ internal fun DetailBottomBar(
         Column(Modifier.navigationBarsPadding()) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(role = Role.Button, onClick = onEdit)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppIcon(R.drawable.ic_edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.detail_edit_info), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.width(8.dp))
-                Row(
-                    Modifier
-                        .heightIn(min = 44.dp)
-                        .clip(CircleShape)
-                        // 文字显示当前状态（已收藏），读屏的点击说明给出操作（取消收藏）
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = stringResource(if (favorite) R.string.card_unfavorite else R.string.card_favorite),
-                            onClick = onToggleFavorite,
-                        )
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                IconToggleButton(checked = favorite, onCheckedChange = { onToggleFavorite() }) {
                     AppIcon(
                         if (favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
-                        null,
-                        tint = if (favorite) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurface,
-                        size = 22.dp,
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        stringResource(if (favorite) R.string.detail_favorited else R.string.detail_favorite),
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.detail_favorite),
+                        tint = if (favorite) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = onTryOn) {
-                    Text(stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(4.dp))
+                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                    AppIcon(R.drawable.ic_edit, null, size = 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.detail_edit_info), maxLines = 1)
+                }
+                Spacer(Modifier.width(10.dp))
+                Button(onClick = onTryOn, modifier = Modifier.weight(1f)) {
+                    AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

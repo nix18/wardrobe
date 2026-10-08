@@ -76,7 +76,7 @@ import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.navigation.BodyProfileEditRoute
-import javax.inject.Inject
+import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -86,6 +86,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** 可编辑的数值字段及其合理范围 */
 enum class BodyField(val min: Float, val max: Float) {
@@ -349,6 +350,8 @@ fun BodyProfileEditScreen(
     var photoTarget by remember { mutableStateOf<PhotoTarget?>(null) }
     var pickedPhoto by remember { mutableStateOf<Uri?>(null) }
     var confirm by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // 人物照片与生成形象都会发给 AI：第一次使用前单独征得同意
+    val withPortraitConsent = rememberPortraitConsent()
     val pickers = rememberImagePickers(maxItems = 1) { uris ->
         val uri = uris.firstOrNull() ?: return@rememberImagePickers
         when (val target = photoTarget) {
@@ -411,11 +414,15 @@ fun BodyProfileEditScreen(
                                 step = state.job?.views?.get(view),
                                 canGenerate = state.hasImageProvider && !state.generating,
                                 onGenerate = {
-                                    if (path != null) confirm = { viewModel.generateView(view) } else viewModel.generateView(view)
+                                    withPortraitConsent {
+                                        if (path != null) confirm = { viewModel.generateView(view) } else viewModel.generateView(view)
+                                    }
                                 },
                                 onReplace = {
-                                    photoTarget = PhotoTarget.Replace(view)
-                                    pickers.pickSingle()
+                                    withPortraitConsent {
+                                        photoTarget = PhotoTarget.Replace(view)
+                                        pickers.pickSingle()
+                                    }
                                 },
                                 onClear = { viewModel.clearView(view) },
                                 modifier = Modifier.weight(1f),
@@ -456,7 +463,7 @@ fun BodyProfileEditScreen(
                     }
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = { if (state.hasAnyImage) confirm = viewModel::generateAll else viewModel.generateAll() },
+                            onClick = { withPortraitConsent { if (state.hasAnyImage) confirm = viewModel::generateAll else viewModel.generateAll() } },
                             enabled = state.hasImageProvider && !state.generating,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         ) {
@@ -466,8 +473,10 @@ fun BodyProfileEditScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                photoTarget = PhotoTarget.Generate
-                                pickers.pickSingle()
+                                withPortraitConsent {
+                                    photoTarget = PhotoTarget.Generate
+                                    pickers.pickSingle()
+                                }
                             },
                             enabled = state.hasImageProvider && !state.generating,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),

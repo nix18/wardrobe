@@ -44,10 +44,10 @@ import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 
 /*
- * 同类应用式的弹窗与底部弹层：
- * - 对话框：白色 14dp 圆角卡片，标题加粗居中，说明为灰色居中小字；底部是细线分隔的“取消 | 确定”两个按钮，
- *   确定为品牌红加粗。只用于需要确认的操作（删除、覆盖等）。
- * - 底部弹层：顶部 16dp 圆角，标题居中、右侧关闭；选择类操作（主题、照片用途、选择模型）用操作列表，
+ * 弹窗与底部弹层：
+ * - 对话框：圆角卡片，标题加粗居中，说明为灰色居中小字；底部是细线分隔的“取消 | 确定”两个按钮，
+ *   确定为主色加粗（删除等危险操作为错误色）。只用于需要确认的操作（删除、覆盖等）。
+ * - 底部弹层：大圆角顶部，标题居中、右侧关闭；选择类操作（主题、照片用途、选择模型）用操作列表，
  *   底部隔一条浅灰空隙放“取消”。
  */
 
@@ -65,10 +65,11 @@ fun AppDialog(
     confirmEnabled: Boolean = true,
     dismissText: String? = stringResource(R.string.action_cancel),
     onDismiss: () -> Unit = onDismissRequest,
+    destructive: Boolean = false,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     BasicAlertDialog(onDismissRequest = onDismissRequest) {
-        AppDialogContent(title, message, confirmText, onConfirm, confirmEnabled, dismissText, onDismiss, content)
+        AppDialogContent(title, message, confirmText, onConfirm, confirmEnabled, dismissText, onDismiss, content, destructive)
     }
 }
 
@@ -83,9 +84,10 @@ fun AppDialogContent(
     dismissText: String?,
     onDismiss: () -> Unit,
     content: (@Composable ColumnScope.() -> Unit)?,
+    destructive: Boolean = false,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.widthIn(max = 320.dp),
     ) {
@@ -128,13 +130,14 @@ fun AppDialogContent(
                     confirmEnabled = confirmEnabled,
                     dismissText = dismissText,
                     onDismiss = onDismiss,
+                    destructive = destructive,
                 )
             }
         }
     }
 }
 
-/** 对话框底部细线分隔的按钮行：取消（常规）| 确定（品牌红加粗） */
+/** 对话框底部细线分隔的按钮行：取消（常规）| 确定（主色加粗，危险操作为错误色） */
 @Composable
 fun DialogButtons(
     confirmText: String?,
@@ -142,6 +145,7 @@ fun DialogButtons(
     dismissText: String?,
     onDismiss: () -> Unit,
     confirmEnabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().height(50.dp)) {
@@ -152,7 +156,8 @@ fun DialogButtons(
             VerticalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (confirmText != null) {
-            DialogButton(confirmText, MaterialTheme.colorScheme.primary, FontWeight.SemiBold, confirmEnabled, onConfirm, Modifier.weight(1f))
+            val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            DialogButton(confirmText, color, FontWeight.SemiBold, confirmEnabled, onConfirm, Modifier.weight(1f))
         }
     }
 }
@@ -179,8 +184,11 @@ private fun DialogButton(
     }
 }
 
+/** 底部弹层的顶部圆角（与主题的 extraLarge 一致） */
+private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
 /**
- * 底部弹层：16dp 顶部圆角，无拖动条；有标题时顶部一行标题居中、右侧关闭按钮。
+ * 底部弹层：大圆角顶部，无拖动条；有标题时顶部一行标题居中、右侧关闭按钮。
  */
 @Composable
 fun AppBottomSheet(
@@ -192,7 +200,7 @@ fun AppBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = SheetShape,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
@@ -234,7 +242,7 @@ class SheetAction(
 )
 
 /**
- * 操作列表弹层（同类应用的“更多”菜单样式）：每项文字居中、细线分隔，选中项为品牌红；
+ * 操作列表弹层：每项文字居中、细线分隔，选中项为主色、危险操作为错误色；
  * 底部隔一条浅灰空隙放“取消”。点任一项后自动关闭。
  */
 @Composable
@@ -246,7 +254,7 @@ fun ActionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = SheetShape,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
@@ -284,7 +292,8 @@ fun ActionSheetContent(actions: List<SheetAction>, title: String?, onDismissRequ
                     fontSize = 16.sp,
                     fontWeight = if (action.selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
-                        action.destructive || action.selected -> MaterialTheme.colorScheme.primary
+                        action.destructive -> MaterialTheme.colorScheme.error
+                        action.selected -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                     textAlign = TextAlign.Center,
@@ -316,7 +325,7 @@ fun ActionSheetContent(actions: List<SheetAction>, title: String?, onDismissRequ
 }
 
 /**
- * 列表页底部的主操作（替代悬浮按钮，参考同类应用群聊页的“发现更多群聊”）：整行品牌红胶囊按钮。
+ * 列表页底部的主操作（替代悬浮按钮）：整行主色胶囊按钮。
  */
 @Composable
 fun BottomActionBar(

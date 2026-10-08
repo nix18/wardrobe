@@ -4,6 +4,8 @@
 
     <!-- 通用 -->
     <string name="action_back">返回</string>
+    <!-- AI 生成图片的显式标识：须同时含“AI”与“生成”字样 -->
+    <string name="ai_generated_mark">AI生成</string>
     <string name="action_ok">确定</string>
     <string name="action_cancel">取消</string>
     <string name="action_save">保存</string>

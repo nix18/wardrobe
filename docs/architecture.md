@@ -171,34 +171,47 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 ## 界面与主题
 
 - 动态取色（设置里开启，Android 12+）时，`ExtraColors` 也从壁纸配色推导（品牌色 = 主色，卡片 / 画布 / 底栏按同样的层次取自
-  surfaceContainer 系列），整套界面一起变色；关闭时为固定的小衣柜红配色。
-- 设计令牌集中在 `ui/theme`：`Color.kt` 为浅色 / 深色配色（Material 3 配色 + `ExtraColors` 品牌红、话题链接色、图片标签底色、卡片色），
-  `Theme.kt` 为字号与圆角。页面不写死颜色，全部取自 `MaterialTheme.colorScheme` 与 `MaterialTheme.extraColors`。
-- 画布（`background`）为浅灰，卡片、顶栏、弹层为白色；`surfaceVariant` 是白色表面上的浅灰填充（输入框、标签、图片占位）。
-  信息流、试穿、「我的」等分区页面用浅灰画布 + 白色卡片，表单与详情页整页白色。
-- 同类应用式的基础组件在 `ui/components/Brand.kt`：文字标签页（品牌红短指示条）、频道栏、胶囊标签、分区卡片、胶囊搜索框；
-  瀑布流卡片在 `GarmentCard.kt`，封面比例来自图片宽高（限制在 3:4 到 4:3 之间），加载前即按比例占位，不会跳动。
-- 底栏、添加衣物弹层与左侧抽屉在 `WardrobeAppRoot.kt` / `AppDrawer.kt`；批量导入由应用级的 `BatchImporter` 执行，离开页面也不会中断。
-  底栏“我的”与抽屉“后台任务”上的角标来自 `MainViewModel.taskCount`。
-- 尺寸与深色配色按同类应用真实截图量取：信息流卡片圆角 4dp（`FeedCardShape`）、卡片间距约 5dp；
-  深色底 #0E0E10、卡片与顶栏 #1A191E、输入框与分隔 #2A292E，文字 #DCDCDE / #9B9B9D / #6D6C71。
+  surfaceContainer 系列），整套界面一起变色；关闭时为固定的品牌配色。
+- 设计令牌集中在 `ui/theme`：`Color.kt` 为浅色 / 深色配色（Material 3 配色 + `ExtraColors` 品牌色、图片标签底色、卡片色等），
+  `Theme.kt` 为字号与圆角（菜单 8dp、输入框与缩略图 12dp、提示条 16dp、分组卡片与对话框 20dp、底部弹层 28dp，瀑布流卡片 12dp）。
+  页面不写死颜色，全部取自 `MaterialTheme.colorScheme` 与 `MaterialTheme.extraColors`；删除等危险操作与数字角标用错误色。
+- 画布（`background`）为浅灰，卡片、弹层为白色；`surfaceVariant` 是白色表面上的浅灰填充（输入框、标签、图片占位）。
+  信息流、试穿、「我的」等分区页面用浅灰画布 + 白色卡片，详情页整页白色。
+- 基础组件在 `ui/components/Brand.kt`：胶囊标签页 `TextTabs`（选中项为浅主色底）、类别筛选条 `CategoryTabs`、标签 `TagPill`、
+  分区卡片、胶囊搜索框；瀑布流卡片在 `GarmentCard.kt`，封面比例来自图片宽高（限制在 3:4 到 4:3 之间），加载前即按比例占位，不会跳动。
+- 底栏（图标 + 文字，中间圆形添加按钮）、添加衣物弹层与左侧抽屉在 `WardrobeAppRoot.kt` / `AppDrawer.kt`；
+  批量导入由应用级的 `BatchImporter` 执行，离开页面也不会中断。底栏“我的”与抽屉“后台任务”上的角标来自 `MainViewModel.taskCount`。
 - 图标全部是本项目绘制的线性图标（24 网格、描边 1.7、圆头圆角），包括衣架、人台、衣柜等主题图标和
   每种试穿版型的类别图标（`categoryIcon()`：先看类别的试穿版型，再按名称关键字猜）。
 - 页面切换：底栏四个页面之间直接切换、不做动画；进入二级页面从右侧整页推入（下层页面左移 1/4 并略变暗），返回时反向，
-  侧滑返回手势用同样的推出动画（覆盖导航库默认的缩小淡出，`predictivePopExitTransition`），点返回与侧滑表现一致（`AppNavHost` 的转场）。底栏放在各顶级页面内部（`TopLevelPage`），二级页面推入时直接盖住底栏，
-  避免底栏突然消失导致内容区高度跳变、两页在动画中重新排版。
-- 二级页面统一为浅灰画布 + 白色 16dp 圆角分组卡片（参考同类应用“编辑资料”页），顶栏与画布同色（深色模式为卡片色）：
+  侧滑返回手势用同样的推出动画（覆盖导航库默认的缩小淡出，`predictivePopExitTransition`），点返回与侧滑表现一致（`AppNavHost` 的转场）。
+  底栏放在各顶级页面内部（`TopLevelPage`），二级页面推入时直接盖住底栏，避免底栏突然消失导致内容区高度跳变、两页在动画中重新排版。
+- 二级页面统一为浅灰画布 + 白色圆角分组卡片，顶栏与画布同色（深色模式为卡片色）：
   `components/Form.kt` 的 `FormCard` 里，`AppTextField` / `SelectField` / `SegmentedChoice` 自动改为“灰色标签 + 内容”的行样式，
   另有 `FormValueRow`（值 + 箭头）、`FormSwitchRow`、`FormBlock`（自由内容）；列表页用 `Modifier.cardGroupItem` 把各项拼成一张卡片，
-  主操作放在底部的整行红色胶囊按钮（`BottomActionBar`），不用悬浮按钮。
-- 弹窗（`components/Dialogs.kt`）：确认类用 `AppDialog`（标题居中、细线分隔的“取消 | 确定”）；选择类与“更多”菜单用底部的
-  `ActionSheet`（选项居中、选中项品牌红、底部隔开的“取消”）；表单类弹层用 `AppBottomSheet`（标题居中、右上角关闭）。
-- “我的”页参考同类应用个人主页：顶部为最近几件衣物封面的模糊拼贴（Android 12 以下只压暗），
-  上面是头像、统计、标签与快捷卡片；状态栏图标颜色随页面切换（`SystemBarIcons`）。
+  主操作放在底部的整行胶囊按钮（`BottomActionBar`），不用悬浮按钮。
+- 弹窗（`components/Dialogs.kt`）：确认类用 `AppDialog`（标题居中、细线分隔的“取消 | 确定”，危险操作为错误色）；选择类与“更多”菜单用底部的
+  `ActionSheet`（选项居中、选中项为主色、底部隔开的“取消”）；表单类弹层用 `AppBottomSheet`（标题居中、右上角关闭）。
+- “我的”页：衣橱概览卡片（标志、同步状态、数量统计、最近添加）+ 常用入口四宫格 + 设置分组。
 - 界面截图：`app/src/test/.../ui/screenshots/ScreenshotTest.kt` 用 Robolectric 以示例数据渲染衣柜（浅色 / 深色）、详情、搜索、试穿、「我的」，
   运行 `./gradlew :app:testDebugUnitTest -Pscreenshots` 输出到 `app/build/screens`。为此衣柜、搜索、试穿页把界面拆成
   “状态 + 操作”的无状态部分（`WardrobeContent`、`TagSearchBody`、`TryOnContent`），ViewModel 只在外层页面里接线。
   CI 中提交说明含 `[screenshots]` 时运行截图任务，图片上传为 Artifacts。
+
+## 隐私与 AI 生成内容标识
+
+- 隐私政策正文在 `res/raw/privacy_policy.txt`（`PrivacyPolicyContent` 按 `#` / `##` / `-` 简单排版），版本号为 `PrivacyPolicy.VERSION`；
+  内容有实质变化时加一，用户下次打开时重新同意。同意状态（`privacyAcceptedVersion`）与人物照片的单独同意（`portraitConsent`）
+  保存在 DataStore，属于设备相关设置，不参与同步。首次打开由 `WardrobeAppRoot` 弹出 `PrivacyConsentDialog`，不同意则退出；
+  `rememberPortraitConsent()` 包装模特生成、换照片、试穿生成等操作，第一次使用前弹出说明。「关于」页可查看政策、撤回同意（撤回后退出应用）。
+- AI 生成内容标识（《人工智能生成合成内容标识办法》、GB 45438-2025）：
+  - 生成的图片由 `ImageStore.saveGenerated` 保存，文件名以 `ai_` 开头（`isAiGeneratedImage`），用户上传的照片不带前缀；
+  - 隐式标识：`core/domain` 的 `AigcLabel` 在 JPEG 的 APP1 段写入 XMP，`TC260:AIGC`（命名空间 `http://www.tc260.org.cn/ns/AIGC/1.0/`）
+    的值为七个字段的 JSON（`Label` 为 "1"，生成方为应用包名，内容编号为图片 id），原图与缩略图都写入；
+  - 显式标识：界面上 `AiGeneratedMark` 叠在生成图片右下角（字号为图片短边的 7%）；保存到相册或分享时，`ImageStore.labelledCopy`
+    把“AI生成”画进导出的副本（字号为短边的 7%，文字高度不低于短边的 5%），并带上隐式标识。试穿结果一律视为 AI 生成。
+- 开源许可：「关于 › 开源许可」（`LicensesScreen`）列出第三方组件、版权方与许可（含 Apache Commons Net 的 NOTICE），附 Apache License 2.0 全文
+  （`res/raw/license_apache_2_0.txt`）；Google Play 服务与 ML Kit 依据 Google 的服务条款使用。
 
 ## 扩展指南
 

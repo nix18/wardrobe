@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +33,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +43,8 @@ import io.github.nix18.wardrobe.data.ai.AiLogBuffer
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.FormBlock
 import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormDivider
+import io.github.nix18.wardrobe.ui.components.SettingsItem
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.cardGroupItem
 import javax.inject.Inject
@@ -94,7 +99,14 @@ fun AiLogScreen(onBack: () -> Unit, viewModel: AiLogViewModel = hiltViewModel())
 }
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    privacyViewModel: PrivacyViewModel = hiltViewModel(),
+) {
+    val activity = LocalActivity.current
+    var revoking by remember { mutableStateOf(false) }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubPageTopBar(stringResource(R.string.settings_about), onBack) }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
@@ -103,7 +115,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(76.dp).clip(MaterialTheme.shapes.large))
                 Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                 Text(
                     stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                     style = MaterialTheme.typography.bodySmall,
@@ -116,6 +128,9 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             FormCard(title = stringResource(R.string.about_privacy)) {
                 FormBlock { Text(stringResource(R.string.about_privacy_text), style = MaterialTheme.typography.bodyMedium) }
+                SettingsItem(title = stringResource(R.string.privacy_policy_title), onClick = onOpenPrivacyPolicy)
+                FormDivider()
+                SettingsItem(title = stringResource(R.string.privacy_revoke), onClick = { revoking = true })
             }
             FormCard(title = stringResource(R.string.about_licenses)) {
                 FormBlock {
@@ -125,7 +140,14 @@ fun AboutScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SettingsItem(title = stringResource(R.string.licenses_title), onClick = onOpenLicenses)
             }
         }
+    }
+    if (revoking) {
+        RevokePrivacyDialog(
+            onConfirm = { privacyViewModel.revokePrivacy { activity?.finishAffinity() } },
+            onDismiss = { revoking = false },
+        )
     }
 }

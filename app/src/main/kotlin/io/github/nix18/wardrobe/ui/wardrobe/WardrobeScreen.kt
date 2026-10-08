@@ -2,7 +2,6 @@ package io.github.nix18.wardrobe.ui.wardrobe
 
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,8 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,9 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
@@ -53,20 +53,17 @@ import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.data.tasks.ImportProgress
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
-import io.github.nix18.wardrobe.ui.components.ChannelTabs
+import io.github.nix18.wardrobe.ui.components.CategoryTabs
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.GarmentCard
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.TagPill
-import io.github.nix18.wardrobe.ui.components.TextTabs
-import io.github.nix18.wardrobe.ui.components.categoryIcon
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /**
- * 衣橱首页（参考同类应用首页）：
- * 顶栏左侧为筛选与排序，中间“全部 / 收藏”标签页，右侧搜索；下面一行是类别频道；
+ * 衣柜首页：顶栏是菜单、标题、“只看收藏”与搜索，下面一行是类别胶囊和筛选按钮；
  * 衣物以双列瀑布流卡片展示，图片按封面原比例占位。添加衣物在底栏中间的加号。
  */
 @Composable
@@ -163,7 +160,7 @@ internal fun WardrobeContent(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 5.dp, end = 5.dp, top = 5.dp)
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.extraColors.card)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -185,7 +182,7 @@ internal fun WardrobeContent(
                     text = stringResource(R.string.wardrobe_pending_analysis, state.pendingAnalysis),
                     icon = R.drawable.ic_sparkle,
                     onCanvas = true,
-                    modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp),
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
                     action = { TextButton(onClick = actions.onOpenTasks) { Text(stringResource(R.string.tasks_view)) } },
                 )
             }
@@ -194,7 +191,7 @@ internal fun WardrobeContent(
                     text = stringResource(R.string.wardrobe_failed_analysis, failedAnalysis),
                     icon = R.drawable.ic_error,
                     onCanvas = true,
-                    modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp),
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
                     action = {
                         Row {
                             TextButton(onClick = actions.onOpenTasks) { Text(stringResource(R.string.tasks_view)) }
@@ -241,9 +238,9 @@ internal fun WardrobeContent(
                 )
                 else -> LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
-                    contentPadding = PaddingValues(start = 5.dp, end = 5.dp, top = 5.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalItemSpacing = 5.dp,
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalItemSpacing = 8.dp,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(state.garments, key = { it.id }) { garment ->
@@ -256,7 +253,6 @@ internal fun WardrobeContent(
                             subtitle = subtitle,
                             onClick = { actions.onOpenGarment(garment.id) },
                             onToggleFavorite = { actions.onToggleFavorite(garment) },
-                            icon = categoryIcon(state.taxonomy.item(garment.categoryIds.firstOrNull())),
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -276,8 +272,8 @@ internal fun WardrobeContent(
 }
 
 /**
- * 顶栏（与同类应用首页一致）：左侧菜单打开抽屉，中间“全部 / 收藏”，右侧搜索；
- * 下面一行是类别频道，最右侧固定“筛选”入口（有筛选条件时变为品牌红）。
+ * 顶栏：左侧菜单打开抽屉，标题“衣柜”，右侧“只看收藏”开关与搜索；
+ * 下面一行是横向滚动的类别胶囊，最右侧固定筛选按钮（有筛选条件时为主色并带小圆点）。
  */
 @Composable
 internal fun WardrobeHeader(
@@ -288,18 +284,26 @@ internal fun WardrobeHeader(
     onFavoritesOnly: (Boolean) -> Unit,
     onCategory: (String?) -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    val canvas = MaterialTheme.colorScheme.background
+    Surface(color = canvas) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onMenu) {
                     AppIcon(R.drawable.ic_menu, stringResource(R.string.nav_menu))
                 }
-                TextTabs(
-                    titles = listOf(stringResource(R.string.wardrobe_tab_all), stringResource(R.string.wardrobe_tab_favorites)),
-                    selected = if (state.filters.favoritesOnly) 1 else 0,
-                    onSelect = { onFavoritesOnly(it == 1) },
-                    modifier = Modifier.weight(1f),
+                Text(
+                    stringResource(R.string.nav_wardrobe),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
                 )
+                val favoritesOnly = state.filters.favoritesOnly
+                IconToggleButton(checked = favoritesOnly, onCheckedChange = onFavoritesOnly) {
+                    AppIcon(
+                        if (favoritesOnly) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
+                        stringResource(R.string.wardrobe_favorites_only),
+                        tint = if (favoritesOnly) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 IconButton(onClick = onSearch) {
                     AppIcon(R.drawable.ic_search, stringResource(R.string.nav_search))
                 }
@@ -308,24 +312,20 @@ internal fun WardrobeHeader(
                 val categories = state.taxonomy.categories
                 val selected = categories.indexOfFirst { it.id == state.filters.categoryId } + 1
                 val filtered = state.filters.locationId != null || state.filters.sort != WardrobeSort.NEWEST
-                Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        ChannelTabs(
+                        CategoryTabs(
                             items = listOf(stringResource(R.string.wardrobe_all)) + categories.map { it.name },
                             selected = selected,
                             onSelect = { index -> onCategory(if (index == 0) null else categories[index - 1].id) },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        // 右侧渐隐，提示频道还能横向滑动
+                        // 右侧渐隐，提示还能横向滑动
                         Box(
                             Modifier
                                 .align(Alignment.CenterEnd)
                                 .size(width = 28.dp, height = 40.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0f), MaterialTheme.colorScheme.surface),
-                                    ),
-                                ),
+                                .background(Brush.horizontalGradient(listOf(canvas.copy(alpha = 0f), canvas))),
                         )
                     }
                     FilterButton(active = filtered, onClick = onFilters)
@@ -335,21 +335,27 @@ internal fun WardrobeHeader(
     }
 }
 
-/** 频道栏右侧的“筛选”（同类应用搜索结果页样式）：有筛选条件时文字与图标为品牌红 */
+/** 类别胶囊右侧的筛选按钮：有筛选条件时图标为主色，右上角带小圆点 */
 @Composable
 private fun FilterButton(active: Boolean, onClick: () -> Unit) {
-    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier
-            .heightIn(min = 40.dp)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.wardrobe_filter_title), onClick = onClick)
-            .padding(start = 6.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.wardrobe_filter), fontSize = 14.sp, color = color)
-        Spacer(Modifier.width(2.dp))
-        AppIcon(R.drawable.ic_filter, null, tint = color, size = 15.dp)
+    IconButton(onClick = onClick) {
+        Box {
+            AppIcon(
+                R.drawable.ic_tune,
+                stringResource(R.string.wardrobe_filter_title),
+                tint = if (active) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 22.dp,
+            )
+            if (active) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.extraColors.brand),
+                )
+            }
+        }
     }
 }
 

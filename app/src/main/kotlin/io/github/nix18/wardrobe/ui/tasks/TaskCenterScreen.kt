@@ -85,7 +85,7 @@ fun TaskCenterScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            // 与同类应用“群聊”页一致：返回箭头 + 居中的二级标签页，不另设标题行
+            // 返回箭头 + 居中的二级标签页，不另设标题行
             Surface(color = MaterialTheme.extraColors.subPageBar) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp),

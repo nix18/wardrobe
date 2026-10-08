@@ -70,6 +70,7 @@ import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.ui.components.ActionSheet
+import io.github.nix18.wardrobe.ui.components.AiGeneratedMark
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
@@ -80,15 +81,15 @@ import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
 
 data class OutfitGarment(val id: String, val name: String, val thumbName: String?)
 
@@ -131,7 +132,7 @@ class OutfitDetailViewModel @Inject constructor(
     suspend fun shareUris(): List<Uri> {
         val outfit = _state.value.outfit ?: return emptyList()
         return outfit.views.mapNotNull { view ->
-            outfit.image(view)?.let { imageStore.shareableUri(it, exportName(outfit, view)) }
+            outfit.image(view)?.let { imageStore.shareableUri(it, exportName(outfit, view), aiGenerated = true) }
         }
     }
 
@@ -140,7 +141,7 @@ class OutfitDetailViewModel @Inject constructor(
         val outfit = _state.value.outfit ?: return null
         val file = outfit.image(view) ?: return null
         return try {
-            if (imageStore.saveToGallery(file, exportName(outfit, view))) null else ""
+            if (imageStore.saveToGallery(file, exportName(outfit, view), aiGenerated = true)) null else ""
         } catch (e: Exception) {
             e.message ?: e.javaClass.simpleName
         }
@@ -230,6 +231,7 @@ fun OutfitDetailScreen(
                         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clickable { zoomed = file },
                     ) {
                         LocalImage(file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        AiGeneratedMark()
                     }
                 }
                 OutfitInfo(state, onOpenGarment)
@@ -350,6 +352,7 @@ private fun ZoomDialog(file: String, onDismiss: () -> Unit) {
                     .fillMaxSize()
                     .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
             )
+            AiGeneratedMark()
         }
     }
 }

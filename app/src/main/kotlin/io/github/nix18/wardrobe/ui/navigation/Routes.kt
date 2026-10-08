@@ -72,3 +72,7 @@ object TaskCenterTab {
 }
 
 @Serializable data object AboutRoute
+
+@Serializable data object PrivacyPolicyRoute
+
+@Serializable data object LicensesRoute

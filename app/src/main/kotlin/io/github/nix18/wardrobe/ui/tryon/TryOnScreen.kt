@@ -72,6 +72,7 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SectionCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
 import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
@@ -96,6 +97,8 @@ fun TryOnScreen(
         uri?.let(viewModel::createPoseFrom)
     }
     var previewPoseId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 试穿会把模特图（可能是本人照片）发给 AI：第一次使用前单独征得同意
+    val withPortraitConsent = rememberPortraitConsent()
     state.poses.firstOrNull { it.id == previewPoseId }?.let { pose ->
         PosePreviewDialog(
             pose = pose,
@@ -137,7 +140,7 @@ fun TryOnScreen(
             onCreatePose = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onToggleView = viewModel::toggleView,
             onNote = viewModel::setNote,
-            onGenerate = viewModel::generate,
+            onGenerate = { withPortraitConsent(viewModel::generate) },
             onCancelJob = viewModel::cancelJob,
             onDismissJob = viewModel::dismissJob,
             onRetryJob = viewModel::retryFailedViews,
@@ -574,6 +577,7 @@ private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier 
             GeneratedImage(
                 path = outfit.views.firstOrNull()?.let(outfit::image),
                 modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f),
+                aiGenerated = true,
             )
             if (outfit.views.size > 1) {
                 ImageLabel(

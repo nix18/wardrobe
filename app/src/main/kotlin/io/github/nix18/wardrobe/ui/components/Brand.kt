@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -47,12 +46,12 @@ import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /*
- * 同类应用式的基础组件：文字标签页（选中加粗 + 品牌红短指示条）、频道栏、胶囊标签、分区卡片、胶囊搜索框。
+ * 基础组件：胶囊标签页（选中项为浅主色底）、类别筛选条、标签、分区卡片、胶囊搜索框。
  */
 
 /**
- * 文字标签页：未选中为灰色，选中为加粗深色并在下方显示品牌红短指示条。
- * @param centered 居中排列（顶栏中间的“全部 / 收藏”）；否则从左排列
+ * 标签页：一排胶囊按钮，选中项为浅主色底、主色加粗文字，未选中为灰色文字。
+ * @param centered 居中排列（顶栏中间）；否则从左排列
  */
 @Composable
 fun TextTabs(
@@ -61,51 +60,22 @@ fun TextTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     centered: Boolean = true,
-    fontSize: Int = 17,
+    fontSize: Int = 15,
 ) {
-    // 间距、指示条尺寸按同类应用首页“发现 / 南通”量取：两个标签相隔约 40dp，指示条约 28 × 2.5dp
     Row(
         modifier = modifier,
-        horizontalArrangement = if (centered) Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(20.dp),
+        horizontalArrangement = if (centered) Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         titles.forEachIndexed { index, title ->
-            val on = index == selected
-            val color by animateColorAsState(
-                if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.extraColors.tabInactive,
-                label = "tab",
-            )
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = 6.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    title,
-                    color = color,
-                    fontSize = fontSize.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(5.dp))
-                Box(
-                    Modifier
-                        .size(width = 28.dp, height = 2.5.dp)
-                        .clip(CircleShape)
-                        .background(if (on) MaterialTheme.extraColors.brand else Color.Transparent),
-                )
-            }
+            PillTab(title, index == selected, { onSelect(index) }, fontSize)
         }
     }
 }
 
-/** 频道栏：横向滚动的文字分类，选中项加粗、稍大并变深（同类应用“推荐 / 穿搭 / 运动…”） */
+/** 类别筛选条：横向滚动的胶囊，选中项样式与 [TextTabs] 相同 */
 @Composable
-fun ChannelTabs(
+fun CategoryTabs(
     items: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
@@ -121,33 +91,47 @@ fun ChannelTabs(
     LazyRow(
         state = listState,
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(items) { index, item ->
-            val on = index == selected
-            Box(
-                Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    item,
-                    fontSize = if (on) 16.sp else 15.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.extraColors.tabInactive,
-                    maxLines = 1,
-                )
-            }
+            PillTab(item, index == selected, { onSelect(index) }, fontSize = 14)
         }
     }
 }
 
+@Composable
+private fun PillTab(text: String, selected: Boolean, onClick: () -> Unit, fontSize: Int) {
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        label = "tab-container",
+    )
+    val content by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.extraColors.tabInactive,
+        label = "tab-content",
+    )
+    Box(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(CircleShape)
+            .background(container)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = content,
+            fontSize = fontSize.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
+    }
+}
+
 /**
- * 胶囊标签：浅灰底；选中时为浅红底、品牌色文字。
+ * 胶囊标签：浅灰底；选中时为浅主色底、主色文字。
  * @param onCanvas 放在浅灰画布上时未选中为白底
  */
 @Composable

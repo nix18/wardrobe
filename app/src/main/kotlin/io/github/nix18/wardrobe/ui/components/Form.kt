@@ -33,7 +33,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /*
- * 二级页面的表单（参考同类应用“编辑资料”页）：浅灰画布上的白色 16dp 圆角分组卡片，
+ * 二级页面的表单：浅灰画布上的白色圆角分组卡片，
  * 每行左侧是灰色标签、右侧是内容，行间细线从标签处开始；可点击的行末尾有箭头。
  * 卡片内的 AppTextField / SelectField 会自动改用这种行样式（见 [LocalInFormCard]）。
  */
@@ -224,7 +224,8 @@ internal fun FormSupporting(text: String, isError: Boolean = false) {
  */
 @Composable
 fun Modifier.cardGroupItem(index: Int, count: Int): Modifier {
-    val r = 16.dp
+    // 与 FormCard / SettingsGroup 的圆角（shapes.large）一致
+    val r = 20.dp
     val shape = RoundedCornerShape(
         topStart = if (index == 0) r else 0.dp,
         topEnd = if (index == 0) r else 0.dp,

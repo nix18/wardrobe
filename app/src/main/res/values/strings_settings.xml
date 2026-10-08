@@ -5,16 +5,14 @@
     <string name="me_stat_outfits">试穿</string>
     <string name="me_stat_models">模特</string>
     <string name="me_sync_off">未开启云同步</string>
-    <string name="me_theme">切换主题</string>
-    <string name="me_tag_ai">AI · %1$s</string>
-    <string name="me_tag_ai_none">未配置 AI</string>
-    <string name="me_tag_theme">主题 · %1$s</string>
     <string name="me_quick_tasks_running">%1$d 个任务</string>
     <string name="me_quick_tasks_none">暂无任务</string>
     <string name="me_quick_models">%1$d 个模特</string>
     <string name="me_quick_models_none">去添加</string>
     <string name="me_quick_outfits">%1$d 套搭配</string>
     <string name="me_quick_outfits_none">去试穿</string>
+    <string name="me_quick_dedupe">找重复衣物</string>
+    <string name="me_recent">最近添加</string>
     <!-- 设置首页 -->
     <string name="settings_section_ai">AI</string>
     <string name="settings_section_wardrobe">衣柜</string>

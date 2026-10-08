@@ -2,18 +2,14 @@ package io.github.nix18.wardrobe.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -22,23 +18,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.components.AppIcon
-import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /** 抽屉里的入口 */
 enum class DrawerEntry(@DrawableRes val icon: Int, @StringRes val label: Int) {
@@ -56,97 +51,88 @@ enum class DrawerEntry(@DrawableRes val icon: Int, @StringRes val label: Int) {
 }
 
 /**
- * 左侧抽屉（参考同类应用）：浅灰 / 近黑底上的圆角分组卡片，每行线性图标 + 文字，有任务时显示红点；
- * 底部三个圆形按钮：以图查重、关于、设置。
+ * 左侧抽屉：顶部是应用标志与名称，下面按用途分组的入口（线性图标 + 文字），组间细线分隔；
+ * 有后台任务时“后台任务”一行显示数量角标。
  */
 @Composable
 internal fun AppDrawer(taskCount: Int, onEntry: (DrawerEntry) -> Unit, modifier: Modifier = Modifier) {
     ModalDrawerSheet(
         modifier = modifier.width(300.dp),
-        drawerShape = RectangleShape,
-        drawerContainerColor = MaterialTheme.colorScheme.background,
+        drawerContainerColor = MaterialTheme.colorScheme.surface,
         windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
         DrawerContent(taskCount, onEntry)
     }
 }
 
+/** 入口分组：导入与任务、分类管理、试穿与服务、工具 */
+private val DrawerGroups = listOf(
+    listOf(DrawerEntry.IMPORT, DrawerEntry.TASKS),
+    listOf(DrawerEntry.CATEGORIES, DrawerEntry.STYLES, DrawerEntry.LOCATIONS),
+    listOf(DrawerEntry.MODELS, DrawerEntry.AI, DrawerEntry.SYNC),
+    listOf(DrawerEntry.DEDUPE, DrawerEntry.SETTINGS, DrawerEntry.ABOUT),
+)
+
 @Composable
 internal fun DrawerContent(taskCount: Int, onEntry: (DrawerEntry) -> Unit) {
-    Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()) {
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            DrawerGroup { DrawerRow(DrawerEntry.IMPORT, onEntry) }
-            DrawerGroup { DrawerRow(DrawerEntry.TASKS, onEntry, dot = taskCount > 0) }
-            DrawerGroup {
-                DrawerRow(DrawerEntry.CATEGORIES, onEntry)
-                DrawerRow(DrawerEntry.STYLES, onEntry)
-                DrawerRow(DrawerEntry.LOCATIONS, onEntry)
-            }
-            DrawerGroup {
-                DrawerRow(DrawerEntry.MODELS, onEntry)
-                DrawerRow(DrawerEntry.AI, onEntry)
-                DrawerRow(DrawerEntry.SYNC, onEntry)
-            }
-        }
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(DrawerEntry.DEDUPE, DrawerEntry.ABOUT, DrawerEntry.SETTINGS).forEach { entry ->
-                CircleEntry(entry, onEntry)
+            Image(
+                painter = painterResource(R.drawable.ic_logo),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        DrawerGroups.forEachIndexed { index, group ->
+            if (index > 0) {
+                HorizontalDivider(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+            group.forEach { entry ->
+                DrawerRow(entry, onEntry, count = if (entry == DrawerEntry.TASKS) taskCount else 0)
             }
         }
     }
 }
 
 @Composable
-private fun DrawerGroup(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.extraColors.card, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 4.dp), content = content)
-    }
-}
-
-@Composable
-private fun DrawerRow(entry: DrawerEntry, onEntry: (DrawerEntry) -> Unit, dot: Boolean = false) {
+private fun DrawerRow(entry: DrawerEntry, onEntry: (DrawerEntry) -> Unit, count: Int = 0) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
+            .clip(CircleShape)
             .clickable(role = Role.Button, onClick = { onEntry(entry) })
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(entry.icon, null, tint = MaterialTheme.colorScheme.onSurface, size = 24.dp)
+        AppIcon(entry.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 22.dp)
         Spacer(Modifier.width(16.dp))
-        Text(stringResource(entry.label), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        if (dot) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.extraColors.brand))
-        }
-    }
-}
-
-@Composable
-private fun CircleEntry(entry: DrawerEntry, onEntry: (DrawerEntry) -> Unit) {
-    Column(
-        Modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = { onEntry(entry) })
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.extraColors.card),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(entry.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 22.dp)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(entry.label), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(entry.label),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (count > 0) CountBadge(count)
     }
 }

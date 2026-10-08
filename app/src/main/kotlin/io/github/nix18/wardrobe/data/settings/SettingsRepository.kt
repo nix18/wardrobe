@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -69,6 +70,10 @@ data class AppSettings(
     val lastSyncMessage: String? = null,
     val defaultBodyProfileId: String? = null,
     val onboardingDone: Boolean = false,
+    /** 已同意的隐私政策版本（0 为未同意）；与设备相关，不同步 */
+    val privacyAcceptedVersion: Int = 0,
+    /** 已同意使用人物照片（发送给 AI 生成模特与试穿图前的单独同意）；与设备相关，不同步 */
+    val portraitConsent: Boolean = false,
 ) {
     fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId.takeUnless { task.generatesImage }
 }
@@ -107,6 +112,8 @@ class SettingsRepository @Inject constructor(
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEFAULT_BODY = stringPreferencesKey("default_body_profile")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val PRIVACY_VERSION = intPreferencesKey("privacy_accepted_version")
+        val PORTRAIT_CONSENT = booleanPreferencesKey("portrait_consent")
 
         /** 参与同步的设置项 → 用户最后修改时间 */
         val SYNC_STAMPS = stringPreferencesKey("sync_setting_stamps")
@@ -146,6 +153,8 @@ class SettingsRepository @Inject constructor(
             lastSyncMessage = p[Keys.LAST_SYNC_MESSAGE],
             defaultBodyProfileId = p[Keys.DEFAULT_BODY],
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
+            privacyAcceptedVersion = p[Keys.PRIVACY_VERSION] ?: 0,
+            portraitConsent = p[Keys.PORTRAIT_CONSENT] ?: false,
         )
     }
 
@@ -182,6 +191,18 @@ class SettingsRepository @Inject constructor(
         store.edit { it[Keys.DEVICE_ID] = id }
         return id
     }
+
+    /** 同意第 [version] 版隐私政策；传 0 表示撤回同意（同时撤回人物照片的同意） */
+    suspend fun setPrivacyAccepted(version: Int) = store.edit {
+        if (version > 0) {
+            it[Keys.PRIVACY_VERSION] = version
+        } else {
+            it.remove(Keys.PRIVACY_VERSION)
+            it.remove(Keys.PORTRAIT_CONSENT)
+        }
+    }
+
+    suspend fun setPortraitConsent(granted: Boolean) = store.edit { it[Keys.PORTRAIT_CONSENT] = granted }
 
     suspend fun setThemeMode(mode: ThemeMode) = editSynced { it[Keys.THEME] = mode.name }
 

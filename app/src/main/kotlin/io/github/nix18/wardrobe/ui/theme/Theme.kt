@@ -20,34 +20,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.data.settings.ThemeMode
 
-/** 圆角（按同类应用截图量取）：信息流卡片 4dp（[FeedCardShape]），菜单与输入框 10dp，小块 8dp，分组卡片与对话框 14dp，抽屉与弹层 16dp；按钮与标签为胶囊形 */
+/**
+ * 圆角：菜单 8dp，输入框与缩略图 12dp，提示条与图标块 16dp，分组卡片与对话框 20dp，大面板 28dp；
+ * 按钮与标签为胶囊形，瀑布流卡片见 [FeedCardShape]。
+ */
 private val WardrobeShapes = Shapes(
-    // 菜单、提示条等小浮层也用较大的圆角
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** 瀑布流卡片的圆角：同类应用笔记卡片约 4dp */
-val FeedCardShape = RoundedCornerShape(4.dp)
+/** 瀑布流卡片的圆角 */
+val FeedCardShape = RoundedCornerShape(12.dp)
 
-/** 字号参考同类应用：标题 17～18sp 加粗，正文 14～15sp，说明 12sp；使用系统字体 */
+/** 字号：页面标题 20sp、卡片标题 16sp（半粗），正文 15 / 14sp，说明 12sp；使用系统字体 */
 private val WardrobeTypography = Typography().let { base ->
     fun TextStyle.size(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
         copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = 0.sp)
     base.copy(
-        headlineSmall = base.headlineSmall.size(22, 30, FontWeight.SemiBold),
-        titleLarge = base.titleLarge.size(18, 26, FontWeight.SemiBold),
+        headlineSmall = base.headlineSmall.size(24, 32, FontWeight.SemiBold),
+        titleLarge = base.titleLarge.size(20, 28, FontWeight.SemiBold),
         titleMedium = base.titleMedium.size(16, 24, FontWeight.SemiBold),
         titleSmall = base.titleSmall.size(14, 20, FontWeight.SemiBold),
-        bodyLarge = base.bodyLarge.size(16, 24),
+        bodyLarge = base.bodyLarge.size(15, 22),
         bodyMedium = base.bodyMedium.size(14, 20),
         bodySmall = base.bodySmall.size(12, 17),
         labelLarge = base.labelLarge.size(14, 20, FontWeight.Medium),
         labelMedium = base.labelMedium.size(12, 16, FontWeight.Medium),
-        labelSmall = base.labelSmall.size(11, 15, FontWeight.Medium),
+        labelSmall = base.labelSmall.size(11, 14, FontWeight.Medium),
     )
 }
 
@@ -85,7 +87,7 @@ fun WardrobeTheme(
     }
 }
 
-/** 品牌红、链接色等 Material 配色之外的颜色 */
+/** 品牌色、卡片色等 Material 配色之外的颜色 */
 val MaterialTheme.extraColors: ExtraColors
     @Composable
     @ReadOnlyComposable

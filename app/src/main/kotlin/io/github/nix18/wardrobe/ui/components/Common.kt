@@ -101,7 +101,7 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // 同类应用空状态：大号灰色线性图标，不加底色（放在浅灰画布或白色页面上都清楚）
+        // 大号灰色线性图标，不加底色（放在浅灰画布或白色页面上都清楚）
         AppIcon(icon, null, tint = MaterialTheme.colorScheme.outline, size = 64.dp)
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -117,7 +117,7 @@ fun EmptyState(
     }
 }
 
-/** 分组标题：加粗深色文字（同类应用不用彩色小标题），右侧可放操作 */
+/** 分组标题：加粗深色文字，右侧可放操作 */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Row(
@@ -188,7 +188,7 @@ fun SettingsItem(
     }
 }
 
-/** 确认对话框（同类应用样式，见 [AppDialog]）；[destructive] 的确认按钮同样是品牌红 */
+/** 确认对话框（见 [AppDialog]）；[destructive] 为删除等操作，确认按钮为错误色 */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -196,7 +196,7 @@ fun ConfirmDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") destructive: Boolean = false,
+    destructive: Boolean = false,
 ) {
     AppDialog(
         onDismissRequest = onDismiss,
@@ -204,6 +204,7 @@ fun ConfirmDialog(
         message = message,
         confirmText = confirmText,
         onConfirm = { onConfirm(); onDismiss() },
+        destructive = destructive,
     )
 }
 
@@ -284,7 +285,7 @@ fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 提示条（信息/警告/错误）：同类应用式的细长条，图标用品牌红点缀 */
+/** 提示条（信息/警告/错误）：细长的圆角条，图标用主色点缀 */
 @Composable
 fun NoticeCard(
     text: String,

@@ -31,6 +31,8 @@ import io.github.nix18.wardrobe.ui.garment.GarmentEditScreen
 import io.github.nix18.wardrobe.ui.search.SearchScreen
 import io.github.nix18.wardrobe.ui.settings.AboutScreen
 import io.github.nix18.wardrobe.ui.settings.AiLogScreen
+import io.github.nix18.wardrobe.ui.settings.LicensesScreen
+import io.github.nix18.wardrobe.ui.settings.PrivacyPolicyScreen
 import io.github.nix18.wardrobe.ui.settings.RecognitionSettingsScreen
 import io.github.nix18.wardrobe.ui.settings.SettingsScreen
 import io.github.nix18.wardrobe.ui.settings.SyncSettingsScreen
@@ -73,7 +75,7 @@ fun AppNavHost(
         navController = navController,
         startDestination = WardrobeRoute,
         modifier = modifier,
-        // 底栏切换（顶级页面之间）不做动画，与同类应用一致；进入二级页面从右侧推入，返回时反向（支持预测性返回手势）
+        // 底栏切换（顶级页面之间）不做动画；进入二级页面从右侧推入，返回时反向（支持预测性返回手势）
         enterTransition = { if (isTabSwitch()) EnterTransition.None else PushEnter },
         exitTransition = { if (isTabSwitch()) ExitTransition.None else PushExit },
         popEnterTransition = { if (isTabSwitch()) EnterTransition.None else PopEnter },
@@ -201,7 +203,15 @@ fun AppNavHost(
                 onOpenAiSettings = openAiSettings,
             )
         }
-        composable<AboutRoute> { AboutScreen(onBack = back) }
+        composable<AboutRoute> {
+            AboutScreen(
+                onBack = back,
+                onOpenPrivacyPolicy = { navController.navigate(PrivacyPolicyRoute) },
+                onOpenLicenses = { navController.navigate(LicensesRoute) },
+            )
+        }
+        composable<PrivacyPolicyRoute> { PrivacyPolicyScreen(onBack = back) }
+        composable<LicensesRoute> { LicensesScreen(onBack = back) }
     }
 }
 

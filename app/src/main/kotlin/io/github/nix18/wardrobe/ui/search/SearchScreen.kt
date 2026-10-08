@@ -66,7 +66,6 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.PillSearchField
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
-import io.github.nix18.wardrobe.ui.components.categoryIcon
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.garment.DuplicateCandidateUi
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -155,16 +154,16 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
     Box(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
-            contentPadding = PaddingValues(start = 5.dp, end = 5.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalItemSpacing = 5.dp,
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp,
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "query", span = StaggeredGridItemSpan.FullLine) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .bleedHorizontally(5.dp)
+                        .bleedHorizontally(8.dp)
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
                 ) {
@@ -233,8 +232,8 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(top = 5.dp)
-                            .clip(MaterialTheme.shapes.small)
+                            .padding(top = 8.dp)
+                            .clip(MaterialTheme.shapes.medium)
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
                     ) {
@@ -298,7 +297,6 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                         garment = result.garment,
                         subtitle = subtitle,
                         onClick = { actions.onOpenGarment(result.garment.id) },
-                        icon = categoryIcon(state.taxonomy.item(result.garment.categoryIds.firstOrNull())),
                     )
                 }
             }

@@ -11,6 +11,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -20,7 +21,9 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.ImagePayload
+import io.github.nix18.wardrobe.core.domain.AigcLabel
 import io.github.nix18.wardrobe.core.domain.ImageSignatures
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.ImageSignature
@@ -64,6 +67,12 @@ fun Throwable.importErrorMessage(): String = when (this) {
 /** 原图对应的缩略图路径（images/x.jpg → thumbs/x.jpg），由 [ImageStore] 保存时同时生成 */
 fun thumbPathOf(fileName: String): String = "${ImageStore.THUMB_DIR}/" + fileName.substringAfterLast('/')
 
+/** AI 生成图片的文件名前缀（images/ai_<id>.jpg），界面与导出据此加“AI生成”标识 */
+const val AI_IMAGE_PREFIX = "ai_"
+
+/** 是否为 AI 生成的图片（试穿结果、生成的模特形象；用户自己上传的照片不算） */
+fun isAiGeneratedImage(path: String?): Boolean = path?.substringAfterLast('/')?.startsWith(AI_IMAGE_PREFIX) == true
+
 /** 待解码的图片来源 */
 internal sealed interface ImageSource {
     data class FromUri(val uri: Uri) : ImageSource
@@ -100,13 +109,16 @@ class ImageStore @Inject constructor(
         saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE))
     }
 
-    private fun saveBitmap(bitmap: Bitmap): StoredImage {
+    /** 保存原图与缩略图；[aiGenerated] 时文件名带 [AI_IMAGE_PREFIX]，并写入 AI 生成的隐式标识 */
+    private fun saveBitmap(bitmap: Bitmap, aiGenerated: Boolean = false): StoredImage {
         val id = Ids.newId()
-        val fileName = "$IMAGE_DIR/$id.jpg"
-        val thumbName = "$THUMB_DIR/$id.jpg"
-        writeJpeg(bitmap, file(fileName), ORIGINAL_QUALITY)
+        val name = if (aiGenerated) AI_IMAGE_PREFIX + id else id
+        val fileName = "$IMAGE_DIR/$name.jpg"
+        val thumbName = "$THUMB_DIR/$name.jpg"
+        val label = if (aiGenerated) aigcXmp(id) else null
+        writeJpeg(bitmap, file(fileName), ORIGINAL_QUALITY, label)
         val thumb = scaleDown(bitmap, THUMB_SIDE)
-        writeJpeg(thumb, file(thumbName), THUMB_QUALITY)
+        writeJpeg(thumb, file(thumbName), THUMB_QUALITY, label)
         val signature = signatureOf(thumb)
         val result = StoredImage(id, fileName, thumbName, bitmap.width, bitmap.height, signature)
         if (thumb !== bitmap) thumb.recycle()
@@ -130,8 +142,13 @@ class ImageStore @Inject constructor(
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
 
-    /** 保存 AI 生成的图片（PNG / WebP / JPEG 均可），返回原图相对路径；缩略图见 [thumbOf] */
-    suspend fun saveGenerated(bytes: ByteArray): String = importBytes(bytes).fileName
+    /**
+     * 保存 AI 生成的图片（PNG / WebP / JPEG 均可），返回原图相对路径；缩略图见 [thumbOf]。
+     * 文件名以 [AI_IMAGE_PREFIX] 开头，并写入隐式标识（见 [AigcLabel]）。
+     */
+    suspend fun saveGenerated(bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE), aiGenerated = true).fileName
+    }
 
     /**
      * 读取衣物图片给 AI：有 [bbox]（AI 识别出的衣物位置）时外扩一圈后裁剪，
@@ -174,17 +191,28 @@ class ImageStore @Inject constructor(
     /** 删除原图及其缩略图 */
     suspend fun deleteWithThumbs(fileNames: Collection<String>) = delete(fileNames.flatMap { listOf(it, thumbOf(it)) })
 
-    /** 复制到缓存目录并返回可分享的 content:// 地址 */
-    suspend fun shareableUri(fileName: String, displayName: String): Uri = withContext(Dispatchers.IO) {
+    /** 复制到缓存目录并返回可分享的 content:// 地址；AI 生成的图片导出带标识的副本（见 [labelledCopy]） */
+    suspend fun shareableUri(
+        fileName: String,
+        displayName: String,
+        aiGenerated: Boolean = isAiGeneratedImage(fileName),
+    ): Uri = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L }?.forEach { it.delete() }
         val target = File(dir, "$displayName.jpg")
-        file(fileName).copyTo(target, overwrite = true)
+        if (aiGenerated) target.writeBytes(labelledCopy(fileName)) else file(fileName).copyTo(target, overwrite = true)
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
     }
 
-    /** 保存到系统相册（Pictures/小衣柜）；Android 10 以下需要存储权限，暂不支持，返回 false */
-    suspend fun saveToGallery(fileName: String, displayName: String): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * 保存到系统相册（Pictures/小衣柜）；Android 10 以下需要存储权限，暂不支持，返回 false。
+     * AI 生成的图片保存带标识的副本（见 [labelledCopy]）。
+     */
+    suspend fun saveToGallery(
+        fileName: String,
+        displayName: String,
+        aiGenerated: Boolean = isAiGeneratedImage(fileName),
+    ): Boolean = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
         val resolver = context.contentResolver
         val values = ContentValues().apply {
@@ -195,8 +223,10 @@ class ImageStore @Inject constructor(
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
         try {
-            resolver.openOutputStream(uri)?.use { out -> file(fileName).inputStream().use { it.copyTo(out) } }
-                ?: throw IOException("无法写入相册")
+            val labelled = if (aiGenerated) labelledCopy(fileName) else null
+            resolver.openOutputStream(uri)?.use { out ->
+                if (labelled != null) out.write(labelled) else file(fileName).inputStream().use { it.copyTo(out) }
+            } ?: throw IOException("无法写入相册")
             resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
             true
         } catch (e: IOException) {
@@ -432,9 +462,54 @@ class ImageStore @Inject constructor(
         return ImageSignatures.compute(pixels, SIGNATURE_SIDE, SIGNATURE_SIDE)
     }
 
-    private fun writeJpeg(bitmap: Bitmap, target: File, quality: Int) {
+    /** 写 JPEG；[xmp] 不为空时插入该 XMP 段（AI 生成的隐式标识） */
+    private fun writeJpeg(bitmap: Bitmap, target: File, quality: Int, xmp: String? = null) {
         target.parentFile?.mkdirs()
-        target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+        if (xmp == null) {
+            target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+        } else {
+            target.writeBytes(AigcLabel.inject(compress(bitmap, quality), xmp))
+        }
+    }
+
+    /** 隐式标识：生成方为本应用（包名），内容编号为图片 id */
+    private fun aigcXmp(produceId: String): String = AigcLabel.xmp(AigcLabel.json(context.packageName, produceId))
+
+    /**
+     * 导出 AI 生成图片用的副本：右下角加“AI生成”显式标识，并带隐式标识（XMP）。
+     * 依据《人工智能生成合成内容标识办法》：提供下载、导出等功能时，文件中应含显式标识。
+     */
+    private fun labelledCopy(fileName: String): ByteArray {
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val source = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
+        val marked = drawAiMark(source)
+        if (marked !== source) source.recycle()
+        val id = fileName.substringAfterLast('/').substringBeforeLast('.').removePrefix(AI_IMAGE_PREFIX)
+        return AigcLabel.inject(compress(marked, ORIGINAL_QUALITY), aigcXmp(id)).also { marked.recycle() }
+    }
+
+    /** 右下角的半透明圆角底 + 白色粗体“AI生成”，字号为短边的 7%（文字高度不低于短边的 5%） */
+    private fun drawAiMark(source: Bitmap): Bitmap {
+        val bitmap = if (source.isMutable) source else source.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(bitmap)
+        val short = minOf(bitmap.width, bitmap.height).toFloat()
+        val text = context.getString(R.string.ai_generated_mark)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = max(short * AI_MARK_TEXT_RATIO, 16f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val metrics = paint.fontMetrics
+        val padH = paint.textSize * 0.5f
+        val padV = paint.textSize * 0.25f
+        val margin = short * 0.03f
+        val width = paint.measureText(text) + padH * 2
+        val height = metrics.descent - metrics.ascent + padV * 2
+        val rect = RectF(bitmap.width - margin - width, bitmap.height - margin - height, bitmap.width - margin, bitmap.height - margin)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(140, 0, 0, 0) }
+        canvas.drawRoundRect(rect, height * 0.25f, height * 0.25f, background)
+        canvas.drawText(text, rect.left + padH, rect.top + padV - metrics.ascent, paint)
+        return bitmap
     }
 
     private fun compress(bitmap: Bitmap, quality: Int): ByteArray =
@@ -454,5 +529,6 @@ class ImageStore @Inject constructor(
         private const val THUMB_QUALITY = 82
         private const val AI_QUALITY = 85
         private const val GALLERY_DIR = "小衣柜"
+        private const val AI_MARK_TEXT_RATIO = 0.07f
     }
 }

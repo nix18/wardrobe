@@ -49,7 +49,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /**
- * 输入框（同类应用表单样式）：标签在上方为灰色小字，输入区为浅灰圆角填充、无边框；
+ * 输入框：标签在上方为灰色小字，输入区为浅灰圆角填充、无边框；
  * 参数与 Material 的 OutlinedTextField 一致，便于替换。
  */
 @Composable
@@ -222,7 +222,7 @@ fun AppTextField(
 }
 
 /**
- * 卡片里的输入行（同类应用“编辑资料”样式）：单行时左侧灰色标签、右侧无边框输入；
+ * 卡片里的输入行：单行时左侧灰色标签、右侧无边框输入；
  * 多行时标签在上、输入区在下。行底部有分隔线。
  */
 @Composable
@@ -404,7 +404,7 @@ fun <T> SelectField(
 }
 
 /**
- * 分段选择：浅灰轨道上的选项，选中项是凸起的白块并加粗（同类应用里的“综合 / 最新”等切换）。
+ * 分段选择：浅灰轨道上的选项，选中项是凸起的白块并加粗。
  */
 @Composable
 fun <T> SegmentedChoice(
@@ -456,7 +456,7 @@ fun <T> SegmentedChoice(
     }
 }
 
-/** 开关（同类应用 / iOS 样式）：开为品牌红轨道，关为浅灰轨道，滑块始终是白色大圆 */
+/** 开关：开为主色轨道，关为浅灰轨道，滑块始终是白色大圆 */
 @Composable
 fun AppSwitch(
     checked: Boolean,

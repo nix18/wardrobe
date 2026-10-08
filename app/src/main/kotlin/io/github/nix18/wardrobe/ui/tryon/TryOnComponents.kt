@@ -33,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.data.image.isAiGeneratedImage
 import io.github.nix18.wardrobe.data.image.thumbPathOf
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.ViewsProgress
+import io.github.nix18.wardrobe.ui.components.AiGeneratedMark
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -46,6 +48,7 @@ import java.io.File
 /**
  * 生成的图片：优先显示缩略图，缩略图还没生成（如刚同步下来）时显示原图。
  * 检查文件是否存在属于磁盘操作，放在 IO 线程，不在组合（主线程）中进行。
+ * [aiGenerated] 时右下角显示“AI生成”标识（默认按文件名判断，用户上传的照片不显示）。
  */
 @Composable
 fun GeneratedImage(
@@ -54,6 +57,7 @@ fun GeneratedImage(
     thumbnail: Boolean = true,
     contentScale: ContentScale = ContentScale.Crop,
     contentDescription: String? = null,
+    aiGenerated: Boolean = isAiGeneratedImage(path),
 ) {
     val context = LocalContext.current
     val shown by produceState<String?>(initialValue = null, path, thumbnail) {
@@ -63,7 +67,10 @@ fun GeneratedImage(
             withContext(Dispatchers.IO) { thumb.takeIf { File(context.filesDir, it).isFile } } ?: p
         }
     }
-    LocalImage(relativePath = shown, contentDescription = contentDescription, modifier = modifier, contentScale = contentScale)
+    Box(modifier) {
+        LocalImage(relativePath = shown, contentDescription = contentDescription, modifier = Modifier.matchParentSize(), contentScale = contentScale)
+        if (aiGenerated && path != null) AiGeneratedMark()
+    }
 }
 
 @Composable

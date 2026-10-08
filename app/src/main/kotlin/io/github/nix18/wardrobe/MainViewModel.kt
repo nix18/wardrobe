@@ -10,13 +10,16 @@ import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.tasks.BatchImporter
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
-import javax.inject.Inject
+import io.github.nix18.wardrobe.ui.settings.PrivacyPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -37,6 +40,15 @@ class MainViewModel @Inject constructor(
 
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    /** 是否已同意当前版本的隐私政策；设置读出来之前为 null（此时不弹同意框，避免一闪而过） */
+    val privacyAccepted: StateFlow<Boolean?> = settingsRepository.settings
+        .map { it.privacyAcceptedVersion >= PrivacyPolicy.VERSION }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun acceptPrivacy() {
+        viewModelScope.launch { settingsRepository.setPrivacyAccepted(PrivacyPolicy.VERSION) }
+    }
 
     private val _sharedImages = MutableStateFlow<List<Uri>>(emptyList())
 
