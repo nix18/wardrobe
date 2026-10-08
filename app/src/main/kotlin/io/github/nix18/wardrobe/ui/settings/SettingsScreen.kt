@@ -81,12 +81,13 @@ import io.github.nix18.wardrobe.ui.navigation.RecognitionSettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.SyncSettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
+import io.github.nix18.wardrobe.ui.theme.extraColors
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class SettingsOverview(
     val settings: AppSettings = AppSettings(),

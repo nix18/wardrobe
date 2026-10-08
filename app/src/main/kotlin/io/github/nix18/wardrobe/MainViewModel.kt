@@ -23,7 +23,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val importer: BatchImporter,
     analysisTasks: AnalysisTaskRepository,
     tryOn: TryOnGenerator,
