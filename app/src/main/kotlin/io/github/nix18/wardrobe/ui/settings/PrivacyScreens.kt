@@ -126,12 +126,15 @@ fun PrivacyConsentDialog(onAgree: () -> Unit, onDisagree: () -> Unit) {
         dismissText = stringResource(R.string.privacy_consent_disagree),
         onDismiss = onDisagree,
     ) {
+        val intro = stringResource(R.string.privacy_consent_intro)
+        val before = stringResource(R.string.privacy_consent_read_before)
+        val after = stringResource(R.string.privacy_consent_read_after)
         val linkText = stringResource(R.string.privacy_policy_link)
         val linkColor = MaterialTheme.colorScheme.primary
         val text = buildAnnotatedString {
-            append(stringResource(R.string.privacy_consent_intro))
+            append(intro)
             append("\n\n")
-            append(stringResource(R.string.privacy_consent_read_before))
+            append(before)
             withLink(
                 LinkAnnotation.Clickable(
                     tag = "policy",
@@ -139,7 +142,7 @@ fun PrivacyConsentDialog(onAgree: () -> Unit, onDisagree: () -> Unit) {
                     linkInteractionListener = LinkInteractionListener { showPolicy = true },
                 ),
             ) { append(linkText) }
-            append(stringResource(R.string.privacy_consent_read_after))
+            append(after)
         }
         Text(
             text,
