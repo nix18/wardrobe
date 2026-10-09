@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taxonomy_add">添加%1$s</string>
+    <string name="taxonomy_name">名称</string>
+    <string name="taxonomy_note">备注（可选）</string>
+    <string name="taxonomy_garment_type">试穿版型</string>
+    <string name="taxonomy_garment_type_hint">该类别的衣物在 3D 试穿中用哪种版型模拟</string>
+    <string name="taxonomy_try_on_type">试穿：%1$s</string>
+    <string name="taxonomy_delete_title">删除“%1$s”？</string>
+    <string name="taxonomy_delete_message">使用该项的衣物会变为“未设置”，衣物本身不会被删除。</string>
+    <string name="taxonomy_hint_category">AI 识别时会从这些类别中挑选。类别同时决定 3D 试穿使用的版型。</string>
+    <string name="taxonomy_hint_style">AI 识别时会从这些风格中挑选 0~3 个。</string>
+    <string name="taxonomy_hint_location">记录衣物放在哪里，方便查找与整理。</string>
+</resources>

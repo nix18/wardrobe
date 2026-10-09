@@ -1,0 +1,530 @@
+package io.github.nix18.wardrobe.ui.settings
+
+import android.os.Build
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.model.SyncBackendType
+import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
+import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.repo.OutfitRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.data.settings.AppSettings
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.settings.ThemeMode
+import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
+import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
+import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.ui.components.ActionSheet
+import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppSwitch
+import io.github.nix18.wardrobe.ui.components.GroupDivider
+import io.github.nix18.wardrobe.ui.components.LocalImage
+import io.github.nix18.wardrobe.ui.components.SectionHeader
+import io.github.nix18.wardrobe.ui.components.SettingsGroup
+import io.github.nix18.wardrobe.ui.components.SettingsItem
+import io.github.nix18.wardrobe.ui.components.SheetAction
+import io.github.nix18.wardrobe.ui.navigation.AboutRoute
+import io.github.nix18.wardrobe.ui.navigation.AiLogRoute
+import io.github.nix18.wardrobe.ui.navigation.AiProvidersRoute
+import io.github.nix18.wardrobe.ui.navigation.BodyProfilesRoute
+import io.github.nix18.wardrobe.ui.navigation.PromptTemplatesRoute
+import io.github.nix18.wardrobe.ui.navigation.RecognitionSettingsRoute
+import io.github.nix18.wardrobe.ui.navigation.SyncSettingsRoute
+import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
+import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
+import io.github.nix18.wardrobe.ui.theme.extraColors
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SettingsOverview(
+    val settings: AppSettings = AppSettings(),
+    val providerCount: Int = 0,
+    val defaultProviderName: String? = null,
+    val categoryCount: Int = 0,
+    val styleCount: Int = 0,
+    val locationCount: Int = 0,
+    val bodyCount: Int = 0,
+    /** 后台任务数量（排队、进行中与失败的） */
+    val analysisTasks: Int = 0,
+    val imageTasks: Int = 0,
+    /** “我的”页顶部的统计 */
+    val garmentCount: Int = 0,
+    val favoriteCount: Int = 0,
+    val outfitCount: Int = 0,
+    /** 最近添加的几件衣物封面（“我的”页的衣橱概览） */
+    val recentCovers: List<String> = emptyList(),
+)
+
+private data class Extras(
+    val analysisTasks: Int,
+    val imageTasks: Int,
+    val garments: Int,
+    val favorites: Int,
+    val outfits: Int,
+    val covers: List<String>,
+)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    providers: AiProviderRepository,
+    taxonomy: TaxonomyRepository,
+    bodies: BodyProfileRepository,
+    analysisTasks: AnalysisTaskRepository,
+    tryOn: TryOnGenerator,
+    models: ModelImageGenerator,
+    garments: GarmentRepository,
+    outfits: OutfitRepository,
+) : ViewModel() {
+
+    private val extras = combine(
+        analysisTasks.tasks,
+        tryOn.jobs,
+        models.jobs,
+        garments.summaries,
+        outfits.outfits,
+    ) { analysis, tryOnJobs, modelJobs, garmentList, outfitList ->
+        Extras(
+            analysisTasks = analysis.size,
+            imageTasks = tryOnJobs.size + modelJobs.size,
+            garments = garmentList.size,
+            favorites = garmentList.count { it.favorite },
+            outfits = outfitList.size,
+            covers = garmentList.sortedByDescending { it.createdAt }.mapNotNull { it.thumbName }.take(4),
+        )
+    }
+
+    val state: StateFlow<SettingsOverview> = combine(
+        settingsRepository.settings,
+        providers.providers,
+        taxonomy.snapshot,
+        bodies.profiles,
+        extras,
+    ) { settings, providerList, snapshot, bodyList, extra ->
+        SettingsOverview(
+            settings = settings,
+            providerCount = providerList.size,
+            defaultProviderName = providerList.firstOrNull { it.id == settings.defaultProviderId }?.name
+                ?: providerList.firstOrNull()?.name,
+            categoryCount = snapshot.categories.size,
+            styleCount = snapshot.styles.size,
+            locationCount = snapshot.locations.size,
+            bodyCount = bodyList.size,
+            analysisTasks = extra.analysisTasks,
+            imageTasks = extra.imageTasks,
+            garmentCount = extra.garments,
+            favoriteCount = extra.favorites,
+            outfitCount = extra.outfits,
+            recentCovers = extra.covers,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsOverview())
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    onNavigate: (Any) -> Unit,
+    onOpenDrawer: () -> Unit,
+    onOpenDedupe: () -> Unit,
+    onOpenTryOn: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var themeDialog by remember { mutableStateOf(false) }
+
+    MeContent(
+        state = state,
+        actions = MeActions(
+            onNavigate = onNavigate,
+            onOpenDrawer = onOpenDrawer,
+            onOpenDedupe = onOpenDedupe,
+            onOpenTryOn = onOpenTryOn,
+            onTheme = { themeDialog = true },
+            onDynamicColor = viewModel::setDynamicColor,
+        ),
+    )
+
+    if (themeDialog) {
+        ActionSheet(
+            onDismissRequest = { themeDialog = false },
+            title = stringResource(R.string.settings_theme),
+            actions = ThemeMode.entries.map { mode ->
+                SheetAction(mode.label, { viewModel.setThemeMode(mode) }, selected = state.settings.themeMode == mode)
+            },
+        )
+    }
+}
+
+/** “我的”页的操作；默认空实现便于截图测试 */
+internal class MeActions(
+    val onNavigate: (Any) -> Unit = {},
+    val onOpenDrawer: () -> Unit = {},
+    val onOpenDedupe: () -> Unit = {},
+    val onOpenTryOn: () -> Unit = {},
+    val onTheme: () -> Unit = {},
+    val onDynamicColor: (Boolean) -> Unit = {},
+)
+
+/**
+ * “我的”页面：顶栏是菜单与标题；下面是衣橱概览卡片（名称与同步状态、数量统计、最近添加）、
+ * 常用入口四宫格，再往下是设置分组。与 ViewModel 分离，便于截图测试。
+ */
+@Composable
+internal fun MeContent(state: SettingsOverview, actions: MeActions) {
+    val onNavigate = actions.onNavigate
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { MeTopBar(actions.onOpenDrawer) },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            OverviewCard(state, onOpenSync = { onNavigate(SyncSettingsRoute) })
+            Spacer(Modifier.height(12.dp))
+            Shortcuts(state, actions)
+            SectionHeader(stringResource(R.string.settings_section_ai))
+            SettingsGroup {
+                SettingsItem(
+                    title = stringResource(R.string.settings_ai_providers),
+                    subtitle = if (state.providerCount == 0) stringResource(R.string.settings_ai_providers_empty)
+                    else stringResource(R.string.settings_ai_providers_summary, state.providerCount, state.defaultProviderName ?: ""),
+                    icon = R.drawable.ic_ai,
+                    onClick = { onNavigate(AiProvidersRoute) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_prompts),
+                    subtitle = stringResource(R.string.settings_prompts_summary),
+                    icon = R.drawable.ic_edit_note,
+                    onClick = { onNavigate(PromptTemplatesRoute) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_recognition),
+                    subtitle = stringResource(R.string.settings_recognition_summary),
+                    icon = R.drawable.ic_tune,
+                    onClick = { onNavigate(RecognitionSettingsRoute) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_ai_log),
+                    subtitle = stringResource(R.string.settings_ai_log_summary),
+                    icon = R.drawable.ic_description,
+                    onClick = { onNavigate(AiLogRoute) },
+                )
+            }
+
+            SectionHeader(stringResource(R.string.settings_section_wardrobe))
+            SettingsGroup {
+                SettingsItem(
+                    title = stringResource(R.string.settings_categories),
+                    subtitle = stringResource(R.string.settings_count, state.categoryCount),
+                    icon = R.drawable.ic_cat_top,
+                    onClick = { onNavigate(TaxonomyRoute(TaxonomyKind.CATEGORY.name)) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_styles),
+                    subtitle = stringResource(R.string.settings_count, state.styleCount),
+                    icon = R.drawable.ic_palette,
+                    onClick = { onNavigate(TaxonomyRoute(TaxonomyKind.STYLE.name)) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_locations),
+                    subtitle = stringResource(R.string.settings_count, state.locationCount),
+                    icon = R.drawable.ic_wardrobe,
+                    onClick = { onNavigate(TaxonomyRoute(TaxonomyKind.LOCATION.name)) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_bodies),
+                    subtitle = stringResource(R.string.settings_count, state.bodyCount),
+                    icon = R.drawable.ic_mannequin,
+                    onClick = { onNavigate(BodyProfilesRoute) },
+                )
+            }
+
+            SectionHeader(stringResource(R.string.settings_section_data))
+            SettingsGroup {
+                SettingsItem(
+                    title = stringResource(R.string.settings_sync),
+                    subtitle = when (state.settings.sync.type) {
+                        SyncBackendType.NONE -> stringResource(R.string.settings_sync_off)
+                        else -> state.settings.sync.type.label + when {
+                            !state.settings.sync.isReady -> " · " + stringResource(R.string.settings_sync_not_signed_in)
+                            else -> state.settings.lastSyncMessage?.let { " · $it" }.orEmpty()
+                        }
+                    },
+                    icon = R.drawable.ic_cloud,
+                    onClick = { onNavigate(SyncSettingsRoute) },
+                )
+            }
+
+            SectionHeader(stringResource(R.string.settings_section_appearance))
+            SettingsGroup {
+                SettingsItem(
+                    title = stringResource(R.string.settings_theme),
+                    value = state.settings.themeMode.label,
+                    icon = R.drawable.ic_dark_mode,
+                    onClick = actions.onTheme,
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    GroupDivider()
+                    SettingsItem(
+                        title = stringResource(R.string.settings_dynamic_color),
+                        subtitle = stringResource(R.string.settings_dynamic_color_summary),
+                        icon = R.drawable.ic_palette,
+                        onClick = { actions.onDynamicColor(!state.settings.dynamicColor) },
+                        trailing = {
+                            AppSwitch(checked = state.settings.dynamicColor, onCheckedChange = actions.onDynamicColor)
+                        },
+                    )
+                }
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.settings_about),
+                    icon = R.drawable.ic_info,
+                    onClick = { onNavigate(AboutRoute) },
+                )
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun MeTopBar(onOpenDrawer: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onOpenDrawer) {
+                AppIcon(R.drawable.ic_menu, stringResource(R.string.nav_menu))
+            }
+            Text(
+                stringResource(R.string.nav_me),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+            )
+        }
+    }
+}
+
+/** 衣橱概览：标志、名称与同步状态（点击进入云同步），四项数量统计，最近添加的衣物 */
+@Composable
+private fun OverviewCard(state: SettingsOverview, onOpenSync: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.extraColors.card,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onOpenSync)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(2.dp))
+                    val sync = state.settings.sync
+                    Text(
+                        when {
+                            sync.type == SyncBackendType.NONE -> stringResource(R.string.me_sync_off)
+                            !sync.isReady -> sync.type.label + " · " + stringResource(R.string.settings_sync_not_signed_in)
+                            else -> sync.type.label + (state.settings.lastSyncMessage?.let { " · $it" }.orEmpty())
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp)
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+                Stat(state.garmentCount, stringResource(R.string.me_stat_garments), Modifier.weight(1f))
+                Stat(state.favoriteCount, stringResource(R.string.me_stat_favorites), Modifier.weight(1f))
+                Stat(state.outfitCount, stringResource(R.string.me_stat_outfits), Modifier.weight(1f))
+                Stat(state.bodyCount, stringResource(R.string.me_stat_models), Modifier.weight(1f))
+            }
+            if (state.recentCovers.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.me_recent),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // 固定四格，不足时留空，缩略图大小保持一致
+                    repeat(4) { i ->
+                        val cover = state.recentCovers.getOrNull(i)
+                        if (cover != null) {
+                            LocalImage(cover, null, Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.small))
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {
+    Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** 常用入口四宫格：后台任务、模特、试穿记录、以图查重 */
+@Composable
+private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
+    val tasks = state.analysisTasks + state.imageTasks
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.extraColors.card,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp)) {
+            Shortcut(
+                icon = R.drawable.ic_checklist,
+                title = stringResource(R.string.tasks_title),
+                subtitle = if (tasks > 0) stringResource(R.string.me_quick_tasks_running, tasks) else stringResource(R.string.me_quick_tasks_none),
+                onClick = { actions.onNavigate(TaskCenterRoute()) },
+                modifier = Modifier.weight(1f),
+            )
+            Shortcut(
+                icon = R.drawable.ic_mannequin,
+                title = stringResource(R.string.settings_bodies),
+                subtitle = if (state.bodyCount > 0) stringResource(R.string.me_quick_models, state.bodyCount) else stringResource(R.string.me_quick_models_none),
+                onClick = { actions.onNavigate(BodyProfilesRoute) },
+                modifier = Modifier.weight(1f),
+            )
+            Shortcut(
+                icon = R.drawable.ic_sparkle,
+                title = stringResource(R.string.tryon_history),
+                subtitle = if (state.outfitCount > 0) stringResource(R.string.me_quick_outfits, state.outfitCount) else stringResource(R.string.me_quick_outfits_none),
+                onClick = actions.onOpenTryOn,
+                modifier = Modifier.weight(1f),
+            )
+            Shortcut(
+                icon = R.drawable.ic_scan,
+                title = stringResource(R.string.search_tab_image),
+                subtitle = stringResource(R.string.me_quick_dedupe),
+                onClick = actions.onOpenDedupe,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Shortcut(
+    @DrawableRes icon: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 22.dp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(1.dp))
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

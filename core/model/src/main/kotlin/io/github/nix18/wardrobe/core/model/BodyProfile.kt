@@ -1,0 +1,70 @@
+package io.github.nix18.wardrobe.core.model
+
+import kotlinx.serialization.Serializable
+
+enum class BodyGender(val label: String) { FEMALE("女"), MALE("男"), NEUTRAL("中性") }
+
+/**
+ * 模特：身材参数（单位：cm / kg）+ AI 试穿用的底图（正面 / 侧面 / 背面全身照）。
+ * 身材参数用于生成模特形象时描述体型；三围之外的肩宽、腿长可以留默认值，由 BodyEstimator 根据身高体重推算。
+ * 底图为应用私有目录下的相对路径（images/xxx.jpg），同步时作为 blob 传输。
+ */
+@Serializable
+data class BodyProfile(
+    override val id: String,
+    val name: String,
+    val gender: BodyGender = BodyGender.FEMALE,
+    val heightCm: Float,
+    val weightKg: Float,
+    val bustCm: Float,
+    val waistCm: Float,
+    val hipCm: Float,
+    val shoulderCm: Float,
+    val inseamCm: Float,
+    /** ARGB 肤色（旧版 3D 人台使用，保留字段以兼容已有数据与同步） */
+    val skinColor: Long = DEFAULT_SKIN,
+    val isDefault: Boolean = false,
+    /** 外貌描述（年龄、发型、肤色等），用于 AI 生成模特形象 */
+    val appearance: String = "",
+    /** 用户上传的原始照片（预处理前），用于重新预处理 */
+    val sourceImage: String? = null,
+    val frontImage: String? = null,
+    val sideImage: String? = null,
+    val backImage: String? = null,
+    val createdAt: Long,
+    override val updatedAt: Long,
+    override val deletedAt: Long? = null,
+) : SyncEntity {
+    val bmi: Float get() = weightKg / ((heightCm / 100f) * (heightCm / 100f))
+
+    fun image(view: TryOnView): String? = when (view) {
+        TryOnView.FRONT -> frontImage
+        TryOnView.SIDE -> sideImage
+        TryOnView.BACK -> backImage
+    }
+
+    fun withImage(view: TryOnView, path: String?): BodyProfile = when (view) {
+        TryOnView.FRONT -> copy(frontImage = path)
+        TryOnView.SIDE -> copy(sideImage = path)
+        TryOnView.BACK -> copy(backImage = path)
+    }
+
+    /** 本模特引用的全部图片文件 */
+    val imageFiles: List<String> get() = listOfNotNull(sourceImage, frontImage, sideImage, backImage)
+
+    companion object {
+        const val DEFAULT_SKIN: Long = 0xFFE9CDB8
+    }
+}
+
+/** 身体尺寸（不含身份信息），推荐算法的输出 */
+@Serializable
+data class BodyMeasurements(
+    val heightCm: Float,
+    val weightKg: Float,
+    val bustCm: Float,
+    val waistCm: Float,
+    val hipCm: Float,
+    val shoulderCm: Float,
+    val inseamCm: Float,
+)

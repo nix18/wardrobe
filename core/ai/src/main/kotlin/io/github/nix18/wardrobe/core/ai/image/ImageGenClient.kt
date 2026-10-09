@@ -1,0 +1,139 @@
+package io.github.nix18.wardrobe.core.ai.image
+
+import io.github.nix18.wardrobe.core.ai.AiClient
+import io.github.nix18.wardrobe.core.ai.AiException
+import io.github.nix18.wardrobe.core.ai.AiLogger
+import io.github.nix18.wardrobe.core.ai.EndpointResolver
+import io.github.nix18.wardrobe.core.ai.ErrorMessages
+import io.github.nix18.wardrobe.core.ai.LenientJson
+import io.github.nix18.wardrobe.core.ai.RequestLimiter
+import io.github.nix18.wardrobe.core.ai.RetryPolicy
+import io.github.nix18.wardrobe.core.ai.applyAuthHeaders
+import io.github.nix18.wardrobe.core.ai.await
+import io.github.nix18.wardrobe.core.ai.fetchText
+import io.github.nix18.wardrobe.core.ai.toAiException
+import io.github.nix18.wardrobe.core.ai.withRetries
+import io.github.nix18.wardrobe.core.model.AiProviderConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+
+/**
+ * 图像生成客户端：同一套调用支持方舟 Seedream、OpenAI Images、Gemini、阿里云百炼、Chat 输出图片五种接口。
+ *
+ * - 返回的图片统一下载/解码为字节，调用方不需要关心是 base64 还是临时链接；
+ * - 生图通常需要几十秒，超时时间至少按 [MIN_TIMEOUT_SECONDS] 计算；
+ * - 按服务设置限制并发（[RequestLimiter]）与失败重试（[RetryPolicy]）；超时默认不重试，因为服务端可能已经生成并计费。
+ */
+class ImageGenClient(
+    private val config: AiProviderConfig,
+    httpClient: OkHttpClient,
+    private val logger: AiLogger = AiLogger.NONE,
+    private val limiter: RequestLimiter = RequestLimiter.Shared,
+) {
+    private val timeoutSeconds = config.timeoutSeconds.coerceAtLeast(MIN_TIMEOUT_SECONDS).toLong()
+
+    private val http: OkHttpClient = httpClient.newBuilder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(timeoutSeconds, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .callTimeout(timeoutSeconds + 60, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun generate(request: ImageGenRequest): ImageGenResult {
+        val adapter = validateConfig()
+        return config.withRetries(logger) { limiter.withPermit(config) { execute(adapter, request) } }
+    }
+
+    /** 模型列表（百炼没有统一的列表接口，会抛出 UNSUPPORTED） */
+    suspend fun listModels(): List<String> = AiClient(config, http, logger).listModels()
+
+    /**
+     * 整个请求（含读取响应体、解析 JSON、解码 base64、下载结果图）都放在 IO 线程：
+     * await() 恢复在调用方线程，生图响应有几 MB，在主线程读取会触发 NetworkOnMainThreadException。
+     */
+    private suspend fun execute(adapter: ImageFormatAdapter, request: ImageGenRequest): ImageGenResult = withContext(Dispatchers.IO) {
+        val url = EndpointResolver.imageEndpoint(config.baseUrl, config.apiFormat, config.model, request.images.isNotEmpty())
+        val httpRequest = Request.Builder()
+            .url(url)
+            .post(adapter.buildBody(config, request))
+            .applyAuthHeaders(config)
+            .build()
+        logger.log("POST $url model=${config.model} 参考图 ${request.images.size} 张，超时 $timeoutSeconds 秒")
+        val start = System.nanoTime()
+        val text = send(httpRequest)
+        val root = parseRoot(text)
+        val parsed = adapter.parse(root)
+        if (parsed.refs.isEmpty()) {
+            val reason = parsed.failure
+                ?: parsed.text?.let { "模型没有生成图片，只返回了文字：${it.take(200)}" }
+                ?: "响应中没有图片"
+            throw AiException(AiException.Kind.EMPTY_RESPONSE, reason, responseBody = text.take(2000))
+        }
+        val images = parsed.refs.map { resolve(it) }
+        val latency = (System.nanoTime() - start) / 1_000_000
+        logger.log("完成 ${latency}ms，得到 ${images.size} 张图片")
+        ImageGenResult(images, parsed.text, latency)
+    }
+
+    private suspend fun resolve(ref: ImageRef): GeneratedImage = when (ref) {
+        is ImageRef.Inline -> {
+            val bytes = try {
+                Base64.getMimeDecoder().decode(ref.base64)
+            } catch (e: IllegalArgumentException) {
+                throw AiException(AiException.Kind.PARSE, "返回的图片数据不是合法的 base64", cause = e)
+            }
+            GeneratedImage(bytes, ref.mimeType ?: sniffImageMime(bytes))
+        }
+        is ImageRef.Remote -> {
+            // 结果链接自带签名，不附加鉴权头；读取图片时的超时、断线同样按服务设置重试
+            val bytes = try {
+                http.newCall(Request.Builder().url(ref.url).get().build()).await().use {
+                    if (!it.isSuccessful) throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败（HTTP ${it.code}）", httpStatus = it.code)
+                    it.body.bytes()
+                }
+            } catch (e: IOException) {
+                throw e.toAiException("下载生成的图片失败：")
+            }
+            GeneratedImage(bytes, sniffImageMime(bytes))
+        }
+    }
+
+    private suspend fun send(request: Request): String = http.fetchText(request)
+
+    private fun parseRoot(text: String): JsonObject {
+        val root = try {
+            LenientJson.parseToJsonElement(text).jsonObject
+        } catch (e: Exception) {
+            throw AiException(AiException.Kind.PARSE, "响应不是合法的 JSON：${text.take(200)}", responseBody = text.take(2000), cause = e)
+        }
+        // 部分服务以 HTTP 200 返回错误体（中转的上游超时也常这样返回）
+        val hasResult = listOf("data", "candidates", "output", "choices").any { root[it] != null && root[it] != JsonNull }
+        if (!hasResult && (root["error"] != null && root["error"] != JsonNull)) {
+            val detail = ErrorMessages.extract(text)
+            val kind = if (AiException.mentionsTimeout(detail)) AiException.Kind.SERVER_TIMEOUT else AiException.Kind.BAD_REQUEST
+            throw AiException(kind, detail, responseBody = text.take(2000))
+        }
+        return root
+    }
+
+    private fun validateConfig(): ImageFormatAdapter {
+        EndpointResolver.validate(config.baseUrl)?.let { throw AiException(AiException.Kind.CONFIG, it) }
+        if (config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "请填写模型名")
+        return ImageFormatAdapter.of(config.apiFormat) ?: throw AiException(
+            AiException.Kind.CONFIG,
+            "“${config.name}”是对话服务，不能生成图片。请添加图像生成服务，并在“任务分配”中指定",
+        )
+    }
+
+    companion object {
+        const val MIN_TIMEOUT_SECONDS = 180
+    }
+}

@@ -1,0 +1,493 @@
+package io.github.nix18.wardrobe.ui.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.EmptyState
+import io.github.nix18.wardrobe.ui.components.GarmentCard
+import io.github.nix18.wardrobe.ui.components.LocalImage
+import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.PillSearchField
+import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.TextTabs
+import io.github.nix18.wardrobe.ui.components.rememberImagePickers
+import io.github.nix18.wardrobe.ui.garment.DuplicateCandidateUi
+import io.github.nix18.wardrobe.ui.theme.extraColors
+import kotlin.math.roundToInt
+
+@Composable
+fun SearchScreen(
+    onOpenGarment: (String) -> Unit,
+    onCreateFromImage: (uri: String, handoffKey: String?) -> Unit,
+    onOpenAiSettings: () -> Unit,
+    initialTab: Int = 0,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                TextTabs(
+                    titles = listOf(stringResource(R.string.search_tab_tags), stringResource(R.string.search_tab_image)),
+                    selected = tab,
+                    onSelect = { tab = it },
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().height(52.dp),
+                )
+            }
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            when (tab) {
+                0 -> TagSearchContent(onOpenGarment)
+                else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    DuplicateCheckContent(onOpenGarment, onCreateFromImage, onOpenAiSettings)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- 按标签搜索
+
+/** 搜索页常用标签展示的维度 */
+private val QUICK_DIMENSIONS = listOf(
+    TagDimension.CATEGORY, TagDimension.COLOR, TagDimension.SEASON, TagDimension.OCCASION,
+    TagDimension.STYLE, TagDimension.MATERIAL, TagDimension.PATTERN,
+)
+
+/** 搜索条件（白色区块）与结果（双列瀑布流卡片）放在同一个瀑布流里，一起滚动 */
+@Composable
+private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        state.message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() }
+    }
+    TagSearchBody(
+        state = state,
+        snackbar = snackbar,
+        actions = SearchActions(
+            onOpenGarment = onOpenGarment,
+            onText = viewModel::setText,
+            onInterpret = viewModel::interpretWithAi,
+            onClear = viewModel::clear,
+            onToggleTag = viewModel::toggleTag,
+            onToggleCategory = viewModel::toggleCategory,
+            onToggleStyle = viewModel::toggleStyle,
+            onToggleLocation = viewModel::toggleLocation,
+            onToggleFavorites = viewModel::toggleFavorites,
+        ),
+    )
+}
+
+/** 按标签搜索的操作；默认空实现便于预览与截图 */
+internal class SearchActions(
+    val onOpenGarment: (String) -> Unit = {},
+    val onText: (String) -> Unit = {},
+    val onInterpret: () -> Unit = {},
+    val onClear: () -> Unit = {},
+    val onToggleTag: (TagDimension, String) -> Unit = { _, _ -> },
+    val onToggleCategory: (String) -> Unit = {},
+    val onToggleStyle: (String) -> Unit = {},
+    val onToggleLocation: (String) -> Unit = {},
+    val onToggleFavorites: () -> Unit = {},
+)
+
+@Composable
+internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, actions: SearchActions) {
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "query", span = StaggeredGridItemSpan.FullLine) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .bleedHorizontally(8.dp)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                ) {
+                    PillSearchField(
+                        value = state.text,
+                        onValueChange = actions.onText,
+                        placeholder = stringResource(if (state.aiConfigured) R.string.search_hint_ai else R.string.search_hint),
+                        leading = { AppIcon(R.drawable.ic_search, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp) },
+                        trailing = {
+                            if (state.interpreting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            if (state.aiConfigured && state.text.isNotBlank() && !state.interpreting) {
+                                IconButton(onClick = actions.onInterpret) {
+                                    AppIcon(R.drawable.ic_sparkle, stringResource(R.string.search_ai_understand), tint = MaterialTheme.extraColors.brand, size = 20.dp)
+                                }
+                            }
+                            if (state.hasCriteria) {
+                                IconButton(onClick = actions.onClear) {
+                                    AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { if (state.aiConfigured) actions.onInterpret() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // 已选标签
+                    val selected = TagDimension.entries.flatMap { d -> state.tags[d].map { d to it } }
+                    if (selected.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            selected.forEach { (d, v) ->
+                                TagPill(
+                                    text = "${d.label}：$v",
+                                    selected = true,
+                                    onClick = { actions.onToggleTag(d, v) },
+                                    leading = { AppIcon(R.drawable.ic_close, null, size = 14.dp) },
+                                )
+                            }
+                        }
+                    }
+
+                    // 结构化筛选
+                    FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.name }, state.categoryIds, actions.onToggleCategory)
+                    FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.name }, state.styleIds, actions.onToggleStyle)
+                    FilterRow(stringResource(R.string.edit_location), state.taxonomy.locations.map { it.id to it.name }, state.locationIds, actions.onToggleLocation)
+                    Spacer(Modifier.height(10.dp))
+                    TagPill(
+                        text = stringResource(R.string.wardrobe_favorites_only),
+                        selected = state.favoritesOnly,
+                        onClick = actions.onToggleFavorites,
+                        leading = {
+                            AppIcon(
+                                if (state.favoritesOnly) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
+                                null,
+                                size = 14.dp,
+                            )
+                        },
+                    )
+                }
+            }
+
+            if (!state.searched) {
+                // 常用标签
+                item(key = "quick", span = StaggeredGridItemSpan.FullLine) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
+                    ) {
+                        Text(stringResource(R.string.search_quick_tags), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
+                        QUICK_DIMENSIONS.forEach { dimension ->
+                            val terms = state.vocabulary[dimension].orEmpty().map { it.value }.ifEmpty { dimension.examples.take(10) }
+                            if (terms.isNotEmpty()) {
+                                Text(
+                                    dimension.label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    terms.take(16).forEach { term ->
+                                        TagPill(
+                                            text = term,
+                                            selected = term in state.tags[dimension],
+                                            onClick = { actions.onToggleTag(dimension, term) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                item(key = "count", span = StaggeredGridItemSpan.FullLine) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 10.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.search_result_count, state.results.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (state.searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    }
+                }
+                if (state.results.isEmpty() && !state.searching) {
+                    item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
+                        EmptyState(
+                            icon = R.drawable.ic_search,
+                            title = stringResource(R.string.search_empty_title),
+                            message = stringResource(R.string.search_empty_message),
+                            modifier = Modifier.height(320.dp),
+                        )
+                    }
+                }
+                items(state.results, key = { it.garment.id }) { result ->
+                    val subtitle = if (result.matchedTerms.isNotEmpty()) {
+                        stringResource(R.string.search_matched, result.matchedTerms.joinToString("、"))
+                    } else {
+                        listOfNotNull(
+                            state.taxonomy.names(result.garment.categoryIds).joinToString("/").ifEmpty { null },
+                            state.taxonomy.name(result.garment.locationId),
+                        ).joinToString(" · ")
+                    }
+                    GarmentCard(
+                        garment = result.garment,
+                        subtitle = subtitle,
+                        onClick = { actions.onOpenGarment(result.garment.id) },
+                    )
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** 向左右各延伸 [amount]，抵消瀑布流的左右内边距，让顶部白色区块铺满整行 */
+private fun Modifier.bleedHorizontally(amount: Dp) = layout { measurable, constraints ->
+    val extra = (amount * 2).roundToPx()
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+@Composable
+private fun FilterRow(label: String, options: List<Pair<String, String>>, selected: Set<String>, onToggle: (String) -> Unit) {
+    if (options.isEmpty()) return
+    Text(
+        label,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (id, name) ->
+            TagPill(text = name, selected = id in selected, onClick = { onToggle(id) })
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- 以图查重
+
+@Composable
+private fun DuplicateCheckContent(
+    onOpenGarment: (String) -> Unit,
+    onCreateFromImage: (uri: String, handoffKey: String?) -> Unit,
+    onOpenAiSettings: () -> Unit,
+    viewModel: DuplicateCheckViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pickers = rememberImagePickers { uris -> uris.firstOrNull()?.let(viewModel::check) }
+
+    if (!state.aiConfigured) {
+        EmptyState(
+            icon = R.drawable.ic_image_search,
+            title = stringResource(R.string.dedupe_need_ai_title),
+            message = stringResource(R.string.dedupe_need_ai_message),
+        ) {
+            Button(onClick = onOpenAiSettings) { Text(stringResource(R.string.wardrobe_setup_ai)) }
+        }
+        return
+    }
+    val uri = state.imageUri
+    if (uri == null) {
+        EmptyState(
+            icon = R.drawable.ic_image_search,
+            title = stringResource(R.string.dedupe_intro_title),
+            message = stringResource(R.string.dedupe_intro_message),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = pickers.takePhoto) { Text(stringResource(R.string.action_take_photo)) }
+                OutlinedButton(onClick = pickers.pickSingle) { Text(stringResource(R.string.action_pick_photos)) }
+            }
+        }
+        return
+    }
+
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.Top) {
+                AsyncImage(
+                    model = uri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(108.dp, 144.dp).clip(MaterialTheme.shapes.medium),
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    state.steps.forEachIndexed { index, step ->
+                        StepRow(index + 1, step)
+                    }
+                }
+            }
+        }
+        state.error?.let { error ->
+            item {
+                NoticeCard(text = error, isError = true, icon = R.drawable.ic_error, action = {
+                    TextButton(onClick = { viewModel.check(uri) }) { Text(stringResource(R.string.action_retry)) }
+                })
+            }
+        }
+        if (state.finished) {
+            item {
+                val duplicates = state.duplicates
+                NoticeCard(
+                    text = if (duplicates.isNotEmpty()) {
+                        stringResource(R.string.dedupe_result_duplicate, duplicates.size)
+                    } else {
+                        stringResource(R.string.dedupe_result_unique)
+                    },
+                    icon = if (duplicates.isNotEmpty()) R.drawable.ic_warning else R.drawable.ic_done_all,
+                    isError = duplicates.isNotEmpty(),
+                )
+            }
+        }
+        items(state.candidates, key = { it.garmentId }) { candidate ->
+            CandidateCard(candidate, onClick = { onOpenGarment(candidate.garmentId) })
+        }
+        if (!state.running) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    if (state.finished && state.analysis != null) {
+                        Button(onClick = { onCreateFromImage(uri.toString(), viewModel.handoffAnalysis()) }) {
+                            Text(stringResource(R.string.dedupe_add_as_new))
+                        }
+                    }
+                    OutlinedButton(onClick = { viewModel.reset() }) { Text(stringResource(R.string.dedupe_check_another)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepRow(number: Int, step: DedupeStep) {
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            when (step.status) {
+                StepStatus.RUNNING -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                StepStatus.DONE -> AppIcon(R.drawable.ic_check, null, tint = MaterialTheme.colorScheme.primary, size = 20.dp)
+                StepStatus.FAILED -> AppIcon(R.drawable.ic_error, null, tint = MaterialTheme.colorScheme.error, size = 20.dp)
+                StepStatus.WAITING -> Text("$number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(step.title, style = MaterialTheme.typography.bodyMedium)
+            step.detail?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CandidateCard(candidate: DuplicateCandidateUi, onClick: () -> Unit) {
+    val verdict = candidate.verdict
+    val isSame = verdict?.same == true
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSame) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(Modifier.padding(12.dp)) {
+            LocalImage(candidate.thumbName, candidate.name, Modifier.size(72.dp, 96.dp).clip(MaterialTheme.shapes.small))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(candidate.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(
+                    buildString {
+                        append(stringResource(R.string.dedupe_tag_similarity, (candidate.tagScore * 100).roundToInt()))
+                        candidate.imageScore?.let { append("  ·  ").append(stringResource(R.string.dedupe_image_similarity, (it * 100).roundToInt())) }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                when {
+                    candidate.error != null -> Text(stringResource(R.string.dedupe_compare_failed, candidate.error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    verdict == null -> Text(stringResource(R.string.dedupe_not_compared), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    else -> {
+                        Text(
+                            if (verdict.same) stringResource(R.string.dedupe_same, (verdict.confidence * 100).roundToInt())
+                            else stringResource(R.string.dedupe_different, (verdict.confidence * 100).roundToInt()),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (verdict.same) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
+                        if (verdict.reason.isNotBlank()) Text(verdict.reason, style = MaterialTheme.typography.bodySmall)
+                        if (verdict.differences.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.dedupe_differences, verdict.differences.joinToString("、")),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

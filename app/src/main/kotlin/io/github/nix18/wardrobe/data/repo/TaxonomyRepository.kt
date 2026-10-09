@@ -1,0 +1,135 @@
+package io.github.nix18.wardrobe.data.repo
+
+import androidx.room.withTransaction
+import io.github.nix18.wardrobe.core.model.DefaultTaxonomy
+import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.Ids
+import io.github.nix18.wardrobe.core.model.TaxonomyItem
+import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.data.db.AppDatabase
+import io.github.nix18.wardrobe.data.db.GarmentDao
+import io.github.nix18.wardrobe.data.db.TaxonomyDao
+import io.github.nix18.wardrobe.data.db.allCategoryIds
+import io.github.nix18.wardrobe.data.db.toDomain
+import io.github.nix18.wardrobe.data.db.toEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** 名称查找表，方便界面与检索把 id 转成名称 */
+data class TaxonomySnapshot(val items: List<TaxonomyItem>) {
+    private val byId = items.associateBy { it.id }
+
+    fun of(kind: TaxonomyKind): List<TaxonomyItem> = items.filter { it.kind == kind }.sortedBy { it.sortOrder }
+    fun name(id: String?): String? = id?.let { byId[it]?.name }
+    fun item(id: String?): TaxonomyItem? = id?.let { byId[it] }
+    fun names(ids: List<String>): List<String> = ids.mapNotNull { byId[it]?.name }
+    fun findByName(kind: TaxonomyKind, name: String?): TaxonomyItem? =
+        name?.let { n -> of(kind).firstOrNull { it.name == n.trim() } }
+
+    /** 多个类别中第一个指定了试穿版型的（如“上衣 + 衬衫”都是上装，取先选的那个） */
+    fun garmentTypeOf(categoryIds: List<String>): GarmentType? =
+        categoryIds.mapNotNull { item(it)?.garmentType }.firstOrNull { it != GarmentType.NONE }
+
+    val categories: List<TaxonomyItem> get() = of(TaxonomyKind.CATEGORY)
+    val styles: List<TaxonomyItem> get() = of(TaxonomyKind.STYLE)
+    val locations: List<TaxonomyItem> get() = of(TaxonomyKind.LOCATION)
+}
+
+@Singleton
+class TaxonomyRepository @Inject constructor(
+    private val db: AppDatabase,
+    private val dao: TaxonomyDao,
+    private val garmentDao: GarmentDao,
+) {
+    val snapshot: Flow<TaxonomySnapshot> = dao.observeAll().map { list -> TaxonomySnapshot(list.map { it.toDomain() }) }
+
+    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** 名称变化/删除后发出，用于触发向量索引的增量更新 */
+    val changes: SharedFlow<Unit> = _changes
+
+    suspend fun current(): TaxonomySnapshot = TaxonomySnapshot(dao.getAll().map { it.toDomain() })
+
+    suspend fun add(kind: TaxonomyKind, name: String, garmentType: GarmentType = GarmentType.NONE, note: String = ""): TaxonomyItem {
+        val now = System.currentTimeMillis()
+        val item = TaxonomyItem(
+            id = Ids.newId(),
+            kind = kind,
+            name = name.trim(),
+            note = note.trim(),
+            garmentType = garmentType,
+            sortOrder = dao.maxSortOrder(kind) + 1,
+            createdAt = now,
+            updatedAt = now,
+        )
+        dao.upsert(item.toEntity())
+        return item
+    }
+
+    suspend fun update(item: TaxonomyItem) {
+        dao.upsert(item.copy(name = item.name.trim(), note = item.note.trim(), updatedAt = System.currentTimeMillis()).toEntity())
+        _changes.tryEmit(Unit)
+    }
+
+    /** 软删除，并清除衣物上的引用 */
+    suspend fun delete(item: TaxonomyItem) {
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            dao.softDelete(item.id, now)
+            when (item.kind) {
+                TaxonomyKind.CATEGORY -> {
+                    val affected = garmentDao.withCategory(item.id).filter { item.id in it.allCategoryIds }
+                    garmentDao.upsertAll(
+                        affected.map {
+                            val remaining = it.allCategoryIds - item.id
+                            it.copy(categoryId = remaining.firstOrNull(), categoryIds = remaining, updatedAt = now)
+                        },
+                    )
+                }
+                TaxonomyKind.LOCATION -> garmentDao.clearLocation(item.id, now)
+                TaxonomyKind.STYLE -> {
+                    val affected = garmentDao.withStyle(item.id).filter { item.id in it.styleIds }
+                    garmentDao.upsertAll(affected.map { it.copy(styleIds = it.styleIds - item.id, updatedAt = now) })
+                }
+            }
+        }
+        _changes.tryEmit(Unit)
+    }
+
+    /** 上移 / 下移（与相邻项交换顺序） */
+    suspend fun move(item: TaxonomyItem, offset: Int) {
+        val list = current().of(item.kind)
+        val index = list.indexOfFirst { it.id == item.id }
+        val target = index + offset
+        if (index < 0 || target !in list.indices) return
+        val now = System.currentTimeMillis()
+        val reordered = list.toMutableList().apply { add(target, removeAt(index)) }
+        db.withTransaction {
+            reordered.forEachIndexed { i, it ->
+                if (it.sortOrder != i) dao.upsert(it.copy(sortOrder = i, updatedAt = now).toEntity())
+            }
+        }
+    }
+
+    suspend fun seedDefaultsIfEmpty() {
+        if (dao.countAll() == 0) {
+            dao.upsertAll(DefaultTaxonomy.all(System.currentTimeMillis()).map { it.toEntity() })
+            return
+        }
+        // 已有数据：补上后续版本新增的默认项（用户删过或已有同名项的不补）
+        val active = dao.getAll()
+        val missing = DefaultTaxonomy.addedLater(System.currentTimeMillis()).filter { item ->
+            dao.get(item.id) == null && active.none { it.kind == item.kind && it.name == item.name }
+        }
+        if (missing.isEmpty()) return
+        val next = missing.groupBy { it.kind }.flatMap { (kind, items) ->
+            val start = dao.maxSortOrder(kind) + 1
+            items.mapIndexed { i, item -> item.copy(sortOrder = start + i) }
+        }
+        dao.upsertAll(next.map { it.toEntity() })
+    }
+}

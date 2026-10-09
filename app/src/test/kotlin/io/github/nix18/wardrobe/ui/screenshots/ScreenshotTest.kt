@@ -1,0 +1,546 @@
+package io.github.nix18.wardrobe.ui.screenshots
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import io.github.nix18.wardrobe.core.domain.PosePresets
+import io.github.nix18.wardrobe.core.model.AnalysisStatus
+import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentImage
+import io.github.nix18.wardrobe.core.model.GarmentSummary
+import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TaxonomyItem
+import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.search.SearchResult
+import io.github.nix18.wardrobe.data.settings.ThemeMode
+import io.github.nix18.wardrobe.ui.AddGarmentOptions
+import io.github.nix18.wardrobe.ui.BottomBar
+import io.github.nix18.wardrobe.ui.DrawerContent
+import io.github.nix18.wardrobe.ui.TopLevelDestination
+import io.github.nix18.wardrobe.ui.components.ActionSheetContent
+import io.github.nix18.wardrobe.ui.components.AppDialogContent
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.BottomActionBar
+import io.github.nix18.wardrobe.ui.components.FormBlock
+import io.github.nix18.wardrobe.ui.components.FormCard
+import io.github.nix18.wardrobe.ui.components.FormSwitchRow
+import io.github.nix18.wardrobe.ui.components.FormValueRow
+import io.github.nix18.wardrobe.ui.components.SegmentedChoice
+import io.github.nix18.wardrobe.ui.components.SelectField
+import io.github.nix18.wardrobe.ui.components.SheetAction
+import io.github.nix18.wardrobe.ui.components.SheetTitle
+import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.TextTabs
+import io.github.nix18.wardrobe.ui.garment.DetailBottomBar
+import io.github.nix18.wardrobe.ui.garment.GarmentDetailContent
+import io.github.nix18.wardrobe.ui.search.SearchActions
+import io.github.nix18.wardrobe.ui.search.SearchUiState
+import io.github.nix18.wardrobe.ui.search.TagSearchBody
+import io.github.nix18.wardrobe.ui.settings.MeActions
+import io.github.nix18.wardrobe.ui.settings.MeContent
+import io.github.nix18.wardrobe.ui.settings.SettingsOverview
+import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
+import io.github.nix18.wardrobe.ui.tryon.TryOnActions
+import io.github.nix18.wardrobe.ui.tryon.TryOnContent
+import io.github.nix18.wardrobe.ui.tryon.TryOnUiState
+import io.github.nix18.wardrobe.ui.tryon.WearableGarment
+import io.github.nix18.wardrobe.ui.wardrobe.WardrobeActions
+import io.github.nix18.wardrobe.ui.wardrobe.WardrobeContent
+import io.github.nix18.wardrobe.ui.wardrobe.WardrobeFilters
+import io.github.nix18.wardrobe.ui.wardrobe.WardrobeUiState
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * 主要界面的截图（用示例数据渲染真实的 Compose 界面），用于检查设计改动。
+ * 只在 -Pscreenshots 时运行：./gradlew :app:testDebugUnitTest -Pscreenshots，输出到 app/build/screens。
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "zh-rCN-w390dp-h844dp-xhdpi", application = Application::class)
+class ScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val outDir = File(System.getProperty("screenshotDir") ?: "build/screens").apply { mkdirs() }
+
+    /** 示例图片：test/resources/screens 下的 jpg 复制到应用私有目录的 thumbs 文件夹，界面按相对路径读取 */
+    private val sizes = mutableMapOf<String, Pair<Int, Int>>()
+
+    @Before
+    fun copyImages() {
+        val dir = File(context.filesDir, "thumbs").apply { mkdirs() }
+        listOf("tee", "dress", "sneaker", "jeans", "coat", "hat", "shirt", "bag", "look1", "look2", "look3").forEach { name ->
+            val bytes = javaClass.getResourceAsStream("/screens/$name.jpg")!!.use { it.readBytes() }
+            File(dir, "$name.jpg").writeBytes(bytes)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            sizes[name] = options.outWidth to options.outHeight
+        }
+    }
+
+    @Test
+    fun wardrobeLight() = shoot("wardrobe-light", ThemeMode.LIGHT) { WardrobeHome() }
+
+    @Test
+    fun wardrobeDark() = shoot("wardrobe-dark", ThemeMode.DARK) { WardrobeHome() }
+
+    @Test
+    fun garmentDetail() = shoot("garment-detail", ThemeMode.LIGHT) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
+            topBar = { SubPageTopBar("", onBack = {}) },
+            bottomBar = { DetailBottomBar(favorite = true, onEdit = {}, onToggleFavorite = {}, onTryOn = {}) },
+        ) { padding ->
+            GarmentDetailContent(garment = sampleGarment(), taxonomy = taxonomy, modifier = Modifier.padding(padding))
+        }
+    }
+
+    /** 动态取色：整套界面（含品牌色、卡片、底栏）跟随壁纸配色 */
+    @Test
+    fun wardrobeDynamic() = shoot("wardrobe-dynamic", ThemeMode.LIGHT, dynamic = true) { WardrobeHome() }
+
+    @Test
+    fun formDynamic() = shoot("form-dynamic", ThemeMode.LIGHT, dynamic = true) { SampleForm() }
+
+    @Test
+    fun me() = shoot("me", ThemeMode.LIGHT) { MeHome() }
+
+    @Test
+    fun meDark() = shoot("me-dark", ThemeMode.DARK) { MeHome() }
+
+    @Test
+    fun drawer() = shoot("drawer", ThemeMode.LIGHT) { DrawerOverHome() }
+
+    @Test
+    fun drawerDark() = shoot("drawer-dark", ThemeMode.DARK) { DrawerOverHome() }
+
+    @Test
+    fun addSheet() = shoot("add-sheet", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            WardrobeHome()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                Column {
+                    SheetTitle("添加衣物", onClose = {})
+                    AddGarmentOptions(onCamera = {}, onGallery = {}, onBatch = {})
+                }
+            }
+        }
+    }
+
+    /** 二级页面的表单样式（与模特编辑页相同的组件） */
+    @Test
+    fun form() = shoot("form", ThemeMode.LIGHT) { SampleForm() }
+
+    @Test
+    fun formDark() = shoot("form-dark", ThemeMode.DARK) { SampleForm() }
+
+    @Test
+    fun dialog() = shoot("dialog", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            SampleForm()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.padding(horizontal = 40.dp)) {
+                    AppDialogContent(
+                        title = "删除这件衣物？",
+                        message = "照片和标签会一起删除，此操作无法撤销。",
+                        confirmText = "删除",
+                        onConfirm = {},
+                        confirmEnabled = true,
+                        dismissText = "取消",
+                        onDismiss = {},
+                        content = null,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun actionSheet() = shoot("action-sheet", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            SampleForm()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                ActionSheetContent(
+                    title = "主题",
+                    actions = listOf(
+                        SheetAction("跟随系统", {}, selected = true),
+                        SheetAction("浅色", {}),
+                        SheetAction("深色", {}),
+                    ),
+                    onDismissRequest = {},
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun SampleForm() {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = { SubPageTopBar("编辑模特", onBack = {}) { TextButton(onClick = {}) { Text("保存") } } },
+            bottomBar = { BottomActionBar("添加模特", onClick = {}) },
+        ) { padding ->
+            Column(
+                Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormCard(title = "基本信息") {
+                    AppTextField(value = "我", onValueChange = {}, label = { Text("名称") }, singleLine = true)
+                    FormBlock(label = "性别") {
+                        SegmentedChoice(listOf("女", "男"), "女", { it }, {})
+                    }
+                    AppTextField(
+                        value = "",
+                        onValueChange = {},
+                        label = { Text("外貌描述") },
+                        placeholder = { Text("25 岁左右的亚洲女性，黑色长发，自然妆容") },
+                        minLines = 2,
+                    )
+                    AppTextField(value = "165", onValueChange = {}, label = { Text("身高") }, suffix = { Text("cm") }, singleLine = true)
+                    AppTextField(
+                        value = "300",
+                        onValueChange = {},
+                        label = { Text("体重") },
+                        suffix = { Text("kg") },
+                        isError = true,
+                        supportingText = { Text("请输入 25～250 之间的数字") },
+                        singleLine = true,
+                    )
+                    SelectField("尺码", "M", listOf("S", "M", "L"), { it }, {})
+                }
+                FormCard(title = "云同步", footer = "开启后，衣物、标签与试穿结果会自动备份到云端。") {
+                    FormValueRow("同步方式", "谷歌云盘", onClick = {})
+                    FormValueRow("学校", null, placeholder = "选择学校", onClick = {})
+                    FormSwitchRow("自动同步", checked = true, onCheckedChange = {}, description = "数据变化后在后台同步")
+                    FormSwitchRow("仅 Wi-Fi", checked = false, onCheckedChange = {})
+                }
+                FormCard(title = "风格") {
+                    FormBlock {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("简约", "通勤", "复古", "街头").forEachIndexed { i, t -> TagPill(t, selected = i < 2, onClick = {}) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun MeHome() {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                BottomBar(TopLevelDestination.SETTINGS, onSelect = {}, onAdd = {}, badges = mapOf(TopLevelDestination.SETTINGS to 2))
+            },
+        ) { padding ->
+            Box(Modifier.padding(padding)) {
+                MeContent(
+                    state = SettingsOverview(
+                        providerCount = 2,
+                        defaultProviderName = "通义千问",
+                        categoryCount = 12,
+                        styleCount = 18,
+                        locationCount = 4,
+                        bodyCount = 3,
+                        analysisTasks = 2,
+                        garmentCount = 128,
+                        favoriteCount = 36,
+                        outfitCount = 12,
+                        recentCovers = listOf("thumbs/coat.jpg", "thumbs/dress.jpg", "thumbs/shirt.jpg", "thumbs/sneaker.jpg"),
+                    ),
+                    actions = MeActions(),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun DrawerOverHome() {
+        Box(Modifier.fillMaxSize()) {
+            WardrobeHome()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+                modifier = Modifier.width(300.dp).fillMaxHeight(),
+            ) {
+                DrawerContent(taskCount = 2, onEntry = {})
+            }
+        }
+    }
+
+    @Test
+    fun search() = shoot("search", ThemeMode.LIGHT) {
+        Scaffold(
+            topBar = {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    TextTabs(
+                        titles = listOf("按标签", "以图查重"),
+                        selected = 0,
+                        onSelect = {},
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                }
+            },
+            bottomBar = { BottomBar(TopLevelDestination.SEARCH, onSelect = {}, onAdd = {}) },
+        ) { padding ->
+            Box(Modifier.padding(padding)) {
+                TagSearchBody(
+                    state = SearchUiState(
+                        text = "秋冬通勤穿的外套",
+                        tags = GarmentTags(values = mapOf(TagDimension.SEASON.key to listOf("秋冬"), TagDimension.OCCASION.key to listOf("通勤"))),
+                        categoryIds = setOf("c4"),
+                        aiConfigured = true,
+                        searched = true,
+                        results = sampleSummaries().filter { it.id in setOf("5", "7", "4", "2") }
+                            .map { SearchResult(it, score = 1f, matchedTerms = emptyList()) },
+                        taxonomy = taxonomy,
+                    ),
+                    snackbar = remember { SnackbarHostState() },
+                    actions = SearchActions(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun tryOn() = shoot("try-on", ThemeMode.LIGHT) {
+        Scaffold(bottomBar = { BottomBar(TopLevelDestination.TRY_ON, onSelect = {}, onAdd = {}) }) { padding ->
+            Box(Modifier.padding(padding)) {
+                TryOnContent(
+                    state = TryOnUiState(
+                        loading = false,
+                        models = listOf(
+                            model("m1", "我", "thumbs/look1.jpg", default = true),
+                            model("m2", "妈妈", "thumbs/look3.jpg"),
+                            model("m3", "新模特", null),
+                        ),
+                        garments = listOf(
+                            WearableGarment("1", "白色纯棉圆领短袖 T 恤", "thumbs/tee.jpg", TryOnSlot.TOP),
+                            WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP),
+                            WearableGarment("5", "驼色双排扣羊毛大衣", "thumbs/coat.jpg", TryOnSlot.OUTER),
+                            WearableGarment("4", "深蓝直筒牛仔裤", "thumbs/jeans.jpg", TryOnSlot.BOTTOM),
+                        ),
+                        // 上装叠穿两件：T 恤在里、衬衫在外
+                        selection = mapOf(TryOnSlot.TOP to listOf("1", "7"), TryOnSlot.BOTTOM to listOf("4")),
+                        history = listOf(
+                            outfit("o1", "thumbs/look2.jpg"),
+                            outfit("o2", "thumbs/look1.jpg"),
+                            outfit("o3", "thumbs/look3.jpg"),
+                        ),
+                        poses = PosePresets.all,
+                    ),
+                    snackbar = remember { SnackbarHostState() },
+                    actions = TryOnActions(),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun WardrobeHome() {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = { BottomBar(TopLevelDestination.WARDROBE, onSelect = {}, onAdd = {}, badges = mapOf(TopLevelDestination.SETTINGS to 2)) },
+        ) { padding ->
+            Box(Modifier.padding(padding)) {
+                WardrobeContent(
+                    state = WardrobeUiState(
+                        loading = false,
+                        garments = sampleSummaries(),
+                        totalCount = 128,
+                        taxonomy = taxonomy,
+                        filters = WardrobeFilters(),
+                        pendingAnalysis = 3,
+                        aiConfigured = true,
+                    ),
+                    importProgress = null,
+                    failedAnalysis = 0,
+                    snackbar = remember { SnackbarHostState() },
+                    actions = WardrobeActions(),
+                )
+            }
+        }
+    }
+
+    private fun shoot(name: String, theme: ThemeMode, dynamic: Boolean = false, content: @Composable () -> Unit) {
+        compose.setContent { WardrobeTheme(themeMode = theme, dynamicColor = dynamic) { content() } }
+        // 等图片在后台解码完成
+        repeat(30) {
+            Thread.sleep(50)
+            compose.waitForIdle()
+        }
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(outDir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    // ------------------------------------------------------------------ 示例数据
+
+    private val now = 1_759_000_000_000L
+
+    private fun item(id: String, kind: TaxonomyKind, name: String, order: Int) =
+        TaxonomyItem(id = id, kind = kind, name = name, sortOrder = order, createdAt = now, updatedAt = now)
+
+    private val taxonomy = TaxonomySnapshot(
+        listOf("上衣", "衬衫", "裤装", "连衣裙", "外套", "鞋", "包", "配饰").mapIndexed { i, n -> item("c$i", TaxonomyKind.CATEGORY, n, i) } +
+            listOf("简约", "通勤", "复古").mapIndexed { i, n -> item("s$i", TaxonomyKind.STYLE, n, i) } +
+            listOf("衣柜A", "衣柜B", "鞋柜").mapIndexed { i, n -> item("l$i", TaxonomyKind.LOCATION, n, i) },
+    )
+
+    private fun summary(
+        id: String,
+        name: String,
+        image: String,
+        category: String,
+        location: String? = null,
+        favorite: Boolean = false,
+        status: AnalysisStatus = AnalysisStatus.DONE,
+    ): GarmentSummary {
+        val (w, h) = sizes.getValue(image)
+        return GarmentSummary(
+            id = id,
+            name = name,
+            categoryIds = listOf(category),
+            locationId = location,
+            thumbName = "thumbs/$image.jpg",
+            favorite = favorite,
+            primaryColor = null,
+            aiStatus = status,
+            createdAt = now,
+            updatedAt = now,
+            coverAspect = w.toFloat() / h,
+        )
+    }
+
+    private fun sampleSummaries() = listOf(
+        summary("1", "白色纯棉圆领短袖 T 恤", "tee", "c0", "l0", status = AnalysisStatus.RUNNING),
+        summary("2", "酒红色碎花吊带连衣裙", "dress", "c3", "l0", favorite = true),
+        summary("3", "黑色低帮帆布鞋", "sneaker", "c5", "l2", favorite = true),
+        summary("4", "深蓝直筒牛仔裤", "jeans", "c2", "l1"),
+        summary("5", "驼色双排扣羊毛大衣，秋冬通勤百搭", "coat", "c4", "l1"),
+        summary("6", "米色草编渔夫帽", "hat", "c7"),
+        summary("7", "浅蓝牛津纺长袖衬衫", "shirt", "c1", "l0"),
+        summary("8", "焦糖色皮质托特包", "bag", "c6"),
+    )
+
+    private fun model(id: String, name: String, image: String?, default: Boolean = false) = BodyProfile(
+        id = id,
+        name = name,
+        heightCm = 165f,
+        weightKg = 52f,
+        bustCm = 84f,
+        waistCm = 66f,
+        hipCm = 90f,
+        shoulderCm = 39f,
+        inseamCm = 76f,
+        isDefault = default,
+        frontImage = image,
+        createdAt = now,
+        updatedAt = now,
+    )
+
+    private fun outfit(id: String, image: String) =
+        Outfit(id = id, name = "", frontImage = image, createdAt = now, updatedAt = now)
+
+    private fun sampleGarment(): Garment {
+        fun image(id: String, name: String, order: Int): GarmentImage {
+            val (w, h) = sizes.getValue(name)
+            return GarmentImage(
+                id = id,
+                garmentId = "g",
+                fileName = "thumbs/$name.jpg",
+                thumbName = "thumbs/$name.jpg",
+                width = w,
+                height = h,
+                sortOrder = order,
+                createdAt = now,
+                updatedAt = now,
+            )
+        }
+        return Garment(
+            id = "g",
+            name = "驼色双排扣羊毛大衣",
+            categoryIds = listOf("c4"),
+            styleIds = listOf("s0", "s1"),
+            locationId = "l1",
+            notes = "去年双十一买的，干洗。",
+            tags = GarmentTags(
+                values = mapOf(
+                    TagDimension.COLOR.key to listOf("驼色"),
+                    TagDimension.SEASON.key to listOf("秋冬"),
+                    TagDimension.MATERIAL.key to listOf("羊毛"),
+                ),
+                description = "经典双排扣，落肩廓形，长度到小腿，适合秋冬通勤。",
+            ),
+            brand = "COS",
+            size = "M",
+            price = 1290.0,
+            favorite = true,
+            images = listOf(image("i1", "coat", 0), image("i2", "shirt", 1), image("i3", "jeans", 2)),
+            aiStatus = AnalysisStatus.DONE,
+            analyzedBy = "qwen-vl-max",
+            analyzedAt = now,
+            createdAt = now,
+            updatedAt = now,
+        )
+    }
+}

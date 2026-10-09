@@ -1,0 +1,349 @@
+package io.github.nix18.wardrobe.ui.tryon
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.domain.TryOnResolver
+import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.PoseGuide
+import io.github.nix18.wardrobe.core.model.PoseSkeleton
+import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.data.pose.PoseDetector
+import io.github.nix18.wardrobe.data.pose.PoseRepository
+import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
+import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.repo.OutfitRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
+import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
+import io.github.nix18.wardrobe.data.tryon.ModelJob
+import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.data.tryon.TryOnJob
+import io.github.nix18.wardrobe.ui.navigation.TryOnRoute
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** 从照片生成动作模板的过程 */
+sealed interface PoseCreation {
+    data object Detecting : PoseCreation
+
+    data class Ready(
+        val photo: Bitmap,
+        /** 叠加在照片上的骨骼（坐标相对照片） */
+        val onPhoto: PoseSkeleton,
+        /** 居中到 3:4 画布后的动作模板 */
+        val skeleton: PoseSkeleton,
+        val name: String = "",
+        val description: String = "",
+        val saving: Boolean = false,
+    ) : PoseCreation
+
+    data class Failed(val message: String) : PoseCreation
+}
+
+/** 可以试穿的衣物 */
+data class WearableGarment(
+    val id: String,
+    val name: String,
+    val thumbName: String?,
+    val slot: TryOnSlot,
+)
+
+data class TryOnUiState(
+    val loading: Boolean = true,
+    val models: List<BodyProfile> = emptyList(),
+    val selectedModelId: String? = null,
+    val modelJobs: Map<String, ModelJob> = emptyMap(),
+    val garments: List<WearableGarment> = emptyList(),
+    /** 每个位置选中的衣物 id：同一位置可以叠穿多件，按点选顺序由内到外 */
+    val selection: Map<TryOnSlot, List<String>> = emptyMap(),
+    val slot: TryOnSlot = TryOnSlot.TOP,
+    val views: Set<TryOnView> = TryOnView.entries.toSet(),
+    val note: String = "",
+    /** 排队中、进行中与失败的试穿任务 */
+    val jobs: List<TryOnJob> = emptyList(),
+    /** 最近一次全部成功的试穿任务 */
+    val lastSucceeded: TryOnJob? = null,
+    /** 生图队列中等待的任务 id（试穿与模特形象共用） */
+    val waiting: List<String> = emptyList(),
+    val history: List<Outfit> = emptyList(),
+    val hasImageProvider: Boolean = true,
+    /** 可选的动作：内置 + 用户模板 */
+    val poses: List<PoseGuide> = emptyList(),
+    /** 选择的动作；null 为默认（保持模特底图的姿势） */
+    val poseId: String? = null,
+    val poseCreation: PoseCreation? = null,
+) {
+    val pose: PoseGuide? get() = poses.firstOrNull { it.id == poseId }
+
+    val model: BodyProfile?
+        get() = models.firstOrNull { it.id == selectedModelId }
+            ?: models.firstOrNull { it.isDefault }
+            ?: models.firstOrNull()
+
+    /** 按穿着层次排序（内层在前），也是参考图的顺序：先按位置，同一位置内按点选顺序 */
+    val worn: List<WearableGarment>
+        get() = SLOTS.flatMap { slot -> selection[slot].orEmpty().mapNotNull { id -> garments.firstOrNull { it.id == id } } }
+
+    /** [id] 在其位置里的层次（1 起，由内到外）；未选中为 0 */
+    fun layerOf(slot: TryOnSlot, id: String): Int = selection[slot].orEmpty().indexOf(id) + 1
+
+    fun garmentsFor(slot: TryOnSlot): List<WearableGarment> = garments.filter { it.slot == slot }
+
+    /** 试穿页显示的任务：最近提交的一个 */
+    val job: TryOnJob? get() = (jobs + listOfNotNull(lastSucceeded)).maxByOrNull { it.createdAt }
+
+    /** [job] 的排队位置（1 起），不在排队时为 null */
+    val jobPosition: Int? get() = job?.let { j -> waiting.indexOf(j.id).takeIf { it >= 0 }?.plus(1) }
+
+    /** 除 [job] 外的其他生图任务（试穿与模特形象，含失败的） */
+    val otherImageTasks: Int get() = jobs.count { it.id != job?.id } + modelJobs.size
+
+    val canGenerate: Boolean
+        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
+
+    companion object {
+        /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
+        val SLOTS = listOf(
+            TryOnSlot.TOP, TryOnSlot.BOTTOM, TryOnSlot.DRESS, TryOnSlot.OUTER,
+            TryOnSlot.SHOES, TryOnSlot.HAT, TryOnSlot.ACCESSORY,
+        )
+
+        /** 一次最多试穿的件数：参考图再多，模型也难以兼顾每件的细节 */
+        const val MAX_WORN = 8
+    }
+}
+
+@HiltViewModel
+class TryOnViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    bodies: BodyProfileRepository,
+    private val outfits: OutfitRepository,
+    private val garmentRepository: GarmentRepository,
+    taxonomyRepository: TaxonomyRepository,
+    providers: AiProviderRepository,
+    private val generator: TryOnGenerator,
+    modelGenerator: ModelImageGenerator,
+    private val poseRepository: PoseRepository,
+    private val poseDetector: PoseDetector,
+    private val runner: ImageTaskRunner,
+) : ViewModel() {
+
+    private val route = savedStateHandle.toRoute<TryOnRoute>()
+    /** 等衣物列表加载后要预选的衣物 */
+    private var pendingGarmentIds: List<String> = listOfNotNull(route.garmentId)
+
+    private val _state = MutableStateFlow(TryOnUiState())
+    val state: StateFlow<TryOnUiState> = _state.asStateFlow()
+
+    /** 一次性提示（字符串资源 id） */
+    private val _messages = Channel<Int>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    init {
+        viewModelScope.launch { bodies.profiles.collect { list -> _state.update { it.copy(models = list) } } }
+        viewModelScope.launch { modelGenerator.jobs.collect { jobs -> _state.update { it.copy(modelJobs = jobs) } } }
+        viewModelScope.launch { generator.jobs.collect { jobs -> _state.update { it.copy(jobs = jobs) } } }
+        viewModelScope.launch { generator.lastSucceeded.collect { job -> _state.update { it.copy(lastSucceeded = job) } } }
+        viewModelScope.launch { runner.waiting.collect { ids -> _state.update { it.copy(waiting = ids) } } }
+        viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
+        viewModelScope.launch {
+            poseRepository.guides.collect { list ->
+                // 选中的模板被删除（包括在其他设备上删除）时回到默认
+                _state.update { s -> s.copy(poses = list, poseId = s.poseId?.takeIf { id -> list.any { it.id == id } }) }
+            }
+        }
+        viewModelScope.launch {
+            providers.providers.collect { list ->
+                _state.update { it.copy(hasImageProvider = list.any { p -> p.apiFormat.generatesImages }) }
+            }
+        }
+        viewModelScope.launch {
+            combine(garmentRepository.summaries, taxonomyRepository.snapshot) { _, taxonomy -> taxonomy }
+                .mapLatest { taxonomy -> garmentRepository.getAll().mapNotNull { it.toWearable(taxonomy) } }
+                .collect { garments ->
+                    _state.update { s ->
+                        // 衣物被删除或改成不可试穿时，同步移除选择
+                        val ids = garments.associateBy { it.id }
+                        val selection = s.selection
+                            .mapValues { (slot, list) -> list.filter { id -> ids[id]?.slot == slot } }
+                            .filterValues { it.isNotEmpty() }
+                        s.copy(loading = false, garments = garments, selection = selection)
+                    }
+                    applyPendingGarments()
+                }
+        }
+        route.outfitId?.let { id -> viewModelScope.launch { prefillFrom(id) } }
+    }
+
+    fun selectModel(id: String) = _state.update { it.copy(selectedModelId = id) }
+
+    fun selectSlot(slot: TryOnSlot) = _state.update { it.copy(slot = slot) }
+
+    fun toggleView(view: TryOnView) = _state.update {
+        it.copy(views = if (view in it.views) it.views - view else it.views + view)
+    }
+
+    fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
+
+    /** 选择动作；null 为默认 */
+    fun selectPose(id: String?) = _state.update { it.copy(poseId = id) }
+
+    /** 从照片识别动作（本机离线识别），识别完成后由用户命名保存 */
+    fun createPoseFrom(uri: Uri) {
+        _state.update { it.copy(poseCreation = PoseCreation.Detecting) }
+        viewModelScope.launch {
+            val result = try {
+                val d = poseDetector.detect(uri)
+                PoseCreation.Ready(d.photo, d.onPhoto, d.skeleton)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PoseCreation.Failed(e.message ?: e.javaClass.simpleName)
+            }
+            _state.update { if (it.poseCreation == PoseCreation.Detecting) it.copy(poseCreation = result) else it }
+        }
+    }
+
+    fun editPoseDraft(name: String, description: String) = _state.update { s ->
+        val ready = s.poseCreation as? PoseCreation.Ready ?: return@update s
+        s.copy(poseCreation = ready.copy(name = name.take(20), description = description.take(80)))
+    }
+
+    /** 左右翻转识别出的动作（照片骨骼一起翻转，保持与照片对应关系一目了然） */
+    fun mirrorPoseDraft() = _state.update { s ->
+        val ready = s.poseCreation as? PoseCreation.Ready ?: return@update s
+        s.copy(poseCreation = ready.copy(skeleton = ready.skeleton.mirrored()))
+    }
+
+    fun mirrorPose(id: String) {
+        viewModelScope.launch { poseRepository.mirror(id) }
+    }
+
+    fun savePoseDraft() {
+        val ready = _state.value.poseCreation as? PoseCreation.Ready ?: return
+        if (ready.saving) return
+        _state.update { it.copy(poseCreation = ready.copy(saving = true)) }
+        viewModelScope.launch {
+            val template = poseRepository.create(ready.name, ready.description, ready.skeleton)
+            _state.update { it.copy(poseCreation = null, poseId = template.id) }
+            _messages.trySend(R.string.pose_saved)
+        }
+    }
+
+    fun dismissPoseCreation() = _state.update { it.copy(poseCreation = null) }
+
+    fun updatePose(id: String, name: String, description: String) {
+        viewModelScope.launch { poseRepository.update(id, name, description) }
+    }
+
+    fun deletePose(id: String) {
+        _state.update { if (it.poseId == id) it.copy(poseId = null) else it }
+        viewModelScope.launch { poseRepository.delete(id) }
+    }
+
+    /** 选中 / 取消：同一位置可以选多件叠穿（按点选顺序由内到外），同一件再点一次即取消 */
+    fun toggle(garment: WearableGarment) {
+        val s = _state.value
+        when {
+            garment.id in s.selection[garment.slot].orEmpty() -> _state.update { it.copy(selection = it.selection.without(garment)) }
+            s.worn.size >= TryOnUiState.MAX_WORN -> _messages.trySend(R.string.tryon_too_many)
+            else -> wear(garment)
+        }
+    }
+
+    fun takeOff(slot: TryOnSlot) = _state.update { it.copy(selection = it.selection - slot) }
+
+    fun takeOffAll() = _state.update { it.copy(selection = emptyMap()) }
+
+    fun generate() {
+        val s = _state.value
+        val model = s.model
+        val problem = when {
+            model == null || model.frontImage == null -> R.string.tryon_need_model_image
+            s.worn.isEmpty() -> R.string.tryon_need_garment
+            s.views.isEmpty() -> R.string.tryon_need_view
+            else -> null
+        }
+        if (problem != null || model == null) {
+            _messages.trySend(problem ?: R.string.tryon_need_model_image)
+            return
+        }
+        val garmentIds = s.worn.map { it.id }
+        val note = s.note.trim()
+        // 连点或重复提交：相同的试穿还在排队或生成中
+        val duplicate = s.jobs.any {
+            (it.queued || it.running) && it.modelId == model.id && it.garmentIds == garmentIds &&
+                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id
+        }
+        if (duplicate) {
+            _messages.trySend(R.string.tryon_busy)
+            return
+        }
+        val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
+        val title = s.worn.joinToString(" + ") { it.name }
+        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title) ?: return
+        if (busy) _messages.trySend(R.string.tryon_queued)
+    }
+
+    fun cancelJob(jobId: String) = generator.cancel(jobId)
+
+    /** 重试失败的视角（结果写入同一条试穿记录） */
+    fun retryFailedViews(jobId: String) {
+        generator.retryFailed(jobId)
+    }
+
+    fun dismissJob(jobId: String) = generator.dismiss(jobId)
+
+    /** 穿上一件：加在该位置的最外层。连衣裙也可以和上装、下装叠穿（如衬衫外搭背带裙），不再互相替换 */
+    private fun wear(garment: WearableGarment) = _state.update { s ->
+        val list = s.selection[garment.slot].orEmpty()
+        if (garment.id in list) s else s.copy(selection = s.selection + (garment.slot to list + garment.id), slot = garment.slot)
+    }
+
+    private fun Map<TryOnSlot, List<String>>.without(garment: WearableGarment): Map<TryOnSlot, List<String>> {
+        val rest = this[garment.slot].orEmpty() - garment.id
+        return if (rest.isEmpty()) this - garment.slot else this + (garment.slot to rest)
+    }
+
+    /** “重新试穿”：恢复记录中的模特、衣物与补充要求 */
+    private suspend fun prefillFrom(outfitId: String) {
+        val outfit = outfits.get(outfitId) ?: return
+        _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note, poseId = outfit.poseId) }
+        pendingGarmentIds = outfit.garmentIds
+        applyPendingGarments()
+    }
+
+    private fun applyPendingGarments() {
+        val s = _state.value
+        if (s.loading || pendingGarmentIds.isEmpty()) return
+        pendingGarmentIds.mapNotNull { id -> s.garments.firstOrNull { it.id == id } }.forEach(::wear)
+        pendingGarmentIds = emptyList()
+    }
+
+    private fun Garment.toWearable(taxonomy: TaxonomySnapshot): WearableGarment? {
+        val type = TryOnResolver.resolveType(tryOn, taxonomy.garmentTypeOf(categoryIds), tags)
+        val cover = coverImage ?: return null
+        if (!type.wearable) return null
+        return WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = type.slot)
+    }
+}

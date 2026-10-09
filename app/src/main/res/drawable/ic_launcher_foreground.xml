@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标前景：白色的落地试衣镜与两颗闪光，位于 66dp 安全区内（背景为品牌色，见 colors.xml）；也用作主题图标的单色层 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateY="-4.5">
+        <path
+            android:fillAlpha="0.22"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M41,74V50A13,13 0 0 1 67,50V74Z" />
+        <path
+            android:pathData="M41,74V50A13,13 0 0 1 67,50V74Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M44.5,74L42,80M63.5,74L66,80"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M57.5,44C58.2,49.3 60.2,51.3 65.5,52C60.2,52.7 58.2,54.7 57.5,60C56.8,54.7 54.8,52.7 49.5,52C54.8,51.3 56.8,49.3 57.5,44ZM48.5,58.4C48.8,60.8 49.7,61.7 52.1,62C49.7,62.3 48.8,63.2 48.5,65.6C48.2,63.2 47.3,62.3 44.9,62C47.3,61.7 48.2,60.8 48.5,58.4Z" />
+    </group>
+</vector>

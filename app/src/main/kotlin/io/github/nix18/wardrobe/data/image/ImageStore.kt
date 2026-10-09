@@ -1,0 +1,534 @@
+package io.github.nix18.wardrobe.data.image
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Log
+import androidx.annotation.RequiresApi
+import androidx.core.content.FileProvider
+import androidx.exifinterface.media.ExifInterface
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.ai.ImagePayload
+import io.github.nix18.wardrobe.core.domain.AigcLabel
+import io.github.nix18.wardrobe.core.domain.ImageSignatures
+import io.github.nix18.wardrobe.core.model.Ids
+import io.github.nix18.wardrobe.core.model.ImageSignature
+import io.github.nix18.wardrobe.core.model.NormalizedRect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
+import java.nio.ByteBuffer
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** 已保存到应用私有目录的图片 */
+data class StoredImage(
+    val id: String,
+    /** 相对路径，如 images/<id>.jpg */
+    val fileName: String,
+    val thumbName: String,
+    val width: Int,
+    val height: Int,
+    val signature: ImageSignature,
+)
+
+/** 图片无法导入，[message] 是可以直接展示给用户的原因 */
+class ImageImportException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** 导入失败时展示给用户的原因 */
+fun Throwable.importErrorMessage(): String = when (this) {
+    is ImageImportException -> message ?: "无法读取图片"
+    is OutOfMemoryError -> "图片太大，内存不足"
+    else -> message ?: javaClass.simpleName
+}
+
+/** 原图对应的缩略图路径（images/x.jpg → thumbs/x.jpg），由 [ImageStore] 保存时同时生成 */
+fun thumbPathOf(fileName: String): String = "${ImageStore.THUMB_DIR}/" + fileName.substringAfterLast('/')
+
+/** AI 生成图片的文件名前缀（images/ai_<id>.jpg），界面与导出据此加“AI生成”标识 */
+const val AI_IMAGE_PREFIX = "ai_"
+
+/** 是否为 AI 生成的图片（试穿结果、生成的模特形象；用户自己上传的照片不算） */
+fun isAiGeneratedImage(path: String?): Boolean = path?.substringAfterLast('/')?.startsWith(AI_IMAGE_PREFIX) == true
+
+/** 待解码的图片来源 */
+internal sealed interface ImageSource {
+    data class FromUri(val uri: Uri) : ImageSource
+    data class FromFile(val file: File) : ImageSource
+    class FromBytes(val bytes: ByteArray) : ImageSource
+}
+
+/**
+ * 图片存储：原图压缩到最长边 [MAX_SIDE] 后保存，同时生成缩略图与查重指纹。
+ * 列表只加载缩略图，详情页加载原图，发送给 AI 前再按服务配置缩放，兼顾清晰度、存储与流量。
+ */
+@Singleton
+class ImageStore @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+) {
+    private val root: File get() = context.filesDir
+
+    fun file(relativePath: String): File = File(root, relativePath)
+
+    fun exists(relativePath: String): Boolean = file(relativePath).isFile
+
+    /** 从相册 / 相机 / 分享的 Uri 导入 */
+    suspend fun import(uri: Uri): StoredImage = withContext(Dispatchers.IO) {
+        saveBitmap(decode(ImageSource.FromUri(uri), MAX_SIDE))
+    }
+
+    /** 解码照片用于本地分析（如姿态检测），不保存 */
+    suspend fun decodeUri(uri: Uri, maxSide: Int): Bitmap = withContext(Dispatchers.IO) {
+        decode(ImageSource.FromUri(uri), maxSide)
+    }
+
+    /** 导入原始字节（同步下载、备份恢复时使用） */
+    suspend fun importBytes(bytes: ByteArray): StoredImage = withContext(Dispatchers.IO) {
+        saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE))
+    }
+
+    /** 保存原图与缩略图；[aiGenerated] 时文件名带 [AI_IMAGE_PREFIX]，并写入 AI 生成的隐式标识 */
+    private fun saveBitmap(bitmap: Bitmap, aiGenerated: Boolean = false): StoredImage {
+        val id = Ids.newId()
+        val name = if (aiGenerated) AI_IMAGE_PREFIX + id else id
+        val fileName = "$IMAGE_DIR/$name.jpg"
+        val thumbName = "$THUMB_DIR/$name.jpg"
+        val label = if (aiGenerated) aigcXmp(id) else null
+        writeJpeg(bitmap, file(fileName), ORIGINAL_QUALITY, label)
+        val thumb = scaleDown(bitmap, THUMB_SIDE)
+        writeJpeg(thumb, file(thumbName), THUMB_QUALITY, label)
+        val signature = signatureOf(thumb)
+        val result = StoredImage(id, fileName, thumbName, bitmap.width, bitmap.height, signature)
+        if (thumb !== bitmap) thumb.recycle()
+        bitmap.recycle()
+        return result
+    }
+
+    /** 同步下载的原图写回后，补生成缩略图 */
+    suspend fun ensureThumbnail(fileName: String, thumbName: String) = withContext(Dispatchers.IO) {
+        if (exists(thumbName) || !exists(fileName)) return@withContext
+        val bitmap = runCatching { decode(ImageSource.FromFile(file(fileName)), THUMB_SIDE) }.getOrNull() ?: return@withContext
+        writeJpeg(bitmap, file(thumbName), THUMB_QUALITY)
+        bitmap.recycle()
+    }
+
+    /** 读取并压缩为发送给 AI 的图片 */
+    suspend fun readForAi(fileName: String, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val bitmap = decode(ImageSource.FromFile(file(fileName)), maxSide)
+        val bytes = compress(bitmap, AI_QUALITY)
+        ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
+    }
+
+    /**
+     * 保存 AI 生成的图片（PNG / WebP / JPEG 均可），返回原图相对路径；缩略图见 [thumbOf]。
+     * 文件名以 [AI_IMAGE_PREFIX] 开头，并写入隐式标识（见 [AigcLabel]）。
+     */
+    suspend fun saveGenerated(bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE), aiGenerated = true).fileName
+    }
+
+    /**
+     * 读取衣物图片给 AI：有 [bbox]（AI 识别出的衣物位置）时外扩一圈后裁剪，
+     * 去掉照片里无关的部分，让试穿模型更容易分辨要换上的是哪件衣物。
+     */
+    suspend fun readGarmentForAi(fileName: String, bbox: NormalizedRect?, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
+        payloadOf(loadCropped(fileName, bbox, maxSide))
+    }
+
+    /**
+     * 把多件衣物拼成一张图（白底网格，按从左到右、从上到下排列），用于单次参考图数量受限的模型。
+     */
+    suspend fun garmentCollageForAi(items: List<Pair<String, NormalizedRect?>>, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
+        require(items.isNotEmpty())
+        val cols = ceil(sqrt(items.size.toDouble())).toInt()
+        val rows = ceil(items.size / cols.toDouble()).toInt()
+        val cell = (maxSide / max(cols, rows)).coerceAtLeast(256)
+        val gap = cell / 24
+        val canvasBitmap = Bitmap.createBitmap(cols * cell, rows * cell, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(canvasBitmap)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        items.forEachIndexed { index, (fileName, bbox) ->
+            val bitmap = loadCropped(fileName, bbox, cell)
+            val inner = cell - gap * 2
+            val scale = minOf(inner.toFloat() / bitmap.width, inner.toFloat() / bitmap.height)
+            val w = bitmap.width * scale
+            val h = bitmap.height * scale
+            val left = (index % cols) * cell + (cell - w) / 2f
+            val top = (index / cols) * cell + (cell - h) / 2f
+            canvas.drawBitmap(bitmap, null, RectF(left, top, left + w, top + h), paint)
+            bitmap.recycle()
+        }
+        payloadOf(canvasBitmap)
+    }
+
+    /** 原图对应的缩略图路径（images/x.jpg → thumbs/x.jpg） */
+    fun thumbOf(fileName: String): String = thumbPathOf(fileName)
+
+    /** 删除原图及其缩略图 */
+    suspend fun deleteWithThumbs(fileNames: Collection<String>) = delete(fileNames.flatMap { listOf(it, thumbOf(it)) })
+
+    /** 复制到缓存目录并返回可分享的 content:// 地址；AI 生成的图片导出带标识的副本（见 [labelledCopy]） */
+    suspend fun shareableUri(
+        fileName: String,
+        displayName: String,
+        aiGenerated: Boolean = isAiGeneratedImage(fileName),
+    ): Uri = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L }?.forEach { it.delete() }
+        val target = File(dir, "$displayName.jpg")
+        if (aiGenerated) target.writeBytes(labelledCopy(fileName)) else file(fileName).copyTo(target, overwrite = true)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+    }
+
+    /**
+     * 保存到系统相册（Pictures/小衣柜）；Android 10 以下需要存储权限，暂不支持，返回 false。
+     * AI 生成的图片保存带标识的副本（见 [labelledCopy]）。
+     */
+    suspend fun saveToGallery(
+        fileName: String,
+        displayName: String,
+        aiGenerated: Boolean = isAiGeneratedImage(fileName),
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$displayName.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + GALLERY_DIR)
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+        try {
+            val labelled = if (aiGenerated) labelledCopy(fileName) else null
+            resolver.openOutputStream(uri)?.use { out ->
+                if (labelled != null) out.write(labelled) else file(fileName).inputStream().use { it.copyTo(out) }
+            } ?: throw IOException("无法写入相册")
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            true
+        } catch (e: IOException) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    }
+
+    private fun loadCropped(fileName: String, bbox: NormalizedRect?, maxSide: Int): Bitmap {
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val full = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
+        val rect = bbox?.takeIf { it.isValid() } ?: return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
+        // 外扩 6%，避免框得太紧切掉衣角
+        val margin = 0.06f
+        val left = ((rect.left - margin).coerceIn(0f, 1f) * full.width).roundToInt()
+        val top = ((rect.top - margin).coerceIn(0f, 1f) * full.height).roundToInt()
+        val right = ((rect.right + margin).coerceIn(0f, 1f) * full.width).roundToInt()
+        val bottom = ((rect.bottom + margin).coerceIn(0f, 1f) * full.height).roundToInt()
+        if (right - left < 16 || bottom - top < 16) return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
+        val cropped = Bitmap.createBitmap(full, left, top, right - left, bottom - top)
+        if (cropped !== full) full.recycle()
+        return scaleDown(cropped, maxSide).also { if (it !== cropped) cropped.recycle() }
+    }
+
+    private fun payloadOf(bitmap: Bitmap): ImagePayload {
+        val payload = ImagePayload(compress(bitmap, AI_QUALITY), "image/jpeg", bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return payload
+    }
+
+    /** 直接从 Uri 读取给 AI（以图查重时无需先入库） */
+    suspend fun readUriForAi(uri: Uri, maxSide: Int): Pair<ImagePayload, ImageSignature> = withContext(Dispatchers.IO) {
+        val bitmap = decode(ImageSource.FromUri(uri), maxSide)
+        val payload = ImagePayload(compress(bitmap, AI_QUALITY), "image/jpeg", bitmap.width, bitmap.height)
+        val thumb = scaleDown(bitmap, THUMB_SIDE)
+        val signature = signatureOf(thumb)
+        if (thumb !== bitmap) thumb.recycle()
+        bitmap.recycle()
+        payload to signature
+    }
+
+    suspend fun delete(paths: Collection<String>) = withContext(Dispatchers.IO) {
+        paths.forEach { runCatching { file(it).delete() } }
+    }
+
+    /** 列出原图（同步用）：返回相对路径 */
+    suspend fun listOriginals(): List<String> = withContext(Dispatchers.IO) {
+        File(root, IMAGE_DIR).listFiles().orEmpty().filter { it.isFile }.map { "$IMAGE_DIR/${it.name}" }
+    }
+
+    suspend fun readBytes(relativePath: String): ByteArray? = withContext(Dispatchers.IO) {
+        file(relativePath).takeIf { it.isFile }?.readBytes()
+    }
+
+    suspend fun writeBytes(relativePath: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val target = file(relativePath)
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(target)) {
+            target.writeBytes(bytes)
+            tmp.delete()
+        }
+    }
+
+    /** 相机拍照的临时文件（通过 FileProvider 共享给系统相机） */
+    fun newCameraFile(): File {
+        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 3600_000L }?.forEach { it.delete() }
+        return File(dir, "capture_${System.currentTimeMillis()}.jpg")
+    }
+
+    // ------------------------------------------------------------------ 解码与压缩
+
+    /**
+     * 解码为最长边不超过 [maxSide] 的 ARGB_8888 位图（已按 EXIF 方向摆正、透明部分铺白底）。
+     *
+     * Android 9+ 优先用 ImageDecoder：支持 HEIC/HEIF、AVIF、10 位 HDR 等格式，按文件描述符随机读取，
+     * 解码时直接缩放到目标尺寸并自动应用 EXIF 方向。失败或旧系统上退回 BitmapFactory。
+     * 失败时抛出 [ImageImportException]，消息可直接展示给用户。
+     */
+    private fun decode(source: ImageSource, maxSide: Int): Bitmap {
+        var firstError: Throwable? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                return normalize(decodeWithImageDecoder(source, maxSide))
+            } catch (e: OutOfMemoryError) {
+                firstError = e
+            } catch (e: Exception) {
+                firstError = e
+            }
+        }
+        val bitmap = try {
+            decodeWithBitmapFactory(source, maxSide)
+        } catch (e: OutOfMemoryError) {
+            throw failure(source, e)
+        } catch (e: Exception) {
+            throw failure(source, firstError ?: e)
+        }
+        return bitmap?.let(::normalize) ?: throw failure(source, firstError)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun decodeWithImageDecoder(source: ImageSource, maxSide: Int): Bitmap {
+        val src = when (source) {
+            is ImageSource.FromUri -> ImageDecoder.createSource(context.contentResolver, source.uri)
+            is ImageSource.FromFile -> ImageDecoder.createSource(source.file)
+            is ImageSource.FromBytes -> ImageDecoder.createSource(ByteBuffer.wrap(source.bytes))
+        }
+        return ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+            // 软件位图：后续要读像素、压缩 JPEG（硬件位图不支持）
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            val w = info.size.width
+            val h = info.size.height
+            val longest = max(w, h)
+            if (longest > maxSide) {
+                val scale = maxSide.toFloat() / longest
+                decoder.setTargetSize((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
+            }
+        }
+    }
+
+    /** 先读尺寸算采样率，再解码，缩放后按 EXIF 方向旋转（先缩放再旋转，内存占用更小） */
+    private fun decodeWithBitmapFactory(source: ImageSource, maxSide: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        decodeRaw(source, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = decodeRaw(source, options) ?: return null
+        val scaled = scaleDown(decoded, maxSide).also { if (it !== decoded) decoded.recycle() }
+        val orientation = runCatching {
+            openStream(source)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+        return applyOrientation(scaled, orientation)
+    }
+
+    /** 文件与 Uri 优先用文件描述符解码（可随机读取，部分格式从流中无法解码） */
+    private fun decodeRaw(source: ImageSource, options: BitmapFactory.Options): Bitmap? = when (source) {
+        is ImageSource.FromBytes -> BitmapFactory.decodeByteArray(source.bytes, 0, source.bytes.size, options)
+        is ImageSource.FromFile -> BitmapFactory.decodeFile(source.file.path, options)
+        is ImageSource.FromUri -> {
+            val fd = runCatching { context.contentResolver.openFileDescriptor(source.uri, "r") }.getOrNull()
+            if (fd != null) {
+                fd.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, options) }
+            } else {
+                openStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
+            }
+        }
+    }
+
+    private fun openStream(source: ImageSource): InputStream? = when (source) {
+        is ImageSource.FromBytes -> source.bytes.inputStream()
+        is ImageSource.FromFile -> source.file.inputStream()
+        is ImageSource.FromUri -> context.contentResolver.openInputStream(source.uri)
+    }
+
+    /** 统一为不透明的 ARGB_8888：HDR/广色域解码结果转为 8 位，透明背景铺白（JPEG 不支持透明，否则会变黑） */
+    private fun normalize(bitmap: Bitmap): Bitmap {
+        val argb = if (bitmap.config == Bitmap.Config.ARGB_8888) {
+            bitmap
+        } else {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false).also { bitmap.recycle() }
+                ?: throw ImageImportException("图片颜色格式无法转换")
+        }
+        if (!argb.hasAlpha()) return argb
+        val opaque = Bitmap.createBitmap(argb.width, argb.height, Bitmap.Config.ARGB_8888)
+        Canvas(opaque).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(argb, 0f, 0f, null)
+        }
+        argb.recycle()
+        return opaque
+    }
+
+    /** 把底层异常转换为用户能看懂的原因，并记录日志便于排查 */
+    private fun failure(source: ImageSource, cause: Throwable?): ImageImportException {
+        val mime = (source as? ImageSource.FromUri)?.let { runCatching { context.contentResolver.getType(it.uri) }.getOrNull() }
+        val reason = when {
+            cause is OutOfMemoryError -> "图片太大，内存不足"
+            cause is FileNotFoundException || cause is SecurityException ->
+                "无法打开图片文件（可能是云端照片尚未下载，或访问授权已失效，请重新选择）"
+            mime != null && !mime.startsWith("image/") -> "不是图片文件（$mime）"
+            mime != null && (mime.contains("heic") || mime.contains("heif")) && Build.VERSION.SDK_INT < Build.VERSION_CODES.P ->
+                "当前系统不支持 HEIC 格式，请先在相册中转换为 JPG"
+            mime != null -> "无法解码该图片（$mime）"
+            else -> "无法解码该图片"
+        }
+        Log.w(TAG, "decode failed: $source, mime=$mime", cause)
+        return ImageImportException(reason, cause)
+    }
+
+    private fun applyOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.postRotate(90f); matrix.preScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.postRotate(270f); matrix.preScale(-1f, 1f) }
+            else -> return bitmap
+        }
+        val result = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (result !== bitmap) bitmap.recycle()
+        return result
+    }
+
+    private fun scaleDown(bitmap: Bitmap, maxSide: Int): Bitmap {
+        val longest = max(bitmap.width, bitmap.height)
+        if (longest <= maxSide) return bitmap
+        val scale = maxSide.toFloat() / longest
+        return Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width * scale).roundToInt().coerceAtLeast(1),
+            (bitmap.height * scale).roundToInt().coerceAtLeast(1),
+            true,
+        )
+    }
+
+    private fun signatureOf(bitmap: Bitmap): ImageSignature {
+        val small = Bitmap.createScaledBitmap(bitmap, SIGNATURE_SIDE, SIGNATURE_SIDE, true)
+        val pixels = IntArray(SIGNATURE_SIDE * SIGNATURE_SIDE)
+        small.getPixels(pixels, 0, SIGNATURE_SIDE, 0, 0, SIGNATURE_SIDE, SIGNATURE_SIDE)
+        if (small !== bitmap) small.recycle()
+        return ImageSignatures.compute(pixels, SIGNATURE_SIDE, SIGNATURE_SIDE)
+    }
+
+    /** 写 JPEG；[xmp] 不为空时插入该 XMP 段（AI 生成的隐式标识） */
+    private fun writeJpeg(bitmap: Bitmap, target: File, quality: Int, xmp: String? = null) {
+        target.parentFile?.mkdirs()
+        if (xmp == null) {
+            target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+        } else {
+            target.writeBytes(AigcLabel.inject(compress(bitmap, quality), xmp))
+        }
+    }
+
+    /** 隐式标识：生成方为本应用（包名），内容编号为图片 id */
+    private fun aigcXmp(produceId: String): String = AigcLabel.xmp(AigcLabel.json(context.packageName, produceId))
+
+    /**
+     * 导出 AI 生成图片用的副本：右下角加“AI生成”显式标识，并带隐式标识（XMP）。
+     * 依据《人工智能生成合成内容标识办法》：提供下载、导出等功能时，文件中应含显式标识。
+     */
+    private fun labelledCopy(fileName: String): ByteArray {
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val source = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
+        val marked = drawAiMark(source)
+        if (marked !== source) source.recycle()
+        val id = fileName.substringAfterLast('/').substringBeforeLast('.').removePrefix(AI_IMAGE_PREFIX)
+        return AigcLabel.inject(compress(marked, ORIGINAL_QUALITY), aigcXmp(id)).also { marked.recycle() }
+    }
+
+    /** 右下角的半透明圆角底 + 白色粗体“AI生成”，字号为短边的 7%（文字高度不低于短边的 5%） */
+    private fun drawAiMark(source: Bitmap): Bitmap {
+        val bitmap = if (source.isMutable) source else source.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(bitmap)
+        val short = minOf(bitmap.width, bitmap.height).toFloat()
+        val text = context.getString(R.string.ai_generated_mark)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = max(short * AI_MARK_TEXT_RATIO, 16f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val metrics = paint.fontMetrics
+        val padH = paint.textSize * 0.5f
+        val padV = paint.textSize * 0.25f
+        val margin = short * 0.03f
+        val width = paint.measureText(text) + padH * 2
+        val height = metrics.descent - metrics.ascent + padV * 2
+        val rect = RectF(bitmap.width - margin - width, bitmap.height - margin - height, bitmap.width - margin, bitmap.height - margin)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(140, 0, 0, 0) }
+        canvas.drawRoundRect(rect, height * 0.25f, height * 0.25f, background)
+        canvas.drawText(text, rect.left + padH, rect.top + padV - metrics.ascent, paint)
+        return bitmap
+    }
+
+    private fun compress(bitmap: Bitmap, quality: Int): ByteArray =
+        ByteArrayOutputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)
+            it.toByteArray()
+        }
+
+    companion object {
+        private const val TAG = "ImageStore"
+        const val IMAGE_DIR = "images"
+        const val THUMB_DIR = "thumbs"
+        private const val MAX_SIDE = 2048
+        private const val THUMB_SIDE = 480
+        private const val SIGNATURE_SIDE = 64
+        private const val ORIGINAL_QUALITY = 88
+        private const val THUMB_QUALITY = 82
+        private const val AI_QUALITY = 85
+        private const val GALLERY_DIR = "小衣柜"
+        private const val AI_MARK_TEXT_RATIO = 0.07f
+    }
+}
