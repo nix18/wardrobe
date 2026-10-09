@@ -171,7 +171,8 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
 ## 界面与主题
 
 - 动态取色（设置里开启，Android 12+）时，`ExtraColors` 也从壁纸配色推导（品牌色 = 主色，卡片 / 画布 / 底栏按同样的层次取自
-  surfaceContainer 系列），整套界面一起变色；关闭时为固定的品牌配色。
+  surfaceContainer 系列），整套界面一起变色；关闭时为固定的陶土色配色（主色 #B85A35，深色模式为同色相的浅色 #FFB59A，
+  按钮文字为深色）；中性色带一点主色的暖色调。应用标志与启动图标是落地试衣镜加两颗闪光（`ic_logo` / `ic_launcher_foreground`）。
 - 设计令牌集中在 `ui/theme`：`Color.kt` 为浅色 / 深色配色（Material 3 配色 + `ExtraColors` 品牌色、图片标签底色、卡片色等），
   `Theme.kt` 为字号与圆角（菜单 8dp、输入框与缩略图 12dp、提示条 16dp、分组卡片与对话框 20dp、底部弹层 28dp，瀑布流卡片 12dp）。
   页面不写死颜色，全部取自 `MaterialTheme.colorScheme` 与 `MaterialTheme.extraColors`；删除等危险操作与数字角标用错误色。

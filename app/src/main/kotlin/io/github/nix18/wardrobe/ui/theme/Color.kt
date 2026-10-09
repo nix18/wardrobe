@@ -7,28 +7,24 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /*
- * 配色参考同类应用：近白的浅灰画布 + 白色卡片，界面尽量“透明”，让衣物照片成为主角；
- * 品牌红是唯一的饱和色，只用于选中指示、已收藏、主要按钮与底栏中间的添加按钮。
- *
- * - 品牌红 #FF2442 用于图形元素（指示条、心形、加号底色），与白色的对比度 3.8:1，满足非文字元素 3:1；
- * - 文字与按钮使用稍深的 #E6203A（同类应用的按下态），与白色对比度 4.5:1；
- * - 中性色按同类应用的透明度层级换算为实色：主文字 80%、次要 62%、说明 45% 黑。
+ * 小衣柜配色：浅灰画布 + 白色卡片，界面尽量克制，让衣物照片成为主角。
+ * 品牌主色陶土棕 #B85A35 只用于选中状态、已收藏、主要按钮与底栏中间的添加按钮，与白色的对比度约 4.6:1；
+ * 中性色带一点主色的色相。深色模式为近黑画布 + 深灰卡片，主色换成同色相的浅色（按钮上为深色文字）。
+ * 删除等危险操作与数字角标用错误色（红色），不与品牌色混用。
  */
 
-/** Material 配色之外的品牌色 */
+/** Material 配色之外的颜色 */
 @Immutable
 data class ExtraColors(
-    /** 品牌红：选中指示条、已收藏、底栏加号 */
+    /** 品牌色：选中状态、已收藏、底栏加号（浅色为主色，深色为同色相的浅色） */
     val brand: Color,
-    /** #话题 链接色 */
-    val link: Color,
     /** 叠在图片上的半透明标签底色 */
     val imageLabel: Color,
     /** 信息流卡片（浅色为白色，叠在浅灰画布上） */
     val card: Color,
-    /** 顶部文字标签页未选中的文字 */
+    /** 标签页未选中的文字 */
     val tabInactive: Color,
-    /** 底栏背景、未选中文字与顶部分隔线（深色模式不画分隔线） */
+    /** 底栏背景、未选中的图标与文字、顶部分隔线（深色模式不画分隔线） */
     val navBar: Color,
     val navInactive: Color,
     val navDivider: Color,
@@ -36,140 +32,121 @@ data class ExtraColors(
     val raised: Color,
     /** 关闭状态的开关轨道 */
     val trackOff: Color,
-    /** 二级页面顶栏：浅色与浅灰画布同色，深色为卡片色（按同类应用“编辑资料 / 推广”页取色） */
+    /** 二级页面顶栏：浅色与浅灰画布同色，深色为卡片色 */
     val subPageBar: Color,
     /** 表单行左侧的标签文字、输入框占位文字 */
     val formLabel: Color,
     val hint: Color,
-    /** 彩色图标底块（添加弹层等）：浅色底 + 图标色 */
-    val tileRed: Tile,
-    val tileBlue: Tile,
-    val tileGreen: Tile,
 )
 
-@Immutable
-data class Tile(val container: Color, val content: Color)
-
-/* 深色取自同类应用深色模式截图：底色 #0E0E10，卡片与顶栏 #1A191E，输入框与分隔 #2A292E，文字 #DCDCDC / #9B9B9D / #6D6C71 */
-
 internal val LightExtraColors = ExtraColors(
-    brand = Color(0xFFFF2442),
-    link = Color(0xFF13386C),
+    brand = Color(0xFFB85A35),
     imageLabel = Color(0x73000000),
     card = Color(0xFFFFFFFF),
-    tabInactive = Color(0xFF999999),
+    tabInactive = Color(0xFF7A726D),
     navBar = Color(0xFFFFFFFF),
-    navInactive = Color(0xFF999999),
-    navDivider = Color(0xFFEEEEEE),
+    navInactive = Color(0xFF968D88),
+    navDivider = Color(0xFFEAE4E0),
     raised = Color(0xFFFFFFFF),
-    trackOff = Color(0xFFE3E3E3),
-    subPageBar = Color(0xFFF5F5F5),
-    formLabel = Color(0xFF8A8A8A),
-    hint = Color(0xFFB9B9B9),
-    tileRed = Tile(Color(0xFFFFEEF0), Color(0xFFFF2442)),
-    tileBlue = Tile(Color(0xFFEBF2FF), Color(0xFF3B7CF5)),
-    tileGreen = Tile(Color(0xFFE8F7EF), Color(0xFF1FA463)),
+    trackOff = Color(0xFFE0DAD6),
+    subPageBar = Color(0xFFF7F4F2),
+    formLabel = Color(0xFF877F7A),
+    hint = Color(0xFFBDB5B0),
 )
 
 internal val DarkExtraColors = ExtraColors(
-    brand = Color(0xFFEB3F4B),
-    link = Color(0xFF8DB4E8),
+    brand = Color(0xFFFFB59A),
     imageLabel = Color(0x8C000000),
-    card = Color(0xFF1A191E),
-    tabInactive = Color(0xFFA9A9AC),
-    navBar = Color(0xFF000000),
-    navInactive = Color(0xFF6D6C71),
+    card = Color(0xFF211B18),
+    tabInactive = Color(0xFFB3A9A4),
+    navBar = Color(0xFF211B18),
+    navInactive = Color(0xFF82776F),
     navDivider = Color(0x00000000),
-    raised = Color(0xFF3F3E45),
-    trackOff = Color(0xFF3F3E45),
-    subPageBar = Color(0xFF1A191E),
-    formLabel = Color(0xFF8E8E93),
-    hint = Color(0xFF5E5D63),
-    tileRed = Tile(Color(0xFF302529), Color(0xFFF07077)),
-    tileBlue = Tile(Color(0xFF212936), Color(0xFF5B95F5)),
-    tileGreen = Tile(Color(0xFF252F30), Color(0xFF5CCB94)),
+    raised = Color(0xFF423934),
+    trackOff = Color(0xFF423934),
+    subPageBar = Color(0xFF211B18),
+    formLabel = Color(0xFFA79D98),
+    hint = Color(0xFF675E59),
 )
 
 val LocalExtraColors = staticCompositionLocalOf { LightExtraColors }
 
 internal val LightColors = lightColorScheme(
-    primary = Color(0xFFE6203A),
+    primary = Color(0xFFB85A35),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFECEE),
-    onPrimaryContainer = Color(0xFFB3001F),
-    inversePrimary = Color(0xFFFF8A9A),
-    // 次要色为中性灰：浅灰按钮、选中的筛选标签
-    secondary = Color(0xFF333333),
+    primaryContainer = Color(0xFFF6E4DB),
+    onPrimaryContainer = Color(0xFF99421F),
+    inversePrimary = Color(0xFFFFB59A),
+    secondary = Color(0xFF4A4340),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF5F5F5),
-    onSecondaryContainer = Color(0xFF333333),
-    tertiary = Color(0xFF13386C),
+    secondaryContainer = Color(0xFFF2EEEB),
+    onSecondaryContainer = Color(0xFF322C29),
+    tertiary = Color(0xFF00676F),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFE8EEF7),
-    onTertiaryContainer = Color(0xFF13386C),
-    background = Color(0xFFF5F5F5),
-    onBackground = Color(0xFF333333),
+    tertiaryContainer = Color(0xFFCFF2F5),
+    onTertiaryContainer = Color(0xFF003A3F),
+    background = Color(0xFFF7F4F2),
+    onBackground = Color(0xFF1D1B1A),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF333333),
-    // 白色表面上的浅灰填充：输入框、标签、图片占位
-    surfaceVariant = Color(0xFFF5F5F5),
-    onSurfaceVariant = Color(0xFF666666),
+    onSurface = Color(0xFF1D1B1A),
+    surfaceVariant = Color(0xFFF3EFEC),
+    onSurfaceVariant = Color(0xFF665F5A),
     surfaceTint = Color(0x00000000),
-    inverseSurface = Color(0xFF333333),
-    inverseOnSurface = Color(0xFFFFFFFF),
+    inverseSurface = Color(0xFF33302E),
+    inverseOnSurface = Color(0xFFF7F1EE),
     error = Color(0xFFD93025),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFDEDEC),
     onErrorContainer = Color(0xFFA50E0E),
-    outline = Color(0xFF999999),
-    outlineVariant = Color(0xFFEEEEEE),
+    outline = Color(0xFF968D88),
+    outlineVariant = Color(0xFFEAE4E0),
     scrim = Color(0xFF000000),
     // 卡片、弹层、菜单、对话框都是白色；最高一级是浅灰填充
     surfaceBright = Color(0xFFFFFFFF),
-    surfaceDim = Color(0xFFEBEBEB),
+    surfaceDim = Color(0xFFEAE6E3),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFF5F5F5),
+    surfaceContainerHighest = Color(0xFFF3EFEC),
 )
 
 internal val DarkColors = darkColorScheme(
-    // 深色下文字链接对比度 4.8:1，按钮白字 3.9:1（粗体按钮文字）
-    primary = Color(0xFFF2384F),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF3A1A20),
-    onPrimaryContainer = Color(0xFFFF9AA6),
-    inversePrimary = Color(0xFFE6203A),
-    secondary = Color(0xFFDCDCDE),
-    onSecondary = Color(0xFF1A191E),
-    secondaryContainer = Color(0xFF2A292E),
-    onSecondaryContainer = Color(0xFFDCDCDE),
-    tertiary = Color(0xFF8DB4E8),
-    onTertiary = Color(0xFF0B1F3A),
-    tertiaryContainer = Color(0xFF1B2A40),
-    onTertiaryContainer = Color(0xFFC6DBF5),
-    background = Color(0xFF0E0E10),
-    onBackground = Color(0xFFDCDCDE),
-    surface = Color(0xFF1A191E),
-    onSurface = Color(0xFFDCDCDE),
-    surfaceVariant = Color(0xFF2A292E),
-    onSurfaceVariant = Color(0xFF9B9B9D),
+    primary = Color(0xFFFFB59A),
+    onPrimary = Color(0xFF5B1B00),
+    primaryContainer = Color(0xFF3A2620),
+    onPrimaryContainer = Color(0xFFFFDBCF),
+    inversePrimary = Color(0xFFB85A35),
+    secondary = Color(0xFFD3C8C3),
+    onSecondary = Color(0xFF362F2C),
+    secondaryContainer = Color(0xFF332B27),
+    onSecondaryContainer = Color(0xFFEDE2DD),
+    tertiary = Color(0xFF75D5E0),
+    onTertiary = Color(0xFF00363B),
+    tertiaryContainer = Color(0xFF11363A),
+    onTertiaryContainer = Color(0xFFA5EEF6),
+    background = Color(0xFF120E0C),
+    onBackground = Color(0xFFEFE4DF),
+    surface = Color(0xFF211B18),
+    onSurface = Color(0xFFEFE4DF),
+    surfaceVariant = Color(0xFF322A26),
+    onSurfaceVariant = Color(0xFFB3A9A4),
     surfaceTint = Color(0x00000000),
-    inverseSurface = Color(0xFFDCDCDE),
-    inverseOnSurface = Color(0xFF1A191E),
+    inverseSurface = Color(0xFFEFE4DF),
+    inverseOnSurface = Color(0xFF33302E),
     error = Color(0xFFFF6B5E),
     onError = Color(0xFF3B0907),
     errorContainer = Color(0xFF3D1514),
     onErrorContainer = Color(0xFFFFB4AB),
-    outline = Color(0xFF6D6C71),
-    outlineVariant = Color(0xFF2A292E),
+    outline = Color(0xFF82776F),
+    outlineVariant = Color(0xFF322A26),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF2A292E),
-    surfaceDim = Color(0xFF0E0E10),
-    surfaceContainerLowest = Color(0xFF0E0E10),
-    surfaceContainerLow = Color(0xFF1A191E),
-    surfaceContainer = Color(0xFF1A191E),
-    surfaceContainerHigh = Color(0xFF232228),
-    surfaceContainerHighest = Color(0xFF2A292E),
+    // 层次：画布 < 卡片 < 稍亮的浮层 < 输入框与分隔
+    surfaceBright = Color(0xFF322A26),
+    surfaceDim = Color(0xFF120E0C),
+    surfaceContainerLowest = Color(0xFF120E0C),
+    surfaceContainerLow = Color(0xFF211B18),
+    surfaceContainer = Color(0xFF211B18),
+    surfaceContainerHigh = Color(0xFF2A2320),
+    surfaceContainerHighest = Color(0xFF322A26),
 )

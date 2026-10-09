@@ -37,7 +37,7 @@
     <string name="settings_sync_off">未开启 · 支持谷歌云盘 / WebDAV / FTP，以及本地备份</string>
     <string name="settings_theme">主题</string>
     <string name="settings_dynamic_color">动态取色</string>
-    <string name="settings_dynamic_color_summary">强调色、卡片与底栏都跟随系统壁纸；关闭时为小衣柜红（Android 12+）</string>
+    <string name="settings_dynamic_color_summary">强调色、卡片与底栏都跟随系统壁纸；关闭时为小衣柜的陶土色（Android 12+）</string>
     <string name="settings_about">关于</string>
 
     <!-- AI 服务 -->

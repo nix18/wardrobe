@@ -71,7 +71,7 @@ fun WardrobeTheme(
         dark -> DarkColors
         else -> LightColors
     }
-    // 动态取色时，品牌色、指示条、卡片、底栏等也全部从壁纸配色推导，避免一部分跟随壁纸、一部分仍是小衣柜红
+    // 动态取色时，品牌色、选中状态、卡片、底栏等也全部从壁纸配色推导，避免一部分跟随壁纸、一部分仍是品牌色
     val extra = when {
         dynamic -> dynamicExtraColors(colors, dark)
         dark -> DarkExtraColors
@@ -114,10 +114,9 @@ private fun ColorScheme.withCanvasRoles(dark: Boolean): ColorScheme =
         )
     }
 
-/** 由（动态）配色推导的附加颜色：品牌色即主色，三个彩色图标块用主 / 次 / 第三色的容器色 */
+/** 由（动态）配色推导的附加颜色：品牌色即主色，卡片、底栏、画布按同样的层次取自 surface 系列 */
 private fun dynamicExtraColors(scheme: ColorScheme, dark: Boolean) = ExtraColors(
     brand = scheme.primary,
-    link = scheme.tertiary,
     imageLabel = if (dark) Color(0x8C000000) else Color(0x73000000),
     card = scheme.surface,
     tabInactive = scheme.onSurfaceVariant,
@@ -129,7 +128,4 @@ private fun dynamicExtraColors(scheme: ColorScheme, dark: Boolean) = ExtraColors
     subPageBar = if (dark) scheme.surface else scheme.background,
     formLabel = scheme.onSurfaceVariant,
     hint = scheme.outline,
-    tileRed = Tile(scheme.primaryContainer, scheme.primary),
-    tileBlue = Tile(scheme.secondaryContainer, scheme.secondary),
-    tileGreen = Tile(scheme.tertiaryContainer, scheme.tertiary),
 )
