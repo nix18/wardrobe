@@ -77,6 +77,7 @@ import io.github.nix18.wardrobe.ui.search.SearchUiState
 import io.github.nix18.wardrobe.ui.search.TagSearchBody
 import io.github.nix18.wardrobe.ui.settings.MeActions
 import io.github.nix18.wardrobe.ui.settings.MeContent
+import io.github.nix18.wardrobe.ui.settings.RecentGarment
 import io.github.nix18.wardrobe.ui.settings.SettingsOverview
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
 import io.github.nix18.wardrobe.ui.tryon.TryOnActions
@@ -87,6 +88,7 @@ import io.github.nix18.wardrobe.ui.wardrobe.WardrobeActions
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeContent
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeFilters
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeUiState
+import java.io.File
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -94,7 +96,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * 主要界面的截图（用示例数据渲染真实的 Compose 界面），用于检查设计改动。
@@ -305,7 +306,12 @@ class ScreenshotTest {
                         garmentCount = 128,
                         favoriteCount = 36,
                         outfitCount = 12,
-                        recentCovers = listOf("thumbs/coat.jpg", "thumbs/dress.jpg", "thumbs/shirt.jpg", "thumbs/sneaker.jpg"),
+                        recent = listOf(
+                            RecentGarment("5", "羊毛大衣", "thumbs/coat.jpg"),
+                            RecentGarment("2", "碎花连衣裙", "thumbs/dress.jpg"),
+                            RecentGarment("7", "白衬衫", "thumbs/shirt.jpg"),
+                            RecentGarment("3", "白色运动鞋", "thumbs/sneaker.jpg"),
+                        ),
                     ),
                     actions = MeActions(),
                 )

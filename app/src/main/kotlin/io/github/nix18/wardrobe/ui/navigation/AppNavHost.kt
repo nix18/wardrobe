@@ -128,6 +128,7 @@ fun AppNavHost(
                     onOpenDrawer = onOpenDrawer,
                     onOpenDedupe = onOpenDedupe,
                     onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
+                    onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
                 )
             }
         }

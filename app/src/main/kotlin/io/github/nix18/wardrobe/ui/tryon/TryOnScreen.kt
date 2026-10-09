@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,8 +44,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +84,7 @@ import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun TryOnScreen(
@@ -93,6 +97,7 @@ fun TryOnScreen(
     viewModel: TryOnViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val showHistory by viewModel.showHistory.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
@@ -147,7 +152,9 @@ fun TryOnScreen(
             onCancelJob = viewModel::cancelJob,
             onDismissJob = viewModel::dismissJob,
             onRetryJob = viewModel::retryFailedViews,
+            onHistoryShown = viewModel::historyShown,
         ),
+        scrollToHistory = showHistory,
     )
 }
 
@@ -173,10 +180,28 @@ internal class TryOnActions(
     val onCancelJob: (String) -> Unit = {},
     val onDismissJob: (String) -> Unit = {},
     val onRetryJob: (String) -> Unit = {},
+    val onHistoryShown: () -> Unit = {},
 )
 
+/** [scrollToHistory] 为 true 时滚到试穿记录，完成后调用 [TryOnActions.onHistoryShown] */
 @Composable
-internal fun TryOnContent(state: TryOnUiState, snackbar: SnackbarHostState, actions: TryOnActions) {
+internal fun TryOnContent(
+    state: TryOnUiState,
+    snackbar: SnackbarHostState,
+    actions: TryOnActions,
+    scrollToHistory: Boolean = false,
+) {
+    val listState = rememberLazyListState()
+    // 试穿记录在列表最后：表头之后是记录行（没有记录时是一行提示）
+    val historyRows = if (state.history.isEmpty()) 1 else (state.history.size + HISTORY_COLUMNS - 1) / HISTORY_COLUMNS
+    val historyItems by rememberUpdatedState(1 + historyRows)
+    LaunchedEffect(scrollToHistory) {
+        if (!scrollToHistory) return@LaunchedEffect
+        // 等列表排好再滚，否则还不知道一共有多少项
+        val header = snapshotFlow { listState.layoutInfo.totalItemsCount - historyItems }.first { it > 0 }
+        listState.animateScrollToItem(header)
+        actions.onHistoryShown()
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -193,6 +218,7 @@ internal fun TryOnContent(state: TryOnUiState, snackbar: SnackbarHostState, acti
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),

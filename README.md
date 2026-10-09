@@ -42,6 +42,7 @@
   顶栏右侧是「只看收藏」和搜索，下面是类别胶囊与筛选按钮；衣物以双列瀑布流卡片展示，图片按原比例占位；
 - 衣物详情：图片轮播、名称、描述与标签，品牌、尺码等信息，底部操作栏放收藏、编辑与「试穿这件」；
 - 「我的」：衣橱概览（同步状态、衣物 / 收藏 / 试穿 / 模特数量、最近添加）、常用入口四宫格和设置分组；
+  点数量分别进入衣柜（全部 / 只看收藏）、试穿记录与模特管理，点最近添加的衣物进入详情；
 - 支持深色模式，也可以在设置中改用系统壁纸取色（整套界面一起变色）；
 - 图标为自绘的线性图标，包括衣架、人台、衣柜和各类衣物等主题图标；
 - 应用图标是陶土色底上的白色落地试衣镜与两颗闪光（代表 AI 试穿），矢量绘制，支持 Android 13 主题图标。
@@ -82,8 +83,22 @@ GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构�
 `wardrobe-preview-apk` 为流畅版，日常安装用这个；`wardrobe-debug-apk` 为可调试的调试包，用于排查问题。
 两者包名与签名相同，可以互相覆盖安装、数据保留。可调试的包不会使用 Compose 自带的基线配置文件，滑动与页面切换会明显更卡。
 
-版本号：`versionCode` 取 git 提交数（版本名 `0.2.<提交数>`），每次提交自动增加；调试包使用仓库内固定的 `app/debug.keystore` 签名，
-因此任意一次 CI 构建的调试包都可以直接覆盖安装之前的版本。发布版请另行配置自己的签名。
+版本号：`versionCode` 取 git 提交数，每次提交自动增加；版本名平时为 `0.2.<提交数>`，发布时由标签指定（`-PappVersion=1.0.0`）。
+调试包使用仓库内固定的 `app/debug.keystore` 签名，因此任意一次 CI 构建的调试包都可以直接覆盖安装之前的版本。
+
+### 发布正式版
+
+正式版（包名 `io.github.nix18.wardrobe`）开启 R8 压缩与混淆，用自己的发布密钥签名，与调试包、流畅版可以同时安装。
+
+1. 一次性配置：在仓库 Settings → Secrets and variables → Actions 添加 `RELEASE_KEYSTORE_BASE64`（PKCS12 发布密钥库文件的 base64）
+   与 `RELEASE_KEYSTORE_PASSWORD`（密码）；密钥别名默认 `wardrobe`，可用仓库变量 `RELEASE_KEY_ALIAS` 修改。
+   **发布密钥务必另外妥善备份**：丢失后新版本无法覆盖安装旧版本。
+2. 发布前可推送一个提交说明含 `[release-check]` 的提交：CI 会用调试签名构建发布版，在模拟器上跑冒烟测试（`.github/scripts/smoke_test.sh`）。
+3. 写好发布说明 `docs/releases/v1.2.3.md`，推送标签 `v1.2.3`：`.github/workflows/release.yml` 会构建、校验签名、在模拟器上冒烟测试，
+   通过后创建 GitHub Release，附上 APK 与 R8 映射文件（`mapping.txt`，用来还原崩溃堆栈）。
+
+本地构建发布版：设置环境变量 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`（可选 `RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）后运行
+`./gradlew :app:assembleRelease -PappVersion=1.2.3`；没有设置时退回调试签名，只能用于测试。
 
 ## 使用提示
 
@@ -110,7 +125,7 @@ Android 上调用 Google 授权需要在 Google Cloud 项目中登记应用的�
 3. “客户端 → 创建客户端 → Android”，填写包名与 SHA-1：
    - 调试包（CI 构建的 APK）：包名 `io.github.nix18.wardrobe.debug`，SHA-1 `94:B8:C6:1D:57:6C:0F:FA:37:C7:C9:B4:0E:97:D3:68:3D:F1:7C:90`
      （即仓库内 `app/debug.keystore`，可用 `keytool -list -v -keystore app/debug.keystore -storepass android` 查看）；
-   - 发布版：包名 `io.github.nix18.wardrobe` 与你自己的发布签名的 SHA-1。
+   - 正式版：包名 `io.github.nix18.wardrobe` 与发布密钥的 SHA-1（`keytool -list -v -keystore 发布密钥库 -storetype PKCS12`）。
 
 未配置时登录会提示“Google 登录尚未配置”，并显示当前安装包的包名与 SHA-1。设备需要有 Google Play 服务并能访问 Google；
 没有的话可以改用 WebDAV（如坚果云）或 FTP。

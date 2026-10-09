@@ -54,6 +54,7 @@ class WardrobeViewModel @Inject constructor(
     providers: AiProviderRepository,
     private val scheduler: WorkScheduler,
     private val importer: BatchImporter,
+    requests: WardrobeRequests,
 ) : ViewModel() {
 
     private val filters = MutableStateFlow(WardrobeFilters())
@@ -65,6 +66,13 @@ class WardrobeViewModel @Inject constructor(
     val messages: StateFlow<String?> = _messages.asStateFlow()
 
     init {
+        // 其他页面要求显示全部 / 只看收藏：清掉类别与位置筛选，保留排序
+        viewModelScope.launch {
+            requests.favoritesOnly.filterNotNull().collect { only ->
+                filters.update { it.copy(categoryId = null, locationId = null, favoritesOnly = only) }
+                requests.consume()
+            }
+        }
         // 批量导入完成后的结果说明
         viewModelScope.launch {
             importer.result.filterNotNull().collect {

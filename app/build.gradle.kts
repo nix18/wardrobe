@@ -21,9 +21,20 @@ val gitCommitCount: Int = runCatching {
 /** 运行界面截图测试：./gradlew :app:testDebugUnitTest -Pscreenshots */
 val screenshots: Boolean = providers.gradleProperty("screenshots").isPresent
 
+/** 版本名：发布时由标签指定（./gradlew :app:assembleRelease -PappVersion=1.0.0），平时为 0.2.<提交数> */
+val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.2.$gitCommitCount"
+
+/**
+ * 发布签名，从环境变量读取（CI 里来自仓库 Secrets，见 .github/workflows/release.yml）：
+ * RELEASE_STORE_FILE 密钥库路径，RELEASE_STORE_PASSWORD 密码，RELEASE_KEY_ALIAS 密钥别名（默认 wardrobe），
+ * RELEASE_KEY_PASSWORD 密钥密码（默认与密钥库密码相同，PKCS12 密钥库两者必须相同）。
+ */
+val releaseStoreFile: String? = providers.environmentVariable("RELEASE_STORE_FILE").orNull
+val releaseStorePassword: String? = providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+
 base {
-    // APK 文件名带上版本，便于区分不同构建：wardrobe-0.2.15-debug.apk
-    archivesName = "wardrobe-0.2.$gitCommitCount"
+    // APK 文件名带上版本，便于区分不同构建：wardrobe-0.2.15-debug.apk、wardrobe-1.0.0-release.apk
+    archivesName = "wardrobe-$appVersion"
 }
 
 android {
@@ -35,17 +46,25 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = gitCommitCount
-        versionName = "0.2.$gitCommitCount"
+        versionName = appVersion
     }
 
     signingConfigs {
         // 固定的调试签名（随仓库提交）。否则每台机器、每次 CI 都会生成新的调试密钥，签名不同的新包无法覆盖安装。
-        // 只用于 debug 包；发布版需另行配置自己的签名。
+        // 只用于 debug 包与流畅版；正式发布用下面的发布签名。
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        if (releaseStoreFile != null && releaseStorePassword != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull ?: "wardrobe"
+                keyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull ?: releaseStorePassword
+            }
         }
     }
 
@@ -58,6 +77,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 没有配置发布签名时（本地构建、CI 的发布版检查）退回调试签名，只用来验证 R8 处理后的包能否正常运行，
+            // 不能对外分发：发布流程会检查签名不是调试密钥
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         // 流畅版：与调试包同包名、同签名（可直接覆盖安装，数据保留），但不可调试。
         // 可调试的包不会使用 Compose 自带的基线配置文件、运行时优化也受限，滑动和转场明显更卡；日常使用装这个。

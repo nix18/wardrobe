@@ -13,6 +13,8 @@
     <string name="me_quick_outfits_none">去试穿</string>
     <string name="me_quick_dedupe">找重复衣物</string>
     <string name="me_recent">最近添加</string>
+    <string name="me_recent_all">全部</string>
+    <string name="me_recent_item">最近添加的第 %1$d 件衣物</string>
     <!-- 设置首页 -->
     <string name="settings_section_ai">AI</string>
     <string name="settings_section_wardrobe">衣柜</string>
