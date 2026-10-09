@@ -257,6 +257,37 @@ class TryOnAiServiceTest {
     }
 
     @Test
+    fun layeredGarments_areNumberedInsideOut() {
+        val vars = ImagePrompts.forTryOn(
+            view = TryOnView.FRONT,
+            baseView = TryOnView.FRONT,
+            garments = listOf(
+                ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "白色T恤", layer = 1, layers = 2))),
+                ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "格子衬衫", layer = 2, layers = 2))),
+                ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "牛仔裤"))),
+            ),
+            hasReference = false,
+            note = "",
+            english = false,
+        )
+        val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.DOUBAO, AiTask.TRY_ON), vars)
+        assertTrue(prompt.contains("图2：上装（第 1 层，共 2 层，由内到外）——白色T恤"))
+        assertTrue(prompt.contains("图3：上装（第 2 层，共 2 层，由内到外）——格子衬衫"))
+        assertTrue(prompt.contains("图4：下装——牛仔裤"))
+        assertTrue(prompt.contains("第 1 层贴身"))
+
+        val english = ImagePrompts.forTryOn(
+            view = TryOnView.FRONT,
+            baseView = TryOnView.FRONT,
+            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.OUTER, "trench coat", layer = 2, layers = 2)))),
+            hasReference = false,
+            note = "",
+            english = true,
+        )
+        assertTrue(english.getValue(ImagePrompts.IMAGES).contains("outerwear (layer 2 of 2, inside to outside) — trench coat"))
+    }
+
+    @Test
     fun modelPrompts_describeBodyAndAppearance() {
         val vars = ImagePrompts.forModelCreate(profile.copy(appearance = "短发，戴眼镜"), "", english = false)
         val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.DOUBAO, AiTask.MODEL_CREATE), vars)

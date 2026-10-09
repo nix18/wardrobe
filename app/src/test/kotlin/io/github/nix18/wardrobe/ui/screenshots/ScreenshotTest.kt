@@ -380,7 +380,8 @@ class ScreenshotTest {
                             WearableGarment("5", "驼色双排扣羊毛大衣", "thumbs/coat.jpg", TryOnSlot.OUTER),
                             WearableGarment("4", "深蓝直筒牛仔裤", "thumbs/jeans.jpg", TryOnSlot.BOTTOM),
                         ),
-                        selection = mapOf(TryOnSlot.TOP to "1", TryOnSlot.BOTTOM to "4"),
+                        // 上装叠穿两件：T 恤在里、衬衫在外
+                        selection = mapOf(TryOnSlot.TOP to listOf("1", "7"), TryOnSlot.BOTTOM to listOf("4")),
                         history = listOf(
                             outfit("o1", "thumbs/look2.jpg"),
                             outfit("o2", "thumbs/look1.jpg"),

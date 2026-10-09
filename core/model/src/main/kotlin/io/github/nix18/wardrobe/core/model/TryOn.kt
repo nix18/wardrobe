@@ -9,7 +9,7 @@ enum class TryOnView(val label: String) {
     BACK("背面"),
 }
 
-/** 衣物的试穿类别：决定它在试穿时占用哪个位置（同一位置同时只穿一件） */
+/** 衣物的试穿类别：决定它在试穿时属于哪个位置（同一位置可以叠穿多件，按选择顺序由内到外） */
 enum class GarmentType(val label: String, val slot: TryOnSlot) {
     AUTO("自动", TryOnSlot.NONE),
     TOP("上装", TryOnSlot.TOP),
@@ -50,7 +50,7 @@ enum class GarmentType(val label: String, val slot: TryOnSlot) {
     }
 }
 
-/** 试穿时的“位置槽”，同一槽同时只穿一件 */
+/** 试穿时的“位置槽”；同一槽可以叠穿多件 */
 enum class TryOnSlot(val label: String) {
     TOP("上装"),
     OUTER("外套"),

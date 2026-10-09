@@ -77,6 +77,9 @@
     <string name="tryon_view_side">侧面</string>
     <string name="tryon_view_back">背面</string>
     <string name="tryon_take_off">不穿</string>
+    <string name="tryon_layer_hint">同一类可以多选叠穿：先选的穿在里层，后选的套在外面</string>
+    <string name="tryon_layer">第 %1$d 层</string>
+    <string name="tryon_too_many">一次最多试穿 8 件</string>
     <string name="tryon_slot_empty">衣柜里还没有这一类衣物</string>
     <string name="tryon_no_garments_title">还没有可以试穿的衣物</string>
     <string name="tryon_no_garments_message">在衣柜里添加衣物后，按类别（上装、下装、连衣裙等）选择即可让模特试穿</string>

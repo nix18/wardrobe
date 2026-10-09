@@ -74,8 +74,8 @@ data class TryOnUiState(
     val selectedModelId: String? = null,
     val modelJobs: Map<String, ModelJob> = emptyMap(),
     val garments: List<WearableGarment> = emptyList(),
-    /** 每个位置当前选中的衣物 id */
-    val selection: Map<TryOnSlot, String> = emptyMap(),
+    /** 每个位置选中的衣物 id：同一位置可以叠穿多件，按点选顺序由内到外 */
+    val selection: Map<TryOnSlot, List<String>> = emptyMap(),
     val slot: TryOnSlot = TryOnSlot.TOP,
     val views: Set<TryOnView> = TryOnView.entries.toSet(),
     val note: String = "",
@@ -100,9 +100,12 @@ data class TryOnUiState(
             ?: models.firstOrNull { it.isDefault }
             ?: models.firstOrNull()
 
-    /** 按穿着层次排序（内层在前），也是参考图的顺序 */
+    /** 按穿着层次排序（内层在前），也是参考图的顺序：先按位置，同一位置内按点选顺序 */
     val worn: List<WearableGarment>
-        get() = SLOTS.mapNotNull { slot -> selection[slot]?.let { id -> garments.firstOrNull { it.id == id } } }
+        get() = SLOTS.flatMap { slot -> selection[slot].orEmpty().mapNotNull { id -> garments.firstOrNull { it.id == id } } }
+
+    /** [id] 在其位置里的层次（1 起，由内到外）；未选中为 0 */
+    fun layerOf(slot: TryOnSlot, id: String): Int = selection[slot].orEmpty().indexOf(id) + 1
 
     fun garmentsFor(slot: TryOnSlot): List<WearableGarment> = garments.filter { it.slot == slot }
 
@@ -124,6 +127,9 @@ data class TryOnUiState(
             TryOnSlot.TOP, TryOnSlot.BOTTOM, TryOnSlot.DRESS, TryOnSlot.OUTER,
             TryOnSlot.SHOES, TryOnSlot.HAT, TryOnSlot.ACCESSORY,
         )
+
+        /** 一次最多试穿的件数：参考图再多，模型也难以兼顾每件的细节 */
+        const val MAX_WORN = 8
     }
 }
 
@@ -178,7 +184,9 @@ class TryOnViewModel @Inject constructor(
                     _state.update { s ->
                         // 衣物被删除或改成不可试穿时，同步移除选择
                         val ids = garments.associateBy { it.id }
-                        val selection = s.selection.filter { (slot, id) -> ids[id]?.slot == slot }
+                        val selection = s.selection
+                            .mapValues { (slot, list) -> list.filter { id -> ids[id]?.slot == slot } }
+                            .filterValues { it.isNotEmpty() }
                         s.copy(loading = false, garments = garments, selection = selection)
                     }
                     applyPendingGarments()
@@ -253,9 +261,14 @@ class TryOnViewModel @Inject constructor(
         viewModelScope.launch { poseRepository.delete(id) }
     }
 
-    /** 选中/取消（同一件再点一次即取消） */
+    /** 选中 / 取消：同一位置可以选多件叠穿（按点选顺序由内到外），同一件再点一次即取消 */
     fun toggle(garment: WearableGarment) {
-        if (_state.value.selection[garment.slot] == garment.id) takeOff(garment.slot) else wear(garment)
+        val s = _state.value
+        when {
+            garment.id in s.selection[garment.slot].orEmpty() -> _state.update { it.copy(selection = it.selection.without(garment)) }
+            s.worn.size >= TryOnUiState.MAX_WORN -> _messages.trySend(R.string.tryon_too_many)
+            else -> wear(garment)
+        }
     }
 
     fun takeOff(slot: TryOnSlot) = _state.update { it.copy(selection = it.selection - slot) }
@@ -301,14 +314,15 @@ class TryOnViewModel @Inject constructor(
 
     fun dismissJob(jobId: String) = generator.dismiss(jobId)
 
+    /** 穿上一件：加在该位置的最外层。连衣裙也可以和上装、下装叠穿（如衬衫外搭背带裙），不再互相替换 */
     private fun wear(garment: WearableGarment) = _state.update { s ->
-        // 连衣裙与上装/下装互斥
-        val cleared = when (garment.slot) {
-            TryOnSlot.DRESS -> s.selection - TryOnSlot.TOP - TryOnSlot.BOTTOM
-            TryOnSlot.TOP, TryOnSlot.BOTTOM -> s.selection - TryOnSlot.DRESS
-            else -> s.selection
-        }
-        s.copy(selection = cleared + (garment.slot to garment.id), slot = garment.slot)
+        val list = s.selection[garment.slot].orEmpty()
+        if (garment.id in list) s else s.copy(selection = s.selection + (garment.slot to list + garment.id), slot = garment.slot)
+    }
+
+    private fun Map<TryOnSlot, List<String>>.without(garment: WearableGarment): Map<TryOnSlot, List<String>> {
+        val rest = this[garment.slot].orEmpty() - garment.id
+        return if (rest.isEmpty()) this - garment.slot else this + (garment.slot to rest)
     }
 
     /** “重新试穿”：恢复记录中的模特、衣物与补充要求 */

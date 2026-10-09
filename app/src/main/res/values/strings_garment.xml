@@ -41,7 +41,7 @@
     <string name="edit_size">尺码</string>
     <string name="edit_price">价格</string>
     <string name="edit_try_on_settings">试穿设置</string>
-    <string name="edit_try_on_hint">决定 AI 试穿时这件衣物穿在哪个位置（同一位置一次只穿一件）。“自动”会根据类别和 AI 标签推断，识别不准时可以手动指定。</string>
+    <string name="edit_try_on_hint">决定 AI 试穿时这件衣物穿在哪个位置（同一位置可以叠穿多件）。“自动”会根据类别和 AI 标签推断，识别不准时可以手动指定。</string>
     <string name="edit_try_on_type">试穿类别</string>
     <string name="edit_cover">封面</string>
     <string name="edit_add_photo">添加照片</string>

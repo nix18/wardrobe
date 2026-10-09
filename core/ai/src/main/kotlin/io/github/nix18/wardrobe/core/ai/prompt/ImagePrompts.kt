@@ -77,7 +77,11 @@ object ImagePrompts {
     /** 一张衣物参考图；[items] 多于一件时是拼图，按从左到右、从上到下的顺序排列 */
     class GarmentImage(val items: List<GarmentInfo>)
 
-    class GarmentInfo(val slot: TryOnSlot, val description: String)
+    /**
+     * 一件衣物：[slot] 为位置，[description] 为描述。同一位置叠穿多件时，[layer] 为由内到外的层次（1 起），
+     * [layers] 为该位置的总件数；只有一件时不标层次。
+     */
+    class GarmentInfo(val slot: TryOnSlot, val description: String, val layer: Int = 1, val layers: Int = 1)
 
     /**
      * 试穿动作。[imageView] 非空时动作骨骼图紧跟在图1之后发送，值为骨骼所画的视角
@@ -286,8 +290,15 @@ object ImagePrompts {
         else -> "模特的正面全身照，只用于确认人物外貌与身材"
     }
 
-    private fun garmentLine(item: GarmentInfo, english: Boolean): String =
-        (if (english) slotName(item.slot) else item.slot.label) + (if (english) " — " else "——") + item.description
+    private fun garmentLine(item: GarmentInfo, english: Boolean): String {
+        val slot = if (english) slotName(item.slot) else item.slot.label
+        val layer = when {
+            item.layers <= 1 -> ""
+            english -> " (layer ${item.layer} of ${item.layers}, inside to outside)"
+            else -> "（第 ${item.layer} 层，共 ${item.layers} 层，由内到外）"
+        }
+        return slot + layer + (if (english) " — " else "——") + item.description
+    }
 
     private fun slotName(slot: TryOnSlot): String = when (slot) {
         TryOnSlot.TOP -> "top"
@@ -415,7 +426,7 @@ object ImagePrompts {
 2. {{pose_rule}}
 3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱和阴影与身体姿态相符；
 4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
-5. 多件衣物按常理层叠穿着（外套在最外层）；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
+5. 多件衣物层叠穿着：同一位置标了层次的按由内到外的顺序穿（第 1 层贴身，后面的依次套在外面，外层不要完全遮住内层，领口、下摆或袖口能看出层次），外套在最外层；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
 6. {{view_rule}}
 7. 头顶到鞋底完整入画，竖版 3:4 构图，写实摄影风格，细节清晰；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
 {{note}}"""
@@ -429,7 +440,7 @@ Requirements:
 2. {{pose_rule}}
 3. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and shadows that follow the body.
 4. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
-5. Layer multiple items naturally (outerwear on the outside). Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
+5. Layer multiple items: items marked with layers are worn from the inside out (layer 1 next to the body, each following layer over it, with the inner layers still visible at the collar, hem or cuffs), and outerwear goes outermost. Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
 6. {{view_rule}}
 7. Show the whole body from head to feet, portrait 3:4, photorealistic with sharp detail. No text, watermark, border or collage; exactly one person in the image.
 {{note}}"""

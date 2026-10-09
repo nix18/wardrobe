@@ -12,6 +12,7 @@ import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.image.ImageStore
@@ -190,7 +191,8 @@ class TryOnGenerator @Inject constructor(
             ?: throw IllegalStateException("“${model.name}”还没有形象图，请先在模特页生成")
 
         val snapshot = taxonomy.current()
-        val items = garments.getMany(garmentIds).mapNotNull { it.toTryOnItem(snapshot) }
+        // garmentIds 已按由内到外的顺序排列；同一位置叠穿多件时标上层次
+        val items = numberLayers(garments.getMany(garmentIds).mapNotNull { it.toTryOnItem(snapshot) })
         if (items.isEmpty()) throw IllegalStateException("所选衣物没有照片，无法试穿")
 
         val limit = TryOnAiService.maxInputImages(provider)
@@ -292,6 +294,18 @@ class TryOnGenerator @Inject constructor(
 
     /** 参与试穿的一件衣物：封面照片、AI 识别的衣物位置、提示词中的描述 */
     private class Item(val name: String, val file: String, val bbox: NormalizedRect?, val info: ImagePrompts.GarmentInfo)
+
+    /** 同一位置有多件时，按出现顺序标上由内到外的层次（第 1 层最贴身） */
+    private fun numberLayers(items: List<Item>): List<Item> {
+        val counts = items.groupingBy { it.info.slot }.eachCount()
+        val seen = mutableMapOf<TryOnSlot, Int>()
+        return items.map { item ->
+            val slot = item.info.slot
+            val layer = (seen[slot] ?: 0) + 1
+            seen[slot] = layer
+            Item(item.name, item.file, item.bbox, ImagePrompts.GarmentInfo(slot, item.info.description, layer, counts.getValue(slot)))
+        }
+    }
 
     private fun Garment.toTryOnItem(snapshot: TaxonomySnapshot): Item? {
         val cover = coverImage ?: return null

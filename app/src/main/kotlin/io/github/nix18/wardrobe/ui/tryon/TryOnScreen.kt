@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -410,7 +413,7 @@ private fun GarmentPicker(
                 text = if (count > 0) "${slot.label} $count" else slot.label,
                 selected = slot == state.slot,
                 onClick = { onSlot(slot) },
-                leading = if (state.selection.containsKey(slot)) {
+                leading = if (!state.selection[slot].isNullOrEmpty()) {
                     { AppIcon(R.drawable.ic_check, null, size = 14.dp) }
                 } else {
                     null
@@ -429,15 +432,27 @@ private fun GarmentPicker(
         )
         return
     }
-    val selectedId = state.selection[state.slot]
+    val selected = state.selection[state.slot].orEmpty()
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "none") {
-            TakeOffTile(selected = selectedId == null, onClick = { onTakeOff(state.slot) })
+            TakeOffTile(selected = selected.isEmpty(), onClick = { onTakeOff(state.slot) })
         }
         items(items, key = { it.id }) { garment ->
-            GarmentTile(garment, selected = garment.id == selectedId, onClick = { onToggle(garment) })
+            GarmentTile(
+                garment = garment,
+                layer = state.layerOf(state.slot, garment.id),
+                // 同一位置选了多件时才显示层次编号
+                showLayer = selected.size > 1,
+                onClick = { onToggle(garment) },
+            )
         }
     }
+    Text(
+        stringResource(R.string.tryon_layer_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+    )
 }
 
 private val TileSize = 76.dp
@@ -465,18 +480,43 @@ private fun TakeOffTile(selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** 衣物缩略块：[layer] 为选中后的层次（0 为未选中），[showLayer] 时在右上角显示层次编号 */
 @Composable
-private fun GarmentTile(garment: WearableGarment, selected: Boolean, onClick: () -> Unit) {
+private fun GarmentTile(garment: WearableGarment, layer: Int, showLayer: Boolean, onClick: () -> Unit) {
+    val selected = layer > 0
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(TileSize)) {
-        LocalImage(
-            relativePath = garment.thumbName,
-            contentDescription = garment.name,
-            modifier = Modifier
-                .size(TileSize)
-                .clip(MaterialTheme.shapes.medium)
-                .border(selectionBorder(selected), MaterialTheme.shapes.medium)
-                .clickable(onClick = onClick),
-        )
+        Box {
+            LocalImage(
+                relativePath = garment.thumbName,
+                contentDescription = garment.name,
+                modifier = Modifier
+                    .size(TileSize)
+                    .clip(MaterialTheme.shapes.medium)
+                    .border(selectionBorder(selected), MaterialTheme.shapes.medium)
+                    .clickable(onClick = onClick),
+            )
+            if (selected && showLayer) {
+                val layerText = stringResource(R.string.tryon_layer, layer)
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.extraColors.brand)
+                        .semantics { contentDescription = layerText },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        layer.toString(),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
         Text(
             garment.name,
             style = MaterialTheme.typography.labelSmall,
