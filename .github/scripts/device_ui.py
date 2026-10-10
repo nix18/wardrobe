@@ -38,19 +38,28 @@ def dump():
         time.sleep(1)
     else:
         raise RuntimeError("uiautomator dump failed")
+    root = ET.fromstring(raw)
+    parent = {child: node for node in root.iter() for child in node}
     nodes = []
-    for node in ET.fromstring(raw).iter("node"):
+    for node in root.iter("node"):
         labels = set()
         for key in ("text", "content-desc"):
             value = (node.get(key) or "").strip()
             if value:
                 labels.add(value)
                 labels.update(part.strip() for part in re.split(r"[,，\n]", value) if part.strip())
+        # 完整导出里图标等子节点也会单独列出：开关的选中状态记在外层的按钮节点上，向上找几层
+        checked, up = False, node
+        for _ in range(4):
+            if up is None:
+                break
+            checked = checked or up.get("checked") == "true"
+            up = parent.get(up)
         m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
         if labels and m:
             x1, y1, x2, y2 = map(int, m.groups())
             if x2 > x1 and y2 > y1:
-                nodes.append((labels, ((x1 + x2) // 2, (y1 + y2) // 2), node.get("checked") == "true"))
+                nodes.append((labels, ((x1 + x2) // 2, (y1 + y2) // 2), checked))
     return nodes
 
 
@@ -107,6 +116,7 @@ def checked(text, expected):
             return
         time.sleep(1)
     shot(f"fail-{text}")
+    print(adb("shell", "cat", "/sdcard/window.xml", check=False))
     sys.exit(f"expected {text} checked={expected}, got {states}")
 
 
