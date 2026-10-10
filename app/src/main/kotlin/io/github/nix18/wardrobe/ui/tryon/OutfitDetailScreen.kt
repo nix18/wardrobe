@@ -47,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,7 +69,7 @@ import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.ui.components.ActionSheet
-import io.github.nix18.wardrobe.ui.components.AiGeneratedMark
+import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
@@ -81,15 +80,15 @@ import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import javax.inject.Inject
 
 data class OutfitGarment(val id: String, val name: String, val thumbName: String?)
 
@@ -230,8 +229,7 @@ fun OutfitDetailScreen(
                     Box(
                         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clickable { zoomed = file },
                     ) {
-                        LocalImage(file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                        AiGeneratedMark()
+                        AiLabelledImage(file, Modifier.fillMaxSize())
                     }
                 }
                 OutfitInfo(state, onOpenGarment)
@@ -344,15 +342,13 @@ private fun ZoomDialog(file: String, onDismiss: () -> Unit) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            LocalImage(
+            // 标识贴在图片上，随图片一起缩放、拖动
+            AiLabelledImage(
                 file,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
+                Modifier
                     .fillMaxSize()
                     .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
             )
-            AiGeneratedMark()
         }
     }
 }

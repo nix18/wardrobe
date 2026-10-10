@@ -197,6 +197,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
 
     implementation(libs.coil.compose)
+    implementation(libs.kyant.backdrop)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)

@@ -9,5 +9,5 @@
     <string name="about_licenses">开源组件</string>
     <string name="licenses_title">开源许可</string>
     <string name="licenses_google_terms">Google Play 服务（授权）与 Google ML Kit 姿态检测不是开源组件，依据 Google APIs 服务条款与 ML Kit 条款使用。</string>
-    <string name="about_licenses_text">本应用基于以下开源项目构建：\n• Jetpack Compose / Material 3 / Room / DataStore / WorkManager / Navigation / Hilt（Apache 2.0）\n• Kotlin、kotlinx.coroutines、kotlinx.serialization（Apache 2.0）\n• OkHttp（Apache 2.0）\n• Coil（Apache 2.0）\n• Apache Commons Net（Apache 2.0）\n• 界面图标与应用标志为本项目绘制\n\n本项目以 GPL-3.0 许可发布。</string>
+    <string name="about_licenses_text">本应用基于以下开源项目构建：\n• Jetpack Compose / Material 3 / Room / DataStore / WorkManager / Navigation / Hilt（Apache 2.0）\n• Kotlin、kotlinx.coroutines、kotlinx.serialization（Apache 2.0）\n• OkHttp（Apache 2.0）\n• Coil（Apache 2.0）\n• Backdrop / AndroidLiquidGlass（Apache 2.0）\n• Apache Commons Net（Apache 2.0）\n• 界面图标与应用标志为本项目绘制\n\n本项目以 GPL-3.0 许可发布。</string>
 </resources>

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,8 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -56,6 +60,7 @@ import io.github.nix18.wardrobe.ui.BottomBar
 import io.github.nix18.wardrobe.ui.DrawerContent
 import io.github.nix18.wardrobe.ui.TopLevelDestination
 import io.github.nix18.wardrobe.ui.components.ActionSheetContent
+import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppDialogContent
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.BottomActionBar
@@ -125,10 +130,45 @@ class ScreenshotTest {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             sizes[name] = options.outWidth to options.outHeight
         }
+        // AI 生成的试穿图（2:3，与详情页 3:4 的预览框比例不同）：浅色背景与深色背景各一张
+        val images = File(context.filesDir, "images").apply { mkdirs() }
+        listOf("ai_light", "ai_dark").forEach { name ->
+            javaClass.getResourceAsStream("/screens/$name.jpg")!!.use { input -> File(images, "$name.jpg").outputStream().use { input.copyTo(it) } }
+        }
     }
 
     @Test
     fun wardrobeLight() = shoot("wardrobe-light", ThemeMode.LIGHT) { WardrobeHome() }
+
+    /** “AI生成”标识：详情页的 3:4 预览里图片左右留边，标识应贴在图片右下角；下方为铺满裁切的缩略图（浅色、深色背景） */
+    @Test
+    fun aiMark() = shoot("ai-mark", ThemeMode.LIGHT, hardware = true) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                AiLabelledImage("images/ai_light.jpg", Modifier.fillMaxSize())
+            }
+            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("ai_light", "ai_dark").forEach { name ->
+                    AiLabelledImage(
+                        "images/$name.jpg",
+                        Modifier.weight(1f).aspectRatio(3f / 4f).clip(MaterialTheme.shapes.medium),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
+        }
+    }
+
+    /** 全屏查看：标识与详情页预览中相对图片的位置、大小相同 */
+    @Test
+    fun aiMarkFullscreen() = shoot("ai-mark-fullscreen", ThemeMode.LIGHT, hardware = true) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) { AiLabelledImage("images/ai_light.jpg", Modifier.fillMaxSize()) }
+    }
+
+    @Test
+    fun aiMarkFullscreenDark() = shoot("ai-mark-fullscreen-dark", ThemeMode.LIGHT, hardware = true) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) { AiLabelledImage("images/ai_dark.jpg", Modifier.fillMaxSize()) }
+    }
 
     @Test
     fun wardrobeDark() = shoot("wardrobe-dark", ThemeMode.DARK) { WardrobeHome() }
@@ -428,15 +468,21 @@ class ScreenshotTest {
         }
     }
 
-    private fun shoot(name: String, theme: ThemeMode, dynamic: Boolean = false, content: @Composable () -> Unit) {
-        compose.setContent { WardrobeTheme(themeMode = theme, dynamicColor = dynamic) { content() } }
-        // 等图片在后台解码完成
-        repeat(30) {
-            Thread.sleep(50)
-            compose.waitForIdle()
+    /** @param hardware 用硬件渲染截图：模糊等 RenderEffect 只在硬件渲染时生效（玻璃效果的标识需要） */
+    private fun shoot(name: String, theme: ThemeMode, dynamic: Boolean = false, hardware: Boolean = false, content: @Composable () -> Unit) {
+        if (hardware) System.setProperty("robolectric.pixelCopyRenderMode", "hardware")
+        try {
+            compose.setContent { WardrobeTheme(themeMode = theme, dynamicColor = dynamic) { content() } }
+            // 等图片在后台解码完成
+            repeat(30) {
+                Thread.sleep(50)
+                compose.waitForIdle()
+            }
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            File(outDir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } finally {
+            if (hardware) System.clearProperty("robolectric.pixelCopyRenderMode")
         }
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(outDir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     // ------------------------------------------------------------------ 示例数据
