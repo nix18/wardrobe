@@ -76,12 +76,15 @@ import io.github.nix18.wardrobe.ui.navigation.AboutRoute
 import io.github.nix18.wardrobe.ui.navigation.AiLogRoute
 import io.github.nix18.wardrobe.ui.navigation.AiProvidersRoute
 import io.github.nix18.wardrobe.ui.navigation.BodyProfilesRoute
+import io.github.nix18.wardrobe.ui.navigation.GarmentDetailRoute
 import io.github.nix18.wardrobe.ui.navigation.PromptTemplatesRoute
 import io.github.nix18.wardrobe.ui.navigation.RecognitionSettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.SyncSettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
+import io.github.nix18.wardrobe.ui.wardrobe.WardrobeRequests
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -104,9 +107,12 @@ data class SettingsOverview(
     val garmentCount: Int = 0,
     val favoriteCount: Int = 0,
     val outfitCount: Int = 0,
-    /** 最近添加的几件衣物封面（“我的”页的衣橱概览） */
-    val recentCovers: List<String> = emptyList(),
+    /** 最近添加的几件衣物（“我的”页的衣橱概览，点击进入详情） */
+    val recent: List<RecentGarment> = emptyList(),
 )
+
+/** 最近添加的一件衣物：id、名称与封面缩略图 */
+data class RecentGarment(val id: String, val name: String, val thumbName: String)
 
 private data class Extras(
     val analysisTasks: Int,
@@ -114,7 +120,7 @@ private data class Extras(
     val garments: Int,
     val favorites: Int,
     val outfits: Int,
-    val covers: List<String>,
+    val recent: List<RecentGarment>,
 )
 
 @HiltViewModel
@@ -128,6 +134,8 @@ class SettingsViewModel @Inject constructor(
     models: ModelImageGenerator,
     garments: GarmentRepository,
     outfits: OutfitRepository,
+    private val wardrobeRequests: WardrobeRequests,
+    private val tryOnRequests: TryOnRequests,
 ) : ViewModel() {
 
     private val extras = combine(
@@ -143,7 +151,9 @@ class SettingsViewModel @Inject constructor(
             garments = garmentList.size,
             favorites = garmentList.count { it.favorite },
             outfits = outfitList.size,
-            covers = garmentList.sortedByDescending { it.createdAt }.mapNotNull { it.thumbName }.take(4),
+            recent = garmentList.sortedByDescending { it.createdAt }
+                .mapNotNull { g -> g.thumbName?.let { RecentGarment(g.id, g.name, it) } }
+                .take(4),
         )
     }
 
@@ -168,7 +178,7 @@ class SettingsViewModel @Inject constructor(
             garmentCount = extra.garments,
             favoriteCount = extra.favorites,
             outfitCount = extra.outfits,
-            recentCovers = extra.covers,
+            recent = extra.recent,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsOverview())
 
@@ -179,6 +189,12 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
     }
+
+    /** 让衣柜页显示全部或只看收藏（随后切到衣柜页） */
+    fun showWardrobe(favoritesOnly: Boolean) = wardrobeRequests.show(favoritesOnly)
+
+    /** 让试穿页滚到试穿记录（随后切到试穿页） */
+    fun showTryOnHistory() = tryOnRequests.showHistory()
 }
 
 @Composable
@@ -187,6 +203,7 @@ fun SettingsScreen(
     onOpenDrawer: () -> Unit,
     onOpenDedupe: () -> Unit,
     onOpenTryOn: () -> Unit,
+    onOpenWardrobe: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -198,7 +215,14 @@ fun SettingsScreen(
             onNavigate = onNavigate,
             onOpenDrawer = onOpenDrawer,
             onOpenDedupe = onOpenDedupe,
-            onOpenTryOn = onOpenTryOn,
+            onOpenWardrobe = { favoritesOnly ->
+                viewModel.showWardrobe(favoritesOnly)
+                onOpenWardrobe()
+            },
+            onOpenTryOnHistory = {
+                viewModel.showTryOnHistory()
+                onOpenTryOn()
+            },
             onTheme = { themeDialog = true },
             onDynamicColor = viewModel::setDynamicColor,
         ),
@@ -220,7 +244,10 @@ internal class MeActions(
     val onNavigate: (Any) -> Unit = {},
     val onOpenDrawer: () -> Unit = {},
     val onOpenDedupe: () -> Unit = {},
-    val onOpenTryOn: () -> Unit = {},
+    /** 打开衣柜页；参数为是否只看收藏 */
+    val onOpenWardrobe: (Boolean) -> Unit = {},
+    /** 打开试穿页并滚到试穿记录 */
+    val onOpenTryOnHistory: () -> Unit = {},
     val onTheme: () -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
 )
@@ -238,7 +265,7 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions) {
         topBar = { MeTopBar(actions.onOpenDrawer) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            OverviewCard(state, onOpenSync = { onNavigate(SyncSettingsRoute) })
+            OverviewCard(state, actions)
             Spacer(Modifier.height(12.dp))
             Shortcuts(state, actions)
             SectionHeader(stringResource(R.string.settings_section_ai))
@@ -371,9 +398,12 @@ private fun MeTopBar(onOpenDrawer: () -> Unit) {
     }
 }
 
-/** 衣橱概览：标志、名称与同步状态（点击进入云同步），四项数量统计，最近添加的衣物 */
+/**
+ * 衣橱概览：标志、名称与同步状态（点击进入云同步）；四项数量统计，分别进入衣柜（全部 / 只看收藏）、
+ * 试穿记录与模特管理；最近添加的衣物，点开详情。
+ */
 @Composable
-private fun OverviewCard(state: SettingsOverview, onOpenSync: () -> Unit) {
+private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.extraColors.card,
@@ -383,7 +413,7 @@ private fun OverviewCard(state: SettingsOverview, onOpenSync: () -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onOpenSync)
+                    .clickable(role = Role.Button, onClick = { actions.onNavigate(SyncSettingsRoute) })
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -412,28 +442,50 @@ private fun OverviewCard(state: SettingsOverview, onOpenSync: () -> Unit) {
                 AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp)
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                Stat(state.garmentCount, stringResource(R.string.me_stat_garments), Modifier.weight(1f))
-                Stat(state.favoriteCount, stringResource(R.string.me_stat_favorites), Modifier.weight(1f))
-                Stat(state.outfitCount, stringResource(R.string.me_stat_outfits), Modifier.weight(1f))
-                Stat(state.bodyCount, stringResource(R.string.me_stat_models), Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Stat(state.garmentCount, stringResource(R.string.me_stat_garments), { actions.onOpenWardrobe(false) }, Modifier.weight(1f))
+                Stat(state.favoriteCount, stringResource(R.string.me_stat_favorites), { actions.onOpenWardrobe(true) }, Modifier.weight(1f))
+                Stat(state.outfitCount, stringResource(R.string.me_stat_outfits), actions.onOpenTryOnHistory, Modifier.weight(1f))
+                Stat(state.bodyCount, stringResource(R.string.me_stat_models), { actions.onNavigate(BodyProfilesRoute) }, Modifier.weight(1f))
             }
-            if (state.recentCovers.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.me_recent),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-                )
+            if (state.recent.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = { actions.onOpenWardrobe(false) })
+                        .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.me_recent),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        stringResource(R.string.me_recent_all),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 16.dp)
+                }
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // 固定四格，不足时留空，缩略图大小保持一致
                     repeat(4) { i ->
-                        val cover = state.recentCovers.getOrNull(i)
-                        if (cover != null) {
-                            LocalImage(cover, null, Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.small))
+                        val item = state.recent.getOrNull(i)
+                        if (item != null) {
+                            LocalImage(
+                                item.thumbName,
+                                item.name.ifBlank { stringResource(R.string.me_recent_item, i + 1) },
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(role = Role.Button) { actions.onNavigate(GarmentDetailRoute(item.id)) },
+                            )
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -445,8 +497,14 @@ private fun OverviewCard(state: SettingsOverview, onOpenSync: () -> Unit) {
 }
 
 @Composable
-private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {
-    Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Stat(value: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(value.toString(), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -481,7 +539,7 @@ private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
                 icon = R.drawable.ic_sparkle,
                 title = stringResource(R.string.tryon_history),
                 subtitle = if (state.outfitCount > 0) stringResource(R.string.me_quick_outfits, state.outfitCount) else stringResource(R.string.me_quick_outfits_none),
-                onClick = actions.onOpenTryOn,
+                onClick = actions.onOpenTryOnHistory,
                 modifier = Modifier.weight(1f),
             )
             Shortcut(

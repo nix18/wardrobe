@@ -146,6 +146,7 @@ class TryOnViewModel @Inject constructor(
     private val poseRepository: PoseRepository,
     private val poseDetector: PoseDetector,
     private val runner: ImageTaskRunner,
+    private val requests: TryOnRequests,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -154,6 +155,11 @@ class TryOnViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(TryOnUiState())
     val state: StateFlow<TryOnUiState> = _state.asStateFlow()
+
+    /** 其他页面要求滚到试穿记录 */
+    val showHistory: StateFlow<Boolean> = requests.showHistory
+
+    fun historyShown() = requests.consume()
 
     /** 一次性提示（字符串资源 id） */
     private val _messages = Channel<Int>(Channel.BUFFERED)
