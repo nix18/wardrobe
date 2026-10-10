@@ -94,7 +94,8 @@ GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构�
    与 `RELEASE_KEYSTORE_PASSWORD`（密码）；密钥别名默认 `wardrobe`，可用仓库变量 `RELEASE_KEY_ALIAS` 修改。
    **发布密钥务必另外妥善备份**：丢失后新版本无法覆盖安装旧版本。
 2. 发布前可推送一个提交说明含 `[release-check]` 的提交：CI 会用调试签名构建发布版，在模拟器上跑冒烟测试（`.github/scripts/smoke_test.sh`）。
-3. 写好发布说明 `docs/releases/v1.2.3.md`，推送标签 `v1.2.3`：`.github/workflows/release.yml` 会构建、校验签名、在模拟器上冒烟测试，
+3. 写好发布说明 `docs/releases/v1.2.3.md`，推送标签 `v1.2.3`（或在 Actions → Release → Run workflow 对 main 手动运行并填写 `v1.2.3`，
+   由工作流创建标签）：`.github/workflows/release.yml` 会构建、校验签名、在模拟器上冒烟测试，
    通过后创建 GitHub Release，附上 APK 与 R8 映射文件（`mapping.txt`，用来还原崩溃堆栈）。
 
 本地构建发布版：设置环境变量 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`（可选 `RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）后运行
