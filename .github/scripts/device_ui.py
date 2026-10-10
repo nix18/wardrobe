@@ -4,6 +4,7 @@
   device_ui.py wait 文字 [超时秒数]      等到界面出现含该文字的控件，超时则失败
   device_ui.py tap 文字 [first|last]     点击显示该文字的控件；有多个时取最上面（first，默认）或最下面（last）的
   device_ui.py scroll-to 文字            向上滑动页面直到出现该文字
+  device_ui.py checked 文字 true|false   检查显示该文字的开关（如“只看收藏”）处于选中 / 未选中状态
   device_ui.py shot 名称                 截图保存到 build/device-shots/名称.png
   device_ui.py alive 包名                检查应用进程仍在运行、没有崩溃记录
 
@@ -27,7 +28,7 @@ def adb(*args, check=True):
 
 
 def dump():
-    """当前界面的节点：(文字片段集合, 中心坐标)"""
+    """当前界面的节点：(文字片段集合, 中心坐标, 是否选中)"""
     for _ in range(5):
         adb("shell", "rm", "-f", "/sdcard/window.xml", check=False)
         adb("shell", "uiautomator", "dump", "/sdcard/window.xml", check=False)
@@ -49,14 +50,14 @@ def dump():
         if labels and m:
             x1, y1, x2, y2 = map(int, m.groups())
             if x2 > x1 and y2 > y1:
-                nodes.append((labels, ((x1 + x2) // 2, (y1 + y2) // 2)))
+                nodes.append((labels, ((x1 + x2) // 2, (y1 + y2) // 2), node.get("checked") == "true"))
     return nodes
 
 
 def find(text, partial=False):
     if partial:
-        return [center for labels, center in dump() if any(text in label for label in labels)]
-    return [center for labels, center in dump() if text in labels]
+        return [center for labels, center, _ in dump() if any(text in label for label in labels)]
+    return [center for labels, center, _ in dump() if text in labels]
 
 
 def wait(text, timeout=30):
@@ -87,7 +88,7 @@ def tap(text, which="first"):
 def scroll_to(text):
     size = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups()
     width, height = map(int, size)
-    for _ in range(8):
+    for _ in range(12):
         if find(text):
             print(f"found: {text}")
             return
@@ -95,6 +96,18 @@ def scroll_to(text):
         time.sleep(1)
     shot(f"fail-{text}")
     sys.exit(f"not found after scrolling: {text}")
+
+
+def checked(text, expected):
+    want = expected == "true"
+    for _ in range(10):
+        states = [state for labels, _, state in dump() if text in labels]
+        if states and states[0] == want:
+            print(f"checked={expected}: {text}")
+            return
+        time.sleep(1)
+    shot(f"fail-{text}")
+    sys.exit(f"expected {text} checked={expected}, got {states}")
 
 
 def shot(name):
@@ -118,4 +131,4 @@ def alive(package):
 
 if __name__ == "__main__":
     command, *args = sys.argv[1:]
-    {"wait": wait, "tap": tap, "scroll-to": scroll_to, "shot": shot, "alive": alive}[command](*args)
+    {"wait": wait, "tap": tap, "scroll-to": scroll_to, "checked": checked, "shot": shot, "alive": alive}[command](*args)

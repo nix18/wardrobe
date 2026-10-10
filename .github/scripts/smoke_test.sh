@@ -26,7 +26,8 @@ ui tap 我的 last
 ui wait "AI 服务"
 ui shot 03-me
 ui tap 收藏 first
-ui wait 还没有收藏
+ui wait 衣柜还是空的
+ui checked 只看收藏 true
 ui shot 04-me-favorites
 ui alive "$pkg"
 
@@ -34,6 +35,7 @@ ui tap 我的 last
 ui wait "AI 服务"
 ui tap 衣物 first
 ui wait 衣柜还是空的
+ui checked 只看收藏 false
 ui shot 05-me-garments
 
 ui tap 我的 last
@@ -46,7 +48,7 @@ ui alive "$pkg"
 ui tap 我的 last
 ui wait "AI 服务"
 ui tap 模特 first
-ui wait 还没有模特
+ui wait 添加模特
 ui shot 07-me-models
 back
 
@@ -57,15 +59,16 @@ ui shot 08-providers
 back
 ui scroll-to 关于
 ui tap 关于
-ui wait 隐私政策
+ui scroll-to 隐私政策
 ui shot 09-about
-ui tap 开源许可
-ui wait "Dagger / Hilt"
-ui shot 10-licenses
-back
 ui tap 隐私政策
 ui wait "Yujia Kang"
-ui shot 11-privacy
+ui shot 10-privacy
+back
+ui scroll-to 开源许可
+ui tap 开源许可
+ui wait "Dagger / Hilt"
+ui shot 11-licenses
 back
 back
 
