@@ -209,8 +209,11 @@ app（Android：Compose 界面、Room、DataStore、WorkManager、Hilt、试穿�
   - 生成的图片由 `ImageStore.saveGenerated` 保存，文件名以 `ai_` 开头（`isAiGeneratedImage`），用户上传的照片不带前缀；
   - 隐式标识：`core/domain` 的 `AigcLabel` 在 JPEG 的 APP1 段写入 XMP，`TC260:AIGC`（命名空间 `http://www.tc260.org.cn/ns/AIGC/1.0/`）
     的值为七个字段的 JSON（`Label` 为 "1"，生成方为应用包名，内容编号为图片 id），原图与缩略图都写入；
-  - 显式标识：界面上 `AiGeneratedMark` 叠在生成图片右下角（字号为图片短边的 7%）；保存到相册或分享时，`ImageStore.labelledCopy`
-    把“AI生成”画进导出的副本（字号为短边的 7%，文字高度不低于短边的 5%），并带上隐式标识。试穿结果一律视为 AI 生成。
+  - 显式标识：`AiLabelledImage` 按图片宽高比把图片放进容器，`AiGeneratedMark` 贴在图片本身的右下角（不是容器的角），
+    缩放、拖动时随图片一起变换；样式为流体玻璃胶囊（`io.github.kyant0:backdrop`：背景模糊、饱和度增强，Android 13 起有边缘折射与高光），
+    按右下角平均亮度选浅色或深色玻璃，Android 12 以下改用更不透明的底。保存到相册或分享时，`ImageStore.labelledCopy`
+    按同样版式把“AI生成”画进导出的副本（缩放取得磨砂底），并带上隐式标识。版式比例集中在 `AiMarkSpec`：
+    字号为图片短边的 6%（汉字字面高度约 5.3%，不低于短边的 5%），边距 2.5%。试穿结果一律视为 AI 生成。
 - 开源许可：「关于 › 开源许可」（`LicensesScreen`）列出第三方组件、版权方与许可（含 Apache Commons Net 的 NOTICE），附 Apache License 2.0 全文
   （`res/raw/license_apache_2_0.txt`）；Google Play 服务与 ML Kit 依据 Google 的服务条款使用。
 

@@ -37,18 +37,17 @@ import io.github.nix18.wardrobe.data.image.isAiGeneratedImage
 import io.github.nix18.wardrobe.data.image.thumbPathOf
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.ViewsProgress
-import io.github.nix18.wardrobe.ui.components.AiGeneratedMark
+import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
-import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 生成的图片：优先显示缩略图，缩略图还没生成（如刚同步下来）时显示原图。
  * 检查文件是否存在属于磁盘操作，放在 IO 线程，不在组合（主线程）中进行。
- * [aiGenerated] 时右下角显示“AI生成”标识（默认按文件名判断，用户上传的照片不显示）。
+ * [aiGenerated] 时图片右下角显示“AI生成”标识（默认按文件名判断，用户上传的照片不显示），见 [AiLabelledImage]。
  */
 @Composable
 fun GeneratedImage(
@@ -67,10 +66,7 @@ fun GeneratedImage(
             withContext(Dispatchers.IO) { thumb.takeIf { File(context.filesDir, it).isFile } } ?: p
         }
     }
-    Box(modifier) {
-        LocalImage(relativePath = shown, contentDescription = contentDescription, modifier = Modifier.matchParentSize(), contentScale = contentScale)
-        if (aiGenerated && path != null) AiGeneratedMark()
-    }
+    AiLabelledImage(shown, modifier, contentScale, contentDescription, labelled = aiGenerated && path != null)
 }
 
 @Composable

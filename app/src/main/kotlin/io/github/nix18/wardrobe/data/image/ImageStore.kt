@@ -10,6 +10,8 @@ import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
@@ -28,8 +30,6 @@ import io.github.nix18.wardrobe.core.domain.ImageSignatures
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.ImageSignature
 import io.github.nix18.wardrobe.core.model.NormalizedRect
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
@@ -42,6 +42,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** 已保存到应用私有目录的图片 */
 data class StoredImage(
@@ -488,27 +490,63 @@ class ImageStore @Inject constructor(
         return AigcLabel.inject(compress(marked, ORIGINAL_QUALITY), aigcXmp(id)).also { marked.recycle() }
     }
 
-    /** 右下角的半透明圆角底 + 白色粗体“AI生成”，字号为短边的 7%（文字高度不低于短边的 5%） */
+    /**
+     * 在右下角画“AI生成”标识，版式与应用内的玻璃胶囊一致（见 [AiMarkSpec]）：
+     * 底下这块图缩小再放大得到磨砂效果，叠半透明的浅色或深色底与一圈高光，右下角偏亮时用深色字，否则用白字。
+     */
     private fun drawAiMark(source: Bitmap): Bitmap {
         val bitmap = if (source.isMutable) source else source.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(bitmap)
         val short = minOf(bitmap.width, bitmap.height).toFloat()
+        val light = cornerLuminance(bitmap) > AiMarkSpec.LIGHT_THRESHOLD
         val text = context.getString(R.string.ai_generated_mark)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = max(short * AI_MARK_TEXT_RATIO, 16f)
-            typeface = Typeface.DEFAULT_BOLD
+            color = if (light) Color.rgb(0x1F, 0x1F, 0x22) else Color.WHITE
+            textSize = max(short * AiMarkSpec.TEXT, 16f)
+            typeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Typeface.create(Typeface.DEFAULT, 600, false)
+            } else {
+                Typeface.DEFAULT_BOLD
+            }
+            if (!light) setShadowLayer(textSize * 0.06f, 0f, textSize * 0.02f, Color.argb(77, 0, 0, 0))
         }
         val metrics = paint.fontMetrics
-        val padH = paint.textSize * 0.5f
-        val padV = paint.textSize * 0.25f
-        val margin = short * 0.03f
-        val width = paint.measureText(text) + padH * 2
-        val height = metrics.descent - metrics.ascent + padV * 2
+        val width = paint.measureText(text) + paint.textSize * AiMarkSpec.PAD_H * 2
+        val height = paint.textSize * (AiMarkSpec.LINE_HEIGHT + AiMarkSpec.PAD_V * 2)
+        val margin = short * AiMarkSpec.MARGIN
         val rect = RectF(bitmap.width - margin - width, bitmap.height - margin - height, bitmap.width - margin, bitmap.height - margin)
-        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(140, 0, 0, 0) }
-        canvas.drawRoundRect(rect, height * 0.25f, height * 0.25f, background)
-        canvas.drawText(text, rect.left + padH, rect.top + padV - metrics.ascent, paint)
+        val radius = height / 2
+        val capsule = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+
+        // 磨砂：取标识下面的一块（四周多取一些，避免边缘发硬），缩小到 1/8 再放大回来
+        val region = Rect(
+            (rect.left - radius).toInt().coerceAtLeast(0),
+            (rect.top - radius).toInt().coerceAtLeast(0),
+            (rect.right + radius).toInt().coerceAtMost(bitmap.width),
+            (rect.bottom + radius).toInt().coerceAtMost(bitmap.height),
+        )
+        val patch = Bitmap.createBitmap(bitmap, region.left, region.top, region.width(), region.height())
+        val small = Bitmap.createScaledBitmap(patch, (patch.width / 8).coerceAtLeast(1), (patch.height / 8).coerceAtLeast(1), true)
+        val frosted = Bitmap.createScaledBitmap(small, patch.width, patch.height, true)
+        canvas.save()
+        canvas.clipPath(capsule)
+        canvas.drawBitmap(frosted, region.left.toFloat(), region.top.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.drawColor(if (light) Color.argb(110, 255, 255, 255) else Color.argb(64, 0, 0, 0))
+        canvas.restore()
+        listOf(patch, small, frosted).distinct().forEach { if (it !== bitmap) it.recycle() }
+
+        // 边缘高光
+        val stroke = max(short * 0.002f, 1f)
+        val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            color = Color.argb(if (light) 150 else 90, 255, 255, 255)
+        }
+        val inset = RectF(rect).apply { inset(stroke / 2, stroke / 2) }
+        canvas.drawRoundRect(inset, radius - stroke / 2, radius - stroke / 2, highlight)
+
+        val baseline = rect.centerY() - (metrics.ascent + metrics.descent) / 2
+        canvas.drawText(text, rect.left + paint.textSize * AiMarkSpec.PAD_H, baseline, paint)
         return bitmap
     }
 
@@ -529,6 +567,5 @@ class ImageStore @Inject constructor(
         private const val THUMB_QUALITY = 82
         private const val AI_QUALITY = 85
         private const val GALLERY_DIR = "小衣柜"
-        private const val AI_MARK_TEXT_RATIO = 0.07f
     }
 }
