@@ -299,6 +299,25 @@ class TryOnAiServiceTest {
         assertTrue(defaultLook.contains("东亚女性"))
     }
 
+    /** 所有图像任务都要求柔和均匀的漫射光、不要硬光和脸部浓重阴影，且光线要求在“要求”列表之前（模型更看重靠前的内容） */
+    @Test
+    fun imagePrompts_askForSoftEvenLighting() {
+        val tasks = listOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS)
+        for (task in tasks) {
+            val zh = ImagePrompts.template(ModelFamily.DOUBAO, task).user
+            assertTrue(zh.contains("柔和均匀的漫射光"), "$task zh")
+            assertTrue(zh.contains("不要强烈的侧光、顶光、轮廓光"), "$task zh")
+            assertTrue(zh.indexOf("光线：") < zh.indexOf("要求："), "$task zh order")
+            assertFalse(zh.contains("摄影棚"), "$task zh")
+
+            val en = ImagePrompts.template(ModelFamily.GPT, task).user
+            assertTrue(en.contains("soft, even, diffused light"), "$task en")
+            assertTrue(en.contains("no deep shadows in the eye sockets"), "$task en")
+            assertTrue(en.indexOf("Lighting:") < en.indexOf("Requirements:"), "$task en order")
+            assertFalse(en.contains("studio"), "$task en")
+        }
+    }
+
     @Test
     fun userSystemPromptIsPrepended() {
         val resolver = PromptResolver(PromptOverrides { _, task -> if (task == AiTask.MODEL_VIEWS) PromptTemplate("风格：杂志大片", "生成{{view}}") else null })

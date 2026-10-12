@@ -417,101 +417,130 @@ object ImagePrompts {
 
     // ---------------------------------------------------------------- 模板
 
-    private const val ZH_TRY_ON = """虚拟试穿：让图1中的模特换上参考图中的衣物，生成一张{{view}}全身照。
+    /*
+     * 光线：图像模型容易把“摄影棚”“写实、细节清晰”理解成反差强烈的硬光，脸部阴影过重、显得怪异。
+     * 这里具体写出光源（大面积柔光箱 + 补光，类似阴天的自然光）和要避免的光型，并放在提示词靠前的位置
+     * （Seedream 等模型更看重前面的内容）。四个图像任务共用同一段，保证模特形象与试穿结果的光线一致。
+     */
+    private const val ZH_LIGHT = "光线：柔和均匀的漫射光，像明亮阴天的自然光，或大面积柔光箱从正前方略高处照射并有补光；" +
+        "面部受光均匀，明暗过渡平缓，肤色自然通透，眼睛有自然的眼神光；" +
+        "不要强烈的侧光、顶光、轮廓光或电影感、戏剧化的光影，眼窝、鼻翼和下巴下方不要出现浓重阴影，整体低反差、明亮干净。"
+
+    private const val EN_LIGHT = "Lighting: soft, even, diffused light, like bright overcast daylight or a large softbox slightly above the camera with fill light. " +
+        "The face is evenly lit with gentle, gradual shadow transitions, natural skin tone and natural catchlights in the eyes. " +
+        "No harsh, dramatic, cinematic, side, overhead or rim lighting; no deep shadows in the eye sockets, under the nose or under the chin; " +
+        "low contrast, bright and clean."
+
+    /** 画面风格：电商服装模特照，避免“细节清晰”被理解成过度锐化、磨皮 */
+    private const val ZH_STYLE = "写实的电商服装模特照片风格，画质清晰自然，皮肤质感真实，不要过度锐化或磨皮"
+    private const val EN_STYLE = "a photorealistic e-commerce fashion catalogue photo with clear, natural detail and realistic skin texture, " +
+        "not over-sharpened or heavily retouched"
+
+    private val ZH_TRY_ON = """虚拟试穿：让图1中的模特换上参考图中的衣物，生成一张{{view}}全身照。
 
 {{images}}
 
+${ZH_LIGHT}即使图1或衣物参考图的光线较硬，也按这个光线呈现，不要加深脸部阴影或提高对比度。
+
 要求：
-1. 保持模特的脸部、发型、肤色和身材比例不变，背景、光线与画面构图和图1一致；
+1. 保持模特的五官特征、发型、肤色和身材比例不变（必须是同一个人），背景与画面构图和图1一致；
 2. {{pose_rule}}
-3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱和阴影与身体姿态相符；
+3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化，阴影柔和；
 4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
 5. 多件衣物层叠穿着：同一位置标了层次的按由内到外的顺序穿（第 1 层贴身，后面的依次套在外面，外层不要完全遮住内层，领口、下摆或袖口能看出层次），外套在最外层；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
 6. {{view_rule}}
-7. 头顶到鞋底完整入画，竖版 3:4 构图，写实摄影风格，细节清晰；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
+7. 头顶到鞋底完整入画，竖版 3:4 构图，${ZH_STYLE}；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
 {{note}}"""
 
-    private const val EN_TRY_ON = """Virtual try-on: dress the model from Image 1 in the clothing from the reference images and produce one full-body {{view}} photo.
+    private val EN_TRY_ON = """Virtual try-on: dress the model from Image 1 in the clothing from the reference images and produce one full-body {{view}} photo.
 
 {{images}}
 
+${EN_LIGHT} Even if Image 1 or the garment references have harder light, render it with this lighting; do not deepen facial shadows or add contrast.
+
 Requirements:
-1. Keep the model's face, hairstyle, skin tone and body proportions unchanged, and keep the background, lighting and framing of Image 1.
+1. Keep the model's facial features, hairstyle, skin tone and body proportions (it must clearly be the same person), and keep the background and framing of Image 1.
 2. {{pose_rule}}
-3. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and shadows that follow the body.
+3. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
 4. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
 5. Layer multiple items: items marked with layers are worn from the inside out (layer 1 next to the body, each following layer over it, with the inner layers still visible at the collar, hem or cuffs), and outerwear goes outermost. Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
 6. {{view_rule}}
-7. Show the whole body from head to feet, portrait 3:4, photorealistic with sharp detail. No text, watermark, border or collage; exactly one person in the image.
+7. Show the whole body from head to feet, portrait 3:4, ${EN_STYLE}. No text, watermark, border or collage; exactly one person in the image.
 {{note}}"""
 
-    private const val ZH_MODEL_CREATE = """生成一张用于虚拟试衣的模特全身照（正面）。
+    private val ZH_MODEL_CREATE = """生成一张用于虚拟试衣的模特全身照（正面）。
 
 模特：{{person}}
 身材：{{body}}
+${ZH_LIGHT}
 
 要求：
-1. 模特面向镜头自然站立，身体挺直，双臂自然下垂并与身体略微分开，双脚与肩同宽，表情自然；
+1. 模特面向镜头自然站立，身体挺直，双臂自然下垂并与身体略微分开，双脚与肩同宽，表情自然放松；
 2. 穿简洁贴身的浅灰色短袖T恤、黑色修身长裤和白色低帮运动鞋，不戴帽子、围巾、包等配饰，方便之后换装；
-3. 纯浅灰色摄影棚背景，柔和均匀的正面光线，画面中没有其他人物和物品；
-4. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，写实摄影风格，细节清晰，不要文字和水印。
+3. 纯浅灰色无缝背景，画面中没有其他人物和物品；
+4. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，${ZH_STYLE}，不要文字和水印。
 {{note}}"""
 
-    private const val EN_MODEL_CREATE = """Create a full-body front-view photo of a model for virtual try-on.
+    private val EN_MODEL_CREATE = """Create a full-body front-view photo of a model for virtual try-on.
 
 Model: {{person}}
 Body: {{body}}
+${EN_LIGHT}
 
 Requirements:
-1. The model faces the camera and stands naturally upright, arms hanging slightly away from the body, feet shoulder-width apart, relaxed expression.
+1. The model faces the camera and stands naturally upright, arms hanging slightly away from the body, feet shoulder-width apart, relaxed natural expression.
 2. Outfit: a plain fitted light-grey short-sleeve T-shirt, slim black trousers and white low-top sneakers; no hat, scarf, bag or other accessories, so the clothes can be swapped later.
-3. Plain light-grey studio background with soft, even front lighting; no other people or objects.
-4. Whole body from head to feet with a small margin, centred, portrait 3:4, photorealistic with sharp detail, no text or watermark.
+3. Plain seamless light-grey background; no other people or objects.
+4. Whole body from head to feet with a small margin, centred, portrait 3:4, ${EN_STYLE}, no text or watermark.
 {{note}}"""
 
-    private const val ZH_MODEL_CLEANUP = """把图1中的人物处理成一张用于虚拟试衣的干净全身照（正面）。
+    private val ZH_MODEL_CLEANUP = """把图1中的人物处理成一张用于虚拟试衣的干净全身照（正面）。
 
 模特：{{person}}
 参考身材（以照片中人物的实际身材为准）：{{body}}
+${ZH_LIGHT}
 
 要求：
-1. 保持人物的脸部特征、发型、肤色和身材比例不变，必须是同一个人；
+1. 保持人物的五官特征、发型、肤色和身材比例不变，必须是同一个人；
 2. 改为面向镜头自然站立，身体挺直，双臂自然下垂并与身体略微分开，双脚与肩同宽；
 3. 衣着换成简洁贴身的浅灰色短袖T恤、黑色修身长裤和白色低帮运动鞋，去掉帽子、包、围巾等配饰；
-4. 背景换成纯浅灰色摄影棚背景，柔和均匀的光线，去掉其他人物、物品和文字；
+4. 背景换成纯浅灰色无缝背景，按上面的光线要求重新打光，去掉原照片中的强烈阴影、逆光和偏色，去掉其他人物、物品和文字；
 5. 如果原图只拍到半身或身体被遮挡，按人物的身材比例合理补全为完整全身；
-6. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，写实摄影风格，细节清晰。
+6. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，${ZH_STYLE}。
 {{note}}"""
 
-    private const val EN_MODEL_CLEANUP = """Turn the person in Image 1 into a clean full-body front-view photo for virtual try-on.
+    private val EN_MODEL_CLEANUP = """Turn the person in Image 1 into a clean full-body front-view photo for virtual try-on.
 
 Model: {{person}}
 Reference body (the person's actual figure in the photo takes priority): {{body}}
+${EN_LIGHT}
 
 Requirements:
 1. Keep the person's facial features, hairstyle, skin tone and body proportions; it must clearly be the same person.
 2. Standing naturally upright facing the camera, arms hanging slightly away from the body, feet shoulder-width apart.
 3. Change the outfit to a plain fitted light-grey short-sleeve T-shirt, slim black trousers and white low-top sneakers; remove hats, bags, scarves and other accessories.
-4. Replace the background with a plain light-grey studio backdrop and soft, even lighting; remove other people, objects and text.
+4. Replace the background with a plain seamless light-grey backdrop and relight the person with the lighting above, removing harsh shadows, backlight and colour casts from the original photo; remove other people, objects and text.
 5. If the original shows only part of the body or it is occluded, complete the full body plausibly according to the person's proportions.
-6. Whole body from head to feet with a small margin, centred, portrait 3:4, photorealistic with sharp detail.
+6. Whole body from head to feet with a small margin, centred, portrait 3:4, ${EN_STYLE}.
 {{note}}"""
 
-    private const val ZH_MODEL_VIEWS = """图1是一位模特的正面全身照。请生成同一位模特的{{view}}全身照。
+    private val ZH_MODEL_VIEWS = """图1是一位模特的正面全身照。请生成同一位模特的{{view}}全身照。
+${ZH_LIGHT}
 
 要求：
 1. 人物身份、发型、肤色、身材比例和衣着（款式、颜色、细节）与图1完全一致；
 2. {{view_rule}}
-3. 背景、光线、画面比例、人物大小和镜头距离与图1一致，头顶到鞋底完整入画；
-4. 写实摄影风格，画面中只有一个人，不要拼图、文字或水印。
+3. 背景、画面比例、人物大小和镜头距离与图1一致，头顶到鞋底完整入画；
+4. ${ZH_STYLE}，画面中只有一个人，不要拼图、文字或水印。
 {{note}}"""
 
-    private const val EN_MODEL_VIEWS = """Image 1 is a full-body front-view photo of a model. Generate a full-body {{view}}-view photo of the same model.
+    private val EN_MODEL_VIEWS = """Image 1 is a full-body front-view photo of a model. Generate a full-body {{view}}-view photo of the same model.
+${EN_LIGHT}
 
 Requirements:
 1. Same identity, hairstyle, skin tone, body proportions and clothing (style, colours, details) as Image 1.
 2. {{view_rule}}
-3. Same background, lighting, aspect ratio, figure size and camera distance as Image 1; whole body from head to feet.
-4. Photorealistic; exactly one person, no collage, text or watermark.
+3. Same background, aspect ratio, figure size and camera distance as Image 1; whole body from head to feet.
+4. ${EN_STYLE}; exactly one person, no collage, text or watermark.
 {{note}}"""
 }
