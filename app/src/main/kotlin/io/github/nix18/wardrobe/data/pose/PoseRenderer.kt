@@ -11,7 +11,7 @@ import java.io.ByteArrayOutputStream
 
 /**
  * 按 OpenPose 的风格画动作骨骼：彩色连线 + 关节圆点。
- * 界面预览与发送给图像模型的骨骼图共用同一套画法，所见即所发。
+ * 界面预览与发送给图像模型的骨骼图共用同一套画法；只是发给模型的图不画脸部连线（见 [renderForAi]）。
  */
 object PoseRenderer {
 
@@ -28,6 +28,7 @@ object PoseRenderer {
     /**
      * 在 [canvas] 的 (left, top, width, height) 区域内画骨骼；骨骼坐标是相对该区域的 0~1。
      * 线宽与圆点大小按区域宽度缩放。[far] 中的关节（远离镜头一侧）先画，并且更暗、更细，被近侧肢体压在下面。
+     * [faceLines] 为 false 时不画颈—鼻—眼—耳的连线，脸部关节只画小圆点（仍能看出头的朝向）。
      */
     fun draw(
         canvas: Canvas,
@@ -37,6 +38,7 @@ object PoseRenderer {
         width: Float,
         height: Float,
         far: Set<PoseJoint> = emptySet(),
+        faceLines: Boolean = true,
     ) {
         synchronized(this) {
             val lineWidth = (width * LINE_RATIO).coerceAtLeast(1.5f)
@@ -49,25 +51,30 @@ object PoseRenderer {
                     val q = skeleton[b] ?: return@forEachIndexed
                     // 一端在远侧（如颈部到右肩）就算远侧肢体
                     if ((a in far || b in far) != farPass) return@forEachIndexed
+                    if (!faceLines && (a in FACE || b in FACE)) return@forEachIndexed
                     linePaint.color = color(i, if (farPass) FAR_LINE_ALPHA else LINE_ALPHA)
                     canvas.drawLine(left + p.x * width, top + p.y * height, left + q.x * width, top + q.y * height, linePaint)
                 }
                 skeleton.points.forEachIndexed { i, p ->
                     if (p == null || (PoseJoint.entries[i] in far) != farPass) return@forEachIndexed
                     jointPaint.color = color(i, if (farPass) FAR_JOINT_ALPHA else 255)
-                    canvas.drawCircle(left + p.x * width, top + p.y * height, if (farPass) radius * FAR_SCALE else radius, jointPaint)
+                    val r = (if (farPass) radius * FAR_SCALE else radius) * if (!faceLines && PoseJoint.entries[i] in FACE) FACE_SCALE else 1f
+                    canvas.drawCircle(left + p.x * width, top + p.y * height, r, jointPaint)
                 }
             }
         }
     }
 
-    /** 黑色背景的骨骼图（PNG），作为试穿的动作参考图 */
+    /**
+     * 黑色背景的骨骼图（PNG），作为试穿的动作参考图。
+     * 不画脸部连线：粗的斜线横穿脸部区域，图像模型会把它们“画”成脸上斜向的阴影或网格状纹理。
+     */
     fun renderForAi(skeleton: PoseSkeleton, far: Set<PoseJoint> = emptySet()): ImagePayload {
         val bitmap = Bitmap.createBitmap(AI_WIDTH, AI_HEIGHT, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(bitmap)
             canvas.drawColor(Color.BLACK)
-            draw(canvas, skeleton, 0f, 0f, AI_WIDTH.toFloat(), AI_HEIGHT.toFloat(), far)
+            draw(canvas, skeleton, 0f, 0f, AI_WIDTH.toFloat(), AI_HEIGHT.toFloat(), far, faceLines = false)
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             return ImagePayload(out.toByteArray(), "image/png", AI_WIDTH, AI_HEIGHT)
@@ -88,4 +95,8 @@ object PoseRenderer {
     private const val FAR_LINE_ALPHA = 0x55
     private const val FAR_JOINT_ALPHA = 0x80
     private const val FAR_SCALE = 0.65f
+
+    /** 脸部关节：发给模型的骨骼图中只画小圆点，不画连线 */
+    private val FACE = setOf(PoseJoint.NOSE, PoseJoint.RIGHT_EYE, PoseJoint.LEFT_EYE, PoseJoint.RIGHT_EAR, PoseJoint.LEFT_EAR)
+    private const val FACE_SCALE = 0.6f
 }

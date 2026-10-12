@@ -164,14 +164,15 @@ object ImagePrompts {
                 "the dimmer, thinner lines are the arm and leg on the far side (the model's right side), partly hidden behind the body"
             TryOnView.BACK -> "back view: the figure has its back to the camera, so no face points are drawn and its left side is on the left of the image"
         }
-        "pose skeleton (OpenPose style: coloured lines join the head, shoulders, elbows, wrists, hips, knees and ankles; $how). It only defines the pose"
+        "pose skeleton (OpenPose style: coloured lines join the neck, shoulders, elbows, wrists, hips, knees and ankles, and small dots mark the nose, eyes and ears; $how). " +
+            "It only defines the pose"
     } else {
         val how = when (skeletonView) {
             TryOnView.FRONT -> "正面视角：骨骼面向镜头，画面左侧是人物的右手边"
             TryOnView.SIDE -> "侧面视角：身体向右转 90 度、面朝画面左侧，只画出朝向镜头一侧的眼睛和耳朵；颜色较暗、较细的线条是远离镜头一侧（人物右侧）的手臂和腿，被身体挡住一部分"
             TryOnView.BACK -> "背面视角：人物背对镜头，没有画五官，画面左侧是人物的左手边"
         }
-        "动作骨骼图（OpenPose 风格：彩色线条连接头、肩、肘、腕、髋、膝、踝等关节；$how），只用来确定姿势"
+        "动作骨骼图（OpenPose 风格：彩色线条连接颈、肩、肘、腕、髋、膝、踝等关节，小圆点标出鼻子、眼睛和耳朵的位置；$how），只用来确定姿势"
     }
 
     /** 动作要求；未选择动作时保持模特底图的姿势、只更换衣物（与之前的默认行为一致） */
@@ -196,7 +197,7 @@ object ImagePrompts {
         val rule = if (english) {
             val desc = if (description.isNotEmpty()) " ($description)" else ""
             val v = viewName(view, true)
-            val noLines = " The skeleton is only a guide: no skeleton lines, coloured dots or black background may appear in the photo."
+            val noLines = " The skeleton is only a guide: no skeleton lines, coloured dots or black background may appear in the photo, and it says nothing about the face or its lighting."
             when {
                 baseIsResult && poseIndex != null ->
                     "Pose: exactly the same pose as in Image 1$desc. Seen from the $v view it looks like the skeleton in Image $poseIndex: " +
@@ -213,7 +214,7 @@ object ImagePrompts {
             }
         } else {
             val desc = if (description.isNotEmpty()) "（$description）" else ""
-            val noLines = "骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"
+            val noLines = "骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景，也与脸部的样子和光线无关。"
             when {
                 baseIsResult && poseIndex != null ->
                     "动作与图1完全相同$desc；转到${view.label}视角后的样子如图${poseIndex}骨骼所示：躯干、手臂、手、腿和脚的位置必须与骨骼一致，不要变回普通站姿。$noLines"
@@ -419,33 +420,31 @@ object ImagePrompts {
 
     /*
      * 光线：图像模型容易把“摄影棚”“写实、细节清晰”理解成反差强烈的硬光，脸部阴影过重、显得怪异。
-     * 这里具体写出光源（大面积柔光箱 + 补光，类似阴天的自然光）和要避免的光型，并放在提示词靠前的位置
-     * （Seedream 等模型更看重前面的内容）。四个图像任务共用同一段，保证模特形象与试穿结果的光线一致。
+     * 这里具体写出光源（大面积柔光箱 + 补光，类似阴天的自然光），并放在提示词靠前的位置（Seedream 等模型更看重前面的内容）。
+     * 只做正面描述：图像模型不擅长理解否定，“眼窝、鼻翼、下巴下方不要有阴影”反而会让这些部位出现斜向的阴影纹理，
+     * “真实的皮肤质感”会让模型在脸上画出细碎的网格状纹理，因此都不写。四个图像任务共用同一段，保证模特形象与试穿结果一致。
      */
     private const val ZH_LIGHT = "光线：柔和均匀的漫射光，像明亮阴天的自然光，或大面积柔光箱从正前方略高处照射并有补光；" +
-        "面部受光均匀，明暗过渡平缓，肤色自然通透，眼睛有自然的眼神光；" +
-        "不要强烈的侧光、顶光、轮廓光或电影感、戏剧化的光影，眼窝、鼻翼和下巴下方不要出现浓重阴影，整体低反差、明亮干净。"
+        "整张脸受光均匀、明亮干净，明暗过渡平缓自然，肤色自然通透，眼睛有自然的眼神光；画面整体低反差，不要电影感或戏剧化的光影。"
 
     private const val EN_LIGHT = "Lighting: soft, even, diffused light, like bright overcast daylight or a large softbox slightly above the camera with fill light. " +
-        "The face is evenly lit with gentle, gradual shadow transitions, natural skin tone and natural catchlights in the eyes. " +
-        "No harsh, dramatic, cinematic, side, overhead or rim lighting; no deep shadows in the eye sockets, under the nose or under the chin; " +
-        "low contrast, bright and clean."
+        "The whole face is evenly and brightly lit and clean, with smooth, gradual tonal transitions, natural skin tone and natural catchlights in the eyes. " +
+        "Low overall contrast; no cinematic or dramatic lighting."
 
-    /** 画面风格：电商服装模特照，避免“细节清晰”被理解成过度锐化、磨皮 */
-    private const val ZH_STYLE = "写实的电商服装模特照片风格，画质清晰自然，皮肤质感真实，不要过度锐化或磨皮"
-    private const val EN_STYLE = "a photorealistic e-commerce fashion catalogue photo with clear, natural detail and realistic skin texture, " +
-        "not over-sharpened or heavily retouched"
+    /** 画面风格：电商服装模特照，皮肤干净细腻（不写“皮肤质感”“不要磨皮”，以免模型在脸上加细碎纹理） */
+    private const val ZH_STYLE = "写实的电商服装模特照片风格，画质清晰自然，皮肤干净细腻、平滑自然"
+    private const val EN_STYLE = "a photorealistic e-commerce fashion catalogue photo with clear, natural detail and clean, smooth, natural-looking skin"
 
     private val ZH_TRY_ON = """虚拟试穿：让图1中的模特换上参考图中的衣物，生成一张{{view}}全身照。
 
 {{images}}
 
-${ZH_LIGHT}即使图1或衣物参考图的光线较硬，也按这个光线呈现，不要加深脸部阴影或提高对比度。
+${ZH_LIGHT}无论图1和衣物参考图的光线如何，都按这个光线呈现，脸部保持明亮、干净、均匀。
 
 要求：
 1. 保持模特的五官特征、发型、肤色和身材比例不变（必须是同一个人），背景与画面构图和图1一致；
 2. {{pose_rule}}
-3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化，阴影柔和；
+3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化；
 4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
 5. 多件衣物层叠穿着：同一位置标了层次的按由内到外的顺序穿（第 1 层贴身，后面的依次套在外面，外层不要完全遮住内层，领口、下摆或袖口能看出层次），外套在最外层；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
 6. {{view_rule}}
@@ -456,7 +455,7 @@ ${ZH_LIGHT}即使图1或衣物参考图的光线较硬，也按这个光线呈�
 
 {{images}}
 
-${EN_LIGHT} Even if Image 1 or the garment references have harder light, render it with this lighting; do not deepen facial shadows or add contrast.
+${EN_LIGHT} Whatever the lighting in Image 1 or the garment references, render it with this lighting and keep the face bright, clean and even.
 
 Requirements:
 1. Keep the model's facial features, hairstyle, skin tone and body proportions (it must clearly be the same person), and keep the background and framing of Image 1.
@@ -504,7 +503,7 @@ ${ZH_LIGHT}
 1. 保持人物的五官特征、发型、肤色和身材比例不变，必须是同一个人；
 2. 改为面向镜头自然站立，身体挺直，双臂自然下垂并与身体略微分开，双脚与肩同宽；
 3. 衣着换成简洁贴身的浅灰色短袖T恤、黑色修身长裤和白色低帮运动鞋，去掉帽子、包、围巾等配饰；
-4. 背景换成纯浅灰色无缝背景，按上面的光线要求重新打光，去掉原照片中的强烈阴影、逆光和偏色，去掉其他人物、物品和文字；
+4. 背景换成纯浅灰色无缝背景，按上面的光线要求重新打光（去掉原照片的逆光和偏色），去掉其他人物、物品和文字；
 5. 如果原图只拍到半身或身体被遮挡，按人物的身材比例合理补全为完整全身；
 6. 头顶到鞋底完整入画并留有少量边距，人物居中，竖版 3:4 构图，${ZH_STYLE}。
 {{note}}"""
@@ -519,7 +518,7 @@ Requirements:
 1. Keep the person's facial features, hairstyle, skin tone and body proportions; it must clearly be the same person.
 2. Standing naturally upright facing the camera, arms hanging slightly away from the body, feet shoulder-width apart.
 3. Change the outfit to a plain fitted light-grey short-sleeve T-shirt, slim black trousers and white low-top sneakers; remove hats, bags, scarves and other accessories.
-4. Replace the background with a plain seamless light-grey backdrop and relight the person with the lighting above, removing harsh shadows, backlight and colour casts from the original photo; remove other people, objects and text.
+4. Replace the background with a plain seamless light-grey backdrop and relight the person with the lighting above (removing backlight and colour casts from the original photo); remove other people, objects and text.
 5. If the original shows only part of the body or it is occluded, complete the full body plausibly according to the person's proportions.
 6. Whole body from head to feet with a small margin, centred, portrait 3:4, ${EN_STYLE}.
 {{note}}"""

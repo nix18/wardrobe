@@ -118,7 +118,8 @@ class ImageStore @Inject constructor(
         val fileName = "$IMAGE_DIR/$name.jpg"
         val thumbName = "$THUMB_DIR/$name.jpg"
         val label = if (aiGenerated) aigcXmp(id) else null
-        writeJpeg(bitmap, file(fileName), ORIGINAL_QUALITY, label)
+        // AI 生成的图片之后还会作为模特底图、试穿参考图再次交给图像模型：多轮编辑会放大压缩块和细碎纹理，存高质量
+        writeJpeg(bitmap, file(fileName), if (aiGenerated) GENERATED_QUALITY else ORIGINAL_QUALITY, label)
         val thumb = scaleDown(bitmap, THUMB_SIDE)
         writeJpeg(thumb, file(thumbName), THUMB_QUALITY, label)
         val signature = signatureOf(thumb)
@@ -136,11 +137,14 @@ class ImageStore @Inject constructor(
         bitmap.recycle()
     }
 
-    /** 读取并压缩为发送给 AI 的图片 */
+    /**
+     * 读取人物照片（模特底图、正面试穿结果、用户上传的照片）发送给图像模型。
+     * 这些图会被反复编辑：低质量 JPEG 的压缩块和细碎纹理会被模型逐轮放大成脸上的网格状纹理，因此用高质量编码。
+     */
     suspend fun readForAi(fileName: String, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
         if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
         val bitmap = decode(ImageSource.FromFile(file(fileName)), maxSide)
-        val bytes = compress(bitmap, AI_QUALITY)
+        val bytes = compress(bitmap, REFERENCE_QUALITY)
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
 
@@ -487,7 +491,7 @@ class ImageStore @Inject constructor(
         val marked = drawAiMark(source)
         if (marked !== source) source.recycle()
         val id = fileName.substringAfterLast('/').substringBeforeLast('.').removePrefix(AI_IMAGE_PREFIX)
-        return AigcLabel.inject(compress(marked, ORIGINAL_QUALITY), aigcXmp(id)).also { marked.recycle() }
+        return AigcLabel.inject(compress(marked, GENERATED_QUALITY), aigcXmp(id)).also { marked.recycle() }
     }
 
     /**
@@ -566,6 +570,10 @@ class ImageStore @Inject constructor(
         private const val ORIGINAL_QUALITY = 88
         private const val THUMB_QUALITY = 82
         private const val AI_QUALITY = 85
+
+        /** AI 生成图片的存储质量，与人物参考图的发送质量：见 [saveBitmap]、[readForAi] */
+        private const val GENERATED_QUALITY = 95
+        private const val REFERENCE_QUALITY = 95
         private const val GALLERY_DIR = "小衣柜"
     }
 }
