@@ -200,7 +200,7 @@ class TryOnAiServiceTest {
         assertTrue(prompt.startsWith("换装：图1："))
         // 动作要求追加在末尾（含“不要画出骨骼”和左右说明）
         val appended = prompt.substringAfter("换装：").substringAfter("\n")
-        assertTrue(appended.contains("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"))
+        assertTrue(appended.contains("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景，也与脸部的样子和光线无关。"))
         assertTrue(prompt.trimEnd().endsWith("动作说明里的“左、右”指人物自身的左右。"))
     }
 
@@ -299,22 +299,29 @@ class TryOnAiServiceTest {
         assertTrue(defaultLook.contains("东亚女性"))
     }
 
-    /** 所有图像任务都要求柔和均匀的漫射光、不要硬光和脸部浓重阴影，且光线要求在“要求”列表之前（模型更看重靠前的内容） */
+    /**
+     * 所有图像任务都要求柔和均匀的漫射光，光线要求在“要求”列表之前（模型更看重靠前的内容）；
+     * 脸部只做正面描述：不点名眼窝、鼻翼、下巴等部位的阴影，也不要求“皮肤质感”（模型会在这些地方画出斜向的网格状纹理）
+     */
     @Test
     fun imagePrompts_askForSoftEvenLighting() {
         val tasks = listOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS)
         for (task in tasks) {
             val zh = ImagePrompts.template(ModelFamily.DOUBAO, task).user
             assertTrue(zh.contains("柔和均匀的漫射光"), "$task zh")
-            assertTrue(zh.contains("不要强烈的侧光、顶光、轮廓光"), "$task zh")
+            assertTrue(zh.contains("整张脸受光均匀"), "$task zh")
+            assertTrue(zh.contains("皮肤干净细腻"), "$task zh")
             assertTrue(zh.indexOf("光线：") < zh.indexOf("要求："), "$task zh order")
-            assertFalse(zh.contains("摄影棚"), "$task zh")
+            listOf("摄影棚", "眼窝", "鼻翼", "下巴", "阴影", "质感", "磨皮").forEach { assertFalse(zh.contains(it), "$task zh: $it") }
 
             val en = ImagePrompts.template(ModelFamily.GPT, task).user
             assertTrue(en.contains("soft, even, diffused light"), "$task en")
-            assertTrue(en.contains("no deep shadows in the eye sockets"), "$task en")
+            assertTrue(en.contains("evenly and brightly lit"), "$task en")
+            assertTrue(en.contains("clean, smooth, natural-looking skin"), "$task en")
             assertTrue(en.indexOf("Lighting:") < en.indexOf("Requirements:"), "$task en order")
-            assertFalse(en.contains("studio"), "$task en")
+            listOf("studio", "eye socket", "under the nose", "chin", "shadow", "skin texture", "retouch").forEach {
+                assertFalse(en.contains(it), "$task en: $it")
+            }
         }
     }
 
