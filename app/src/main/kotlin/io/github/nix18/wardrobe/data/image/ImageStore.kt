@@ -27,6 +27,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.domain.AigcLabel
 import io.github.nix18.wardrobe.core.domain.ImageSignatures
+import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.ImageSignature
 import io.github.nix18.wardrobe.core.model.NormalizedRect
@@ -120,7 +121,8 @@ class ImageStore @Inject constructor(
         val label = if (aiGenerated) aigcXmp(id) else null
         // AI 生成的图片之后还会作为模特底图、试穿参考图再次交给图像模型：多轮编辑会放大压缩块和细碎纹理，存高质量
         writeJpeg(bitmap, file(fileName), if (aiGenerated) GENERATED_QUALITY else ORIGINAL_QUALITY, label)
-        val thumb = scaleDown(bitmap, THUMB_SIDE)
+        // AI 生成的图片用抗锯齿缩放，避免把残留的细格纹混叠成斜向格纹
+        val thumb = if (aiGenerated) resizeSmooth(bitmap, THUMB_SIDE) else scaleDown(bitmap, THUMB_SIDE)
         writeJpeg(thumb, file(thumbName), THUMB_QUALITY, label)
         val signature = signatureOf(thumb)
         val result = StoredImage(id, fileName, thumbName, bitmap.width, bitmap.height, signature)
@@ -143,7 +145,15 @@ class ImageStore @Inject constructor(
      */
     suspend fun readForAi(fileName: String, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
         if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
-        val bitmap = decode(ImageSource.FromFile(file(fileName)), maxSide)
+        val bitmap = if (isAiGeneratedImage(fileName)) {
+            // AI 生成的图片：按保存时的分辨率解码，去掉格纹后抗锯齿缩放（旧版本保存、没有清理过的图片也在这里补上）；
+            // 保存时已经去过颗粒，这里不再重复平滑
+            cleanForReference(decode(ImageSource.FromFile(file(fileName)), MAX_SIDE), maxSide, grain = false)
+        } else {
+            // 用户的照片：解码到两倍大小，再抗锯齿缩放
+            val decoded = decode(ImageSource.FromFile(file(fileName)), maxSide * 2)
+            resizeSmooth(decoded, maxSide).also { if (it !== decoded) decoded.recycle() }
+        }
         val bytes = compress(bitmap, REFERENCE_QUALITY)
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
@@ -153,7 +163,9 @@ class ImageStore @Inject constructor(
      * 文件名以 [AI_IMAGE_PREFIX] 开头，并写入隐式标识（见 [AigcLabel]）。
      */
     suspend fun saveGenerated(bytes: ByteArray): String = withContext(Dispatchers.IO) {
-        saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE), aiGenerated = true).fileName
+        // 按原分辨率解码（上限 GENERATED_SOURCE_SIDE），清理后再缩放保存：这张图之后会作为参考图交给图像模型
+        val cleaned = cleanForReference(decode(ImageSource.FromBytes(bytes), GENERATED_SOURCE_SIDE), MAX_SIDE, grain = true)
+        saveBitmap(cleaned, aiGenerated = true).fileName
     }
 
     /**
@@ -448,6 +460,37 @@ class ImageStore @Inject constructor(
         return result
     }
 
+    /**
+     * AI 生成图片的清理（见 [ReferenceCleaner]）：去掉解码器留下的周期格纹，抗锯齿缩放到 [maxSide]，
+     * [grain] 时再轻度去颗粒，避免这些伪影在之后的多轮编辑中被逐轮放大成脸上的网格、斜纹。会回收 [bitmap]。
+     */
+    private fun cleanForReference(bitmap: Bitmap, maxSide: Int, grain: Boolean): Bitmap {
+        val result = try {
+            ReferenceCleaner.clean(bitmap.toCleanerImage(), maxSide, grain)
+        } catch (e: OutOfMemoryError) {
+            // 清理需要几份整图大小的数组；内存不足时退回普通缩放，不影响生成
+            Log.w(TAG, "清理图片时内存不足，跳过清理", e)
+            return scaleDown(bitmap, maxSide).also { if (it !== bitmap) bitmap.recycle() }
+        }
+        bitmap.recycle()
+        if (result.lattices.isNotEmpty()) Log.i(TAG, "去除格纹：${result.lattices}")
+        return result.image.toBitmap()
+    }
+
+    /** Lanczos 抗锯齿缩放到最长边不超过 [maxSide]；不需要缩放时返回原位图 */
+    private fun resizeSmooth(bitmap: Bitmap, maxSide: Int): Bitmap {
+        if (max(bitmap.width, bitmap.height) <= maxSide) return bitmap
+        return ReferenceCleaner.resize(bitmap.toCleanerImage(), maxSide).toBitmap()
+    }
+
+    private fun Bitmap.toCleanerImage(): ReferenceCleaner.Image {
+        val pixels = IntArray(width * height)
+        getPixels(pixels, 0, width, 0, 0, width, height)
+        return ReferenceCleaner.Image(pixels, width, height)
+    }
+
+    private fun ReferenceCleaner.Image.toBitmap(): Bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+
     private fun scaleDown(bitmap: Bitmap, maxSide: Int): Bitmap {
         val longest = max(bitmap.width, bitmap.height)
         if (longest <= maxSide) return bitmap
@@ -570,6 +613,12 @@ class ImageStore @Inject constructor(
         private const val ORIGINAL_QUALITY = 88
         private const val THUMB_QUALITY = 82
         private const val AI_QUALITY = 85
+
+        /**
+         * AI 生成的图片按原分辨率解码的上限：在原分辨率去格纹，再缩放到 [MAX_SIDE]。
+         * 各服务都按 2K 以内请求，2560 足够容纳；更大的图先由解码器缩小，限制清理时的内存占用
+         */
+        private const val GENERATED_SOURCE_SIDE = 2560
 
         /** AI 生成图片的存储质量，与人物参考图的发送质量：见 [saveBitmap]、[readForAi] */
         private const val GENERATED_QUALITY = 95
