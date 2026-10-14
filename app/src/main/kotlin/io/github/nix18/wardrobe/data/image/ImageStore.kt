@@ -142,10 +142,11 @@ class ImageStore @Inject constructor(
     /**
      * 读取人物照片（模特底图、正面试穿结果、用户上传的照片）发送给图像模型。
      * 这些图会被反复编辑：低质量 JPEG 的压缩块和细碎纹理会被模型逐轮放大成脸上的网格状纹理，因此用高质量编码。
+     * [crop] 不为空时只发送这一部分（归一化坐标），如裁掉头部、只作衣物细节参考的正面效果。
      */
-    suspend fun readForAi(fileName: String, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
+    suspend fun readForAi(fileName: String, maxSide: Int, crop: NormalizedRect? = null): ImagePayload = withContext(Dispatchers.IO) {
         if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
-        val bitmap = if (isAiGeneratedImage(fileName)) {
+        val full = if (isAiGeneratedImage(fileName)) {
             // AI 生成的图片：按保存时的分辨率解码，去掉格纹后抗锯齿缩放（旧版本保存、没有清理过的图片也在这里补上）；
             // 保存时已经去过颗粒，这里不再重复平滑
             cleanForReference(decode(ImageSource.FromFile(file(fileName)), MAX_SIDE), maxSide, grain = false)
@@ -154,9 +155,49 @@ class ImageStore @Inject constructor(
             val decoded = decode(ImageSource.FromFile(file(fileName)), maxSide * 2)
             resizeSmooth(decoded, maxSide).also { if (it !== decoded) decoded.recycle() }
         }
+        val bitmap = crop?.takeIf { it.isValid() }?.let { rect ->
+            val left = (rect.left * full.width).roundToInt().coerceIn(0, full.width - 1)
+            val top = (rect.top * full.height).roundToInt().coerceIn(0, full.height - 1)
+            val right = (rect.right * full.width).roundToInt().coerceIn(left + 1, full.width)
+            val bottom = (rect.bottom * full.height).roundToInt().coerceIn(top + 1, full.height)
+            Bitmap.createBitmap(full, left, top, right - left, bottom - top).also { if (it !== full) full.recycle() }
+        } ?: full
         val bytes = compress(bitmap, REFERENCE_QUALITY)
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
+
+    /** 读取已保存图片的像素（最长边不超过 [maxSide]，不做清理），用于本机分析与局部编辑（脸部修复） */
+    suspend fun loadPixels(fileName: String, maxSide: Int = MAX_SIDE): ReferenceCleaner.Image = withContext(Dispatchers.IO) {
+        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        val bitmap = decode(ImageSource.FromFile(file(fileName)), maxSide)
+        bitmap.toCleanerImage().also { bitmap.recycle() }
+    }
+
+    /** 解码模型返回的图片并清理（去格纹、抗锯齿缩放到最长边 [maxSide]、去颗粒），用于贴回原图的局部 */
+    suspend fun decodeGenerated(bytes: ByteArray, maxSide: Int): ReferenceCleaner.Image = withContext(Dispatchers.IO) {
+        val bitmap = decode(ImageSource.FromBytes(bytes), GENERATED_SOURCE_SIDE)
+        val image = bitmap.toCleanerImage().also { bitmap.recycle() }
+        try {
+            ReferenceCleaner.clean(image, maxSide, grain = true).image
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "清理图片时内存不足，跳过清理", e)
+            ReferenceCleaner.resize(image, maxSide)
+        }
+    }
+
+    /** 保存局部编辑过的 AI 生成图片（像素已经清理过，不再重复清理），返回原图相对路径 */
+    suspend fun saveGenerated(image: ReferenceCleaner.Image): String = withContext(Dispatchers.IO) {
+        saveBitmap(image.toBitmap(), aiGenerated = true).fileName
+    }
+
+    /** 像素图编码为发给图像模型的人物参考图 */
+    suspend fun payloadForAi(image: ReferenceCleaner.Image): ImagePayload = withContext(Dispatchers.Default) {
+        val bitmap = image.toBitmap()
+        ImagePayload(compress(bitmap, REFERENCE_QUALITY), "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
+    }
+
+    /** 像素图转为位图（交给本机姿态检测等），调用方负责回收 */
+    fun bitmapOf(image: ReferenceCleaner.Image): Bitmap = image.toBitmap()
 
     /**
      * 保存 AI 生成的图片（PNG / WebP / JPEG 均可），返回原图相对路径；缩略图见 [thumbOf]。

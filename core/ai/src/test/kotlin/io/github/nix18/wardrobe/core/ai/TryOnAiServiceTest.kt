@@ -83,6 +83,81 @@ class TryOnAiServiceTest {
         assertFalse(prompt.contains("{{"))
     }
 
+    /** 侧面：正面效果裁掉头部只作衣物参考，模特最初的形象放在最后，脸以它为准 */
+    @Test
+    fun tryOn_headlessReferenceAndIdentityGoLast() = runTest {
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+            config = config(),
+            view = TryOnView.SIDE,
+            base = ImagePayload(byteArrayOf(1)),
+            baseView = TryOnView.SIDE,
+            garments = listOf(garment(TryOnSlot.TOP, "白色衬衫")),
+            reference = ImagePayload(byteArrayOf(2)),
+            referenceHeadless = true,
+            identity = ImagePayload(byteArrayOf(3)),
+        )
+        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(4, images.size)
+        assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(byteArrayOf(3)), images[3], "模特最初的形象是最后一张")
+        val prompt = body["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.contains("图3：同一模特穿着这些衣物的正面效果（已裁掉头部），只用于保持衣物细节一致"))
+        assertTrue(prompt.contains("图4：模特最初的正面形象，人物的脸、五官、发型和肤色以它为准"))
+
+        val english = ImagePrompts.forTryOn(
+            view = TryOnView.SIDE,
+            baseView = TryOnView.FRONT,
+            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
+            hasReference = false,
+            note = "",
+            english = true,
+            pose = ImagePrompts.PoseHint(imageView = null, description = "waving"),
+            baseIsResult = true,
+            hasIdentity = true,
+        )
+        assertTrue(english.getValue(ImagePrompts.IMAGES).contains("Image 3: the model's original front-view portrait. Follow it for the face"))
+    }
+
+    @Test
+    fun identityImageCountsTowardsTheLimit() = runTest {
+        val e = assertFailsWith<AiException> {
+            TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+                config = config(model = "qwen-image-edit-plus").copy(apiFormat = ApiFormat.DASHSCOPE_IMAGE),
+                view = TryOnView.SIDE,
+                base = ImagePayload(byteArrayOf(1)),
+                baseView = TryOnView.SIDE,
+                garments = listOf(garment(TryOnSlot.TOP, "a")),
+                reference = ImagePayload(byteArrayOf(2)),
+                identity = ImagePayload(byteArrayOf(3)),
+            )
+        }
+        assertEquals(AiException.Kind.UNSUPPORTED, e.kind)
+        assertEquals(0, server.requestCount)
+    }
+
+    /** 脸部修复：头部特写在前、模特最初形象的特写在后，要求构图不变、按侧脸角度重画 */
+    @Test
+    fun repairFace_sendsHeadThenReference() = runTest {
+        server.enqueue(okImage())
+        val result = TryOnAiService(OkHttpClient(), PromptResolver()).repairFace(
+            config(), head = ImagePayload(byteArrayOf(1)), reference = ImagePayload(byteArrayOf(2)), view = TryOnView.SIDE,
+        )
+        assertEquals("image/png", result.mimeType)
+        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf(byteArrayOf(1), byteArrayOf(2)).map { "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(it) }, images)
+        val prompt = body["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.startsWith("脸部修复：图1是从一张全身照中裁出的头部特写（侧面），图2是同一位模特最初的形象"))
+        assertTrue(prompt.contains("保持侧脸的角度和轮廓"))
+        assertTrue(prompt.contains("与图1完全一致，不要移动、缩放或裁切画面"))
+        assertFalse(prompt.contains("{{"))
+
+        val en = ImagePrompts.render(ImagePrompts.template(ModelFamily.GPT, AiTask.FACE_FIX), ImagePrompts.forFaceFix(TryOnView.FRONT, english = true))
+        assertTrue(en.contains("(front view)"))
+        assertTrue(en.contains("keep this front-facing angle"))
+    }
+
     private fun okImage() = MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(png)}"}]}""").build()
 
     @Test
@@ -305,7 +380,7 @@ class TryOnAiServiceTest {
      */
     @Test
     fun imagePrompts_askForSoftEvenLighting() {
-        val tasks = listOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS)
+        val tasks = listOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS, AiTask.FACE_FIX)
         for (task in tasks) {
             val zh = ImagePrompts.template(ModelFamily.DOUBAO, task).user
             assertTrue(zh.contains("柔和均匀的漫射光"), "$task zh")

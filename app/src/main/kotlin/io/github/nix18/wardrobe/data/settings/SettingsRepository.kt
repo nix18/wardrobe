@@ -56,7 +56,7 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     /** 默认 AI 服务（对话类任务） */
     val defaultProviderId: String? = null,
-    /** 按任务指定的服务（覆盖默认）；图像任务未指定时使用第一个图像生成服务 */
+    /** 按任务指定的服务（覆盖默认）；图像任务未指定时使用第一个图像生成服务，脸部修复未指定时跟随 AI 试穿 */
     val taskProviders: Map<AiTask, String> = emptyMap(),
     /** 添加衣物时自动识别 */
     val autoAnalyze: Boolean = true,
@@ -74,8 +74,12 @@ data class AppSettings(
     val privacyAcceptedVersion: Int = 0,
     /** 已同意使用人物照片（发送给 AI 生成模特与试穿图前的单独同意）；与设备相关，不同步 */
     val portraitConsent: Boolean = false,
+    /** 试穿图、模特侧面生成后单独修复脸部（每张看得到脸的图多调用一次图像模型） */
+    val faceRepair: Boolean = true,
 ) {
-    fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId.takeUnless { task.generatesImage }
+    fun providerFor(task: AiTask): String? = taskProviders[task]
+        ?: taskProviders[AiTask.TRY_ON].takeIf { task == AiTask.FACE_FIX }
+        ?: defaultProviderId.takeUnless { task.generatesImage }
 }
 
 /** 一项参与同步的设置：[key] 为偏好键名，[updatedAt] 为用户最后一次修改它的时间 */
@@ -114,6 +118,7 @@ class SettingsRepository @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val PRIVACY_VERSION = intPreferencesKey("privacy_accepted_version")
         val PORTRAIT_CONSENT = booleanPreferencesKey("portrait_consent")
+        val FACE_REPAIR = booleanPreferencesKey("face_repair")
 
         /** 参与同步的设置项 → 用户最后修改时间 */
         val SYNC_STAMPS = stringPreferencesKey("sync_setting_stamps")
@@ -124,7 +129,7 @@ class SettingsRepository @Inject constructor(
 
     /** 参与同步的设置项（同步记录 id 为偏好键名） */
     private val syncedStringKeys = listOf(Keys.THEME, Keys.DEFAULT_PROVIDER, Keys.TASK_PROVIDERS, Keys.DEDUPE, Keys.EMBEDDING, Keys.DEFAULT_BODY)
-    private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD)
+    private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD, Keys.FACE_REPAIR)
 
     private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
 
@@ -155,6 +160,7 @@ class SettingsRepository @Inject constructor(
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
             privacyAcceptedVersion = p[Keys.PRIVACY_VERSION] ?: 0,
             portraitConsent = p[Keys.PORTRAIT_CONSENT] ?: false,
+            faceRepair = p[Keys.FACE_REPAIR] ?: true,
         )
     }
 
@@ -229,6 +235,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setAutoAnalyze(enabled: Boolean) = editSynced { it[Keys.AUTO_ANALYZE] = enabled }
 
     suspend fun setCheckDuplicateOnAdd(enabled: Boolean) = editSynced { it[Keys.CHECK_DUP_ON_ADD] = enabled }
+
+    suspend fun setFaceRepair(enabled: Boolean) = editSynced { it[Keys.FACE_REPAIR] = enabled }
 
     suspend fun setDedupe(settings: DedupeSettings) =
         editSynced { it[Keys.DEDUPE] = AppJson.encodeToString(DedupeSettings.serializer(), settings) }

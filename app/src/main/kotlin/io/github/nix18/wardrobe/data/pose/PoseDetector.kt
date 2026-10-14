@@ -34,30 +34,36 @@ class PoseDetector @Inject constructor(private val imageStore: ImageStore) {
 
     suspend fun detect(uri: Uri): Detection {
         val photo = imageStore.decodeUri(uri, MAX_SIDE)
-        val landmarks = withContext(Dispatchers.Default) {
-            val options = AccuratePoseDetectorOptions.Builder()
-                .setDetectorMode(AccuratePoseDetectorOptions.SINGLE_IMAGE_MODE)
-                .build()
-            val detector = PoseDetection.getClient(options)
-            try {
-                val pose = detector.process(InputImage.fromBitmap(photo, 0)).await()
-                val list = MutableList<PoseFitter.Landmark?>(PoseFitter.BLAZEPOSE_LANDMARKS) { null }
-                pose.allPoseLandmarks.forEach { l ->
-                    if (l.landmarkType in list.indices) {
-                        // position3D.z：以两髋中点为原点的深度，与 x 同尺度，用于推算侧面、背面骨骼
-                        list[l.landmarkType] = PoseFitter.Landmark(l.position.x, l.position.y, l.inFrameLikelihood, l.position3D.z)
-                    }
-                }
-                list
-            } finally {
-                detector.close()
-            }
-        }
+        val landmarks = landmarks(photo)
         val skeleton = PoseFitter.fromBlazePose(landmarks) ?: throw PoseNotFoundException()
         val w = photo.width.toFloat()
         val h = photo.height.toFloat()
         val onPhoto = PoseSkeleton.of(PoseFitter.mapBlazePose(landmarks).mapValues { (_, p) -> PosePoint(p.x / w, p.y / h) })
         return Detection(photo, onPhoto, skeleton)
+    }
+
+    /**
+     * 检测 [bitmap] 中的人体关键点（像素坐标），按 BlazePose 下标排列（长度 33），没有检测到的为 null。
+     * 也用于在生成的图片中定位头部（脸部修复）。
+     */
+    suspend fun landmarks(bitmap: Bitmap): List<PoseFitter.Landmark?> = withContext(Dispatchers.Default) {
+        val options = AccuratePoseDetectorOptions.Builder()
+            .setDetectorMode(AccuratePoseDetectorOptions.SINGLE_IMAGE_MODE)
+            .build()
+        val detector = PoseDetection.getClient(options)
+        try {
+            val pose = detector.process(InputImage.fromBitmap(bitmap, 0)).await()
+            val list = MutableList<PoseFitter.Landmark?>(PoseFitter.BLAZEPOSE_LANDMARKS) { null }
+            pose.allPoseLandmarks.forEach { l ->
+                if (l.landmarkType in list.indices) {
+                    // position3D.z：以两髋中点为原点的深度，与 x 同尺度，用于推算侧面、背面骨骼
+                    list[l.landmarkType] = PoseFitter.Landmark(l.position.x, l.position.y, l.inFrameLikelihood, l.position3D.z)
+                }
+            }
+            list
+        } finally {
+            detector.close()
+        }
     }
 
     private companion object {

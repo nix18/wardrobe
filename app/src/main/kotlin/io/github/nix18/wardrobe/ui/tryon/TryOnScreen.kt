@@ -72,6 +72,7 @@ import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.CardAction
+import io.github.nix18.wardrobe.ui.components.FormSwitchRow
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
@@ -148,6 +149,7 @@ fun TryOnScreen(
             onCreatePose = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onToggleView = viewModel::toggleView,
             onNote = viewModel::setNote,
+            onFaceRepair = viewModel::setFaceRepair,
             onGenerate = { withPortraitConsent(viewModel::generate) },
             onCancelJob = viewModel::cancelJob,
             onDismissJob = viewModel::dismissJob,
@@ -176,6 +178,7 @@ internal class TryOnActions(
     val onCreatePose: () -> Unit = {},
     val onToggleView: (TryOnView) -> Unit = {},
     val onNote: (String) -> Unit = {},
+    val onFaceRepair: (Boolean) -> Unit = {},
     val onGenerate: () -> Unit = {},
     val onCancelJob: (String) -> Unit = {},
     val onDismissJob: (String) -> Unit = {},
@@ -294,6 +297,13 @@ internal fun TryOnContent(
                             )
                         }
                     }
+                    FormSwitchRow(
+                        label = stringResource(R.string.tryon_face_repair),
+                        description = stringResource(R.string.tryon_face_repair_desc),
+                        checked = state.faceRepair,
+                        onCheckedChange = actions.onFaceRepair,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     AppTextField(
                         value = state.note,
                         onValueChange = actions.onNote,
@@ -312,9 +322,8 @@ internal fun TryOnContent(
                         Text(stringResource(R.string.tryon_generate))
                     }
                     if (state.views.isNotEmpty()) {
-                        val rounds = (if (TryOnView.FRONT in state.views) 1 else 0) + (if ((state.views - TryOnView.FRONT).isNotEmpty()) 1 else 0)
                         Text(
-                            stringResource(R.string.tryon_generate_cost, state.views.size, rounds * 15, rounds * 60),
+                            stringResource(R.string.tryon_generate_cost, state.imageCalls, state.rounds * 15, state.rounds * 60),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

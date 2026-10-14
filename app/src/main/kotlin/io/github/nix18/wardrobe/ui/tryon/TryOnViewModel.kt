@@ -24,6 +24,7 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelJob
@@ -79,6 +80,8 @@ data class TryOnUiState(
     val slot: TryOnSlot = TryOnSlot.TOP,
     val views: Set<TryOnView> = TryOnView.entries.toSet(),
     val note: String = "",
+    /** 生成后修复脸部（设置项，参与同步） */
+    val faceRepair: Boolean = true,
     /** 排队中、进行中与失败的试穿任务 */
     val jobs: List<TryOnJob> = emptyList(),
     /** 最近一次全部成功的试穿任务 */
@@ -121,6 +124,18 @@ data class TryOnUiState(
     val canGenerate: Boolean
         get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
 
+    /** 将调用图像模型的次数：每个视角一次，开启脸部修复时看得到脸的正面、侧面各多一次 */
+    val imageCalls: Int get() = views.size + if (faceRepair) views.count { it != TryOnView.BACK } else 0
+
+    /** 依次进行的轮数（同一轮内并行）：正面 →（修复正面）→ 侧面与背面 →（修复侧面），用于估算耗时 */
+    val rounds: Int
+        get() {
+            val front = TryOnView.FRONT in views
+            val others = (views - TryOnView.FRONT).isNotEmpty()
+            return (if (front) 1 else 0) + (if (front && faceRepair) 1 else 0) +
+                (if (others) 1 else 0) + (if (TryOnView.SIDE in views && faceRepair) 1 else 0)
+        }
+
     companion object {
         /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
         val SLOTS = listOf(
@@ -147,6 +162,7 @@ class TryOnViewModel @Inject constructor(
     private val poseDetector: PoseDetector,
     private val runner: ImageTaskRunner,
     private val requests: TryOnRequests,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -172,6 +188,7 @@ class TryOnViewModel @Inject constructor(
         viewModelScope.launch { generator.lastSucceeded.collect { job -> _state.update { it.copy(lastSucceeded = job) } } }
         viewModelScope.launch { runner.waiting.collect { ids -> _state.update { it.copy(waiting = ids) } } }
         viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
+        viewModelScope.launch { settings.settings.collect { s -> _state.update { it.copy(faceRepair = s.faceRepair) } } }
         viewModelScope.launch {
             poseRepository.guides.collect { list ->
                 // 选中的模板被删除（包括在其他设备上删除）时回到默认
@@ -210,6 +227,11 @@ class TryOnViewModel @Inject constructor(
     }
 
     fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
+
+    fun setFaceRepair(enabled: Boolean) {
+        _state.update { it.copy(faceRepair = enabled) }
+        viewModelScope.launch { settings.setFaceRepair(enabled) }
+    }
 
     /** 选择动作；null 为默认 */
     fun selectPose(id: String?) = _state.update { it.copy(poseId = id) }

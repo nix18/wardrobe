@@ -10,7 +10,7 @@ import io.github.nix18.wardrobe.core.model.TryOnView
 import java.util.Locale
 
 /**
- * 图像生成任务（AI 试穿、生成模特）的内置提示词与变量。
+ * 图像生成任务（AI 试穿、生成模特、脸部修复）的内置提示词与变量。
  *
  * 图像模型没有 system 角色，模板只使用 user 段；用户若填写了 system，会拼接在前面一起发送。
  * GPT / Gemini / 开源模型（FLUX 等）用英文，国产模型（Seedream、通义千问图像、万相）用中文。
@@ -31,7 +31,7 @@ object ImagePrompts {
             VIEW to "要生成的视角（正面/侧面/背面）",
             VIEW_RULE to "该视角的具体要求",
             POSE_RULE to "动作要求（未选择动作时为“姿势与图1保持一致，只更换衣物”）",
-            IMAGES to "参考图清单（图1 为模特，选择了动作时图2 为动作骨骼，其后为衣物）",
+            IMAGES to "参考图清单（图1 为模特，选择了动作时图2 为动作骨骼，其后为衣物，最后可能有正面效果与模特最初的形象）",
             NOTE to "用户补充要求（可能为空）",
         ),
         AiTask.MODEL_CREATE to listOf(
@@ -49,6 +49,10 @@ object ImagePrompts {
             VIEW_RULE to "该视角的姿势要求",
             NOTE to "用户补充要求（可能为空）",
         ),
+        AiTask.FACE_FIX to listOf(
+            VIEW to "头部特写的视角（正面/侧面）",
+            VIEW_RULE to "该视角下脸的角度要求",
+        ),
     )
 
     fun isEnglish(family: ModelFamily): Boolean =
@@ -61,6 +65,7 @@ object ImagePrompts {
             AiTask.MODEL_CREATE -> if (en) EN_MODEL_CREATE else ZH_MODEL_CREATE
             AiTask.MODEL_CLEANUP -> if (en) EN_MODEL_CLEANUP else ZH_MODEL_CLEANUP
             AiTask.MODEL_VIEWS -> if (en) EN_MODEL_VIEWS else ZH_MODEL_VIEWS
+            AiTask.FACE_FIX -> if (en) EN_FACE_FIX else ZH_FACE_FIX
             else -> error("$task 不是图像任务")
         }
         return PromptTemplate(system = "", user = user)
@@ -93,10 +98,12 @@ object ImagePrompts {
 
     /**
      * @param baseView 图1（模特底图）实际的视角；与 [view] 不同时（模特缺少该视角的底图）要求模型自行转身
-     * @param hasReference 最后一张图是否为已生成的正面试穿效果
+     * @param hasReference 衣物之后是否附带已生成的正面试穿效果
      * @param pose 选择的动作；null 表示保持模特底图的姿势（默认）
      * @param baseIsResult 图1 是已经穿好衣物、摆好动作的正面试穿结果（选择了动作时生成侧面、背面用）：
      *   以它为准转换视角，而不是在模特的侧面/背面站姿底图上换装——否则编辑模型会沿用底图的站姿
+     * @param referenceHeadless 正面效果已裁掉头部：只用来保持衣物细节，脸不再从上一轮的生成结果传下去
+     * @param hasIdentity 最后附带模特最初的正面形象，人物的脸、发型、肤色以它为准（图1 是生成结果或由正面生成的侧面形象时用）
      */
     fun forTryOn(
         view: TryOnView,
@@ -107,6 +114,8 @@ object ImagePrompts {
         english: Boolean,
         pose: PoseHint? = null,
         baseIsResult: Boolean = false,
+        referenceHeadless: Boolean = false,
+        hasIdentity: Boolean = false,
     ): Map<String, String> {
         val lines = mutableListOf<String>()
         val label = if (english) "Image" else "图"
@@ -135,10 +144,20 @@ object ImagePrompts {
         if (referenceIndex != null) {
             val n = if (english) " $referenceIndex" else "$referenceIndex"
             lines += label + n + sep + if (english) {
-                "the same model already wearing these items, front view. Use it only to keep the garment details" +
-                    (if (pose != null) " and the pose" else "") + " consistent; do not copy its viewpoint"
+                "the same model already wearing these items, front view" + (if (referenceHeadless) " (cropped below the head)" else "") +
+                    ". Use it only to keep the garment details" + (if (pose != null) " and the pose" else "") + " consistent; do not copy its viewpoint"
             } else {
-                "同一模特穿着这些衣物的正面效果，只用于保持衣物细节" + (if (pose != null) "与动作" else "") + "一致，不要照搬它的视角"
+                "同一模特穿着这些衣物的正面效果" + (if (referenceHeadless) "（已裁掉头部）" else "") +
+                    "，只用于保持衣物细节" + (if (pose != null) "与动作" else "") + "一致，不要照搬它的视角"
+            }
+            index++
+        }
+        if (hasIdentity) {
+            val n = if (english) " $index" else "$index"
+            lines += label + n + sep + if (english) {
+                "the model's original front-view portrait. Follow it for the face, facial features, hairstyle and skin tone; ignore its clothing, pose and viewpoint"
+            } else {
+                "模特最初的正面形象，人物的脸、五官、发型和肤色以它为准；不要参考它的衣着、姿势和视角"
             }
         }
         return mapOf(
@@ -274,6 +293,12 @@ object ImagePrompts {
         NOTE to noteLine(note, english),
     )
 
+    /** 脸部修复：[view] 为头部特写的视角（只修复看得到脸的正面、侧面） */
+    fun forFaceFix(view: TryOnView, english: Boolean): Map<String, String> = mapOf(
+        VIEW to viewName(view, english),
+        VIEW_RULE to faceViewRule(view, english),
+    )
+
     private fun viewName(view: TryOnView, english: Boolean) = if (english) {
         when (view) {
             TryOnView.FRONT -> "front"
@@ -356,6 +381,18 @@ object ImagePrompts {
             TryOnView.FRONT -> "正面视角：人物面向镜头自然站立。"
             TryOnView.SIDE -> "侧面视角：人物整个身体向右转 90 度，呈标准侧身站姿，双臂自然下垂。"
             TryOnView.BACK -> "背面视角：人物转身背对镜头站立，看不到脸部，双臂自然下垂并与身体略微分开。"
+        }
+    }
+
+    private fun faceViewRule(view: TryOnView, english: Boolean): String = if (english) {
+        when (view) {
+            TryOnView.SIDE -> "The person in Image 1 is in profile, facing the left of the image: keep this profile angle and outline and draw the face from Image 2 as seen from this angle; do not turn it into a front view."
+            else -> "The person in Image 1 faces the camera: keep this front-facing angle."
+        }
+    } else {
+        when (view) {
+            TryOnView.SIDE -> "图1中人物是侧脸、面朝画面左侧：保持侧脸的角度和轮廓，按这个角度画出图2中的这张脸，不要转成正脸。"
+            else -> "图1中人物面向镜头：保持正脸的角度。"
         }
     }
 
@@ -542,4 +579,32 @@ Requirements:
 3. Same background, aspect ratio, figure size and camera distance as Image 1; whole body from head to feet.
 4. ${EN_STYLE}; exactly one person, no collage, text or watermark.
 {{note}}"""
+
+    /*
+     * 脸部修复：模型只看到放大的头部特写，脸的细节更好；结果由应用对齐后只把脸部贴回原图，
+     * 所以要求构图与图1完全一致。与其他任务一样只做正面描述，不点名要去掉的伪影（模型会反而画出来）。
+     */
+    private val ZH_FACE_FIX = """脸部修复：图1是从一张全身照中裁出的头部特写（{{view}}），图2是同一位模特最初的形象。请只重新绘制图1中人物的脸，输出一张与图1构图完全相同的正方形图片。
+
+{{view_rule}}
+${ZH_LIGHT}
+
+要求：
+1. 脸型、五官、眉眼、唇形和肤色与图2一致，必须是同一个人；表情与图1一致；
+2. 写实照片，画质清晰自然，皮肤干净细腻、平滑自然，脸部明暗过渡平缓；
+3. 头部的位置、大小、朝向和角度，以及发型、头发轮廓、耳朵、脖子、衣领和背景都与图1完全一致，不要移动、缩放或裁切画面；
+4. 只从图2中参考这张脸，不要照搬图2的发型、衣着、角度和背景；
+5. 画面中只有这一个人，不要文字、水印或边框。"""
+
+    private val EN_FACE_FIX = """Face repair: Image 1 is a close-up of the head cropped from a full-body photo ({{view}} view), and Image 2 is the original portrait of the same model. Redraw only the face in Image 1 and output one square image with exactly the same framing as Image 1.
+
+{{view_rule}}
+${EN_LIGHT}
+
+Requirements:
+1. Face shape, facial features, eyes, brows, lips and skin tone match Image 2; it must clearly be the same person. Keep the expression of Image 1.
+2. A photorealistic photo with clear, natural detail and clean, smooth, natural-looking skin, with smooth, gradual tonal transitions across the face.
+3. Keep the position, size, direction and angle of the head, the hairstyle and hair outline, the ears, neck, collar and background exactly as in Image 1; do not move, zoom or crop.
+4. Take only the face from Image 2; do not copy its hairstyle, clothing, angle or background.
+5. Exactly one person; no text, watermark or border."""
 }
