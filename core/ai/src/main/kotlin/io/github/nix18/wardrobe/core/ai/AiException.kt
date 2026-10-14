@@ -46,14 +46,15 @@ class AiException(
             val kind = when (status) {
                 401, 403 -> Kind.AUTH
                 404 -> Kind.NOT_FOUND
-                408, 504, 524 -> Kind.SERVER_TIMEOUT
+                // 499 是 nginx 与中转（CLIProxyAPI、new-api 等）的“请求在出结果前被取消”：上游或中间链路断开，与 504 一样调大本机超时无效
+                408, 499, 504, 524 -> Kind.SERVER_TIMEOUT
                 429 -> Kind.RATE_LIMIT
                 // 中转服务常把上游超时包装成 500 / 502
                 in 500..599 -> if (mentionsTimeout(detail)) Kind.SERVER_TIMEOUT else Kind.SERVER
                 else -> Kind.BAD_REQUEST
             }
             val message = if (kind == Kind.SERVER_TIMEOUT && elapsedSeconds != null) {
-                "第 $elapsedSeconds 秒时服务端返回超时" + (if (detail.isNotBlank()) "：$detail" else "")
+                "第 $elapsedSeconds 秒时" + (if (status == 499) "服务端中断了请求" else "服务端返回超时") + (if (detail.isNotBlank()) "：$detail" else "")
             } else {
                 detail
             }

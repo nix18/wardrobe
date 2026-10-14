@@ -12,10 +12,16 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
@@ -102,6 +108,17 @@ class RequestPolicyTest {
         assertEquals(5, server.requestCount)
     }
 
+    /** 重试前记下这次失败的完整原因（状态码、说明、已等待的秒数），否则只有最后一次失败看得到原因 */
+    @Test
+    fun retryLogKeepsTheFailureDetail() = runTest {
+        server.enqueue(MockResponse.Builder().code(500).body("busy").build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"$png"}]}""").build())
+        val lines = mutableListOf<String>()
+        ImageGenClient(config("log", retries = 1), http, AiLogger { lines += it }).generate(ImageGenRequest("p"))
+        val retry = lines.single { it.startsWith("第 1/1 次重试") }
+        assertTrue("（HTTP 500）：busy" in retry, retry)
+    }
+
     @Test
     fun noRetryWhenDisabled() = runTest {
         server.enqueue(MockResponse.Builder().code(500).body("busy").build())
@@ -136,8 +153,60 @@ class RequestPolicyTest {
         assertEquals(AiException.Kind.SERVER_TIMEOUT, e.kind)
     }
 
+    /**
+     * 请求发出后连接被断开（链路上的代理按空闲切断等）：不能让 OkHttp 悄悄重发生图的 POST——
+     * 可能重复计费，而且重发时的错误（如连不上）会盖掉真正的原因。由 [RetryPolicy] 按服务设置重试。
+     */
+    @Test
+    fun droppedConnectionIsNotResentSilently() = runTest {
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"$png"}]}""").build())
+        val e = assertFailsWith<AiException> { ImageGenClient(config("drop", retries = 0), http).generate(ImageGenRequest("p")) }
+        assertEquals(AiException.Kind.NETWORK, e.kind)
+        assertTrue("秒时连接中断" in e.message.orEmpty(), e.message)
+        assertEquals(1, server.requestCount)
+    }
+
+    /** 连不上服务器时请求还没有发出：是网络问题，不是“本机等待时间已到” */
+    @Test
+    fun unreachableServerIsNetworkError_notTimeout() = runTest {
+        val port = ServerSocket(0).use { it.localPort }
+        val unreachable = config("closed", retries = 0).copy(baseUrl = "http://127.0.0.1:$port/v1")
+        val e = assertFailsWith<AiException> { ImageGenClient(unreachable, http).generate(ImageGenRequest("p")) }
+        assertEquals(AiException.Kind.NETWORK, e.kind)
+        assertTrue("没有连上服务器" in e.message.orEmpty(), e.message)
+    }
+
+    @Test
+    fun connectFailuresAreNetworkErrors() {
+        // Android 的建连超时：OkHttp 原样抛出平台的 SocketTimeoutException
+        val android = SocketTimeoutException(
+            "failed to connect to /140.238.4.176 (port 8898) from /192.168.101.183 (port 49120) after 20000ms",
+        ).toAiException(elapsedSeconds = 20, timeoutSeconds = 360)
+        assertEquals(AiException.Kind.NETWORK, android.kind)
+        assertTrue(android.message.orEmpty().startsWith("20 秒内没有连上服务器"), android.message)
+        assertFalse("本机超时设置" in android.message.orEmpty())
+        assertTrue("与超时设置无关" in android.userMessage, android.userMessage)
+
+        listOf(
+            SocketTimeoutException("Connect timed out"),
+            ConnectException("Failed to connect to /127.0.0.1:1"),
+            UnknownHostException("Unable to resolve host \"api.example.com\""),
+            NoRouteToHostException("No route to host"),
+        ).forEach { assertEquals(AiException.Kind.NETWORK, it.toAiException(elapsedSeconds = 3, timeoutSeconds = 360).kind, it.message) }
+
+        // 连上之后等响应超时才是本机超时
+        val read = SocketTimeoutException("timeout").toAiException(elapsedSeconds = 360, timeoutSeconds = 360)
+        assertEquals(AiException.Kind.TIMEOUT, read.kind)
+        assertTrue("已等待 360 秒（本机超时设置 360 秒）" in read.message.orEmpty(), read.message)
+    }
+
     @Test
     fun httpStatusesMapToKinds() {
+        // 499：中转（nginx、CLIProxyAPI 等）表示请求在出结果前被取消，与 504 一样调大本机超时无效
+        val canceled = AiException.fromHttp(499, """{"error":{"message":"context canceled"}}""", null, elapsedSeconds = 35)
+        assertEquals(AiException.Kind.SERVER_TIMEOUT, canceled.kind)
+        assertEquals("第 35 秒时服务端中断了请求：context canceled", canceled.message)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(408, "", null).kind)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(524, "A timeout occurred", null).kind)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(502, """{"error":{"message":"DEADLINE_EXCEEDED"}}""", null).kind)
