@@ -39,7 +39,7 @@ data class ModelJob(
 /**
  * 生成模特的三视图底图：
  * - 正面：有用户照片时按“照片预处理”任务把照片处理成干净的全身照，否则按身材与外貌描述文生图；
- * - 侧面、背面：以正面为参考图生成，保证是同一个人、同一套基础衣着。
+ * - 侧面、背面：以正面为参考图生成，保证是同一个人、同一套基础衣着；开启脸部修复时侧面再以正面为准修复脸部。
  *
  * 任务在应用级协程中运行，离开页面不会中断（生图按次计费，中途取消会浪费已发出的请求）；
  * 与试穿共用 [ImageTaskRunner] 的队列依次执行。全部成功的任务结束后移出列表，失败的保留以便重试。
@@ -51,6 +51,7 @@ class ModelImageGenerator @Inject constructor(
     private val bodies: BodyProfileRepository,
     private val imageStore: ImageStore,
     private val runner: ImageTaskRunner,
+    private val faces: FaceRepairer,
 ) {
     private val _jobs = MutableStateFlow<Map<String, ModelJob>>(emptyMap())
     val jobs: StateFlow<Map<String, ModelJob>> = _jobs.asStateFlow()
@@ -168,6 +169,7 @@ class ModelImageGenerator @Inject constructor(
         val provider = ai.providerFor(AiTask.MODEL_VIEWS)
         val service = ai.tryOnService()
         val frontPayload = imageStore.readForAi(front, BASE_SIDE)
+        val repairFaces = faces.enabled()
         coroutineScope {
             others.sorted().map { view ->
                 async {
@@ -175,6 +177,9 @@ class ModelImageGenerator @Inject constructor(
                         val image = service.modelView(provider, frontPayload, view, note)
                         val file = imageStore.saveGenerated(image.bytes)
                         bodies.update(modelId) { it.withImage(view, file) }
+                        // 侧面看得到脸：以正面形象为准修复脸部，被替换的原图随之删除
+                        val fixed = if (repairFaces) faces.repair(file, view, reference = front) else null
+                        if (fixed != null) bodies.update(modelId) { it.withImage(view, fixed) }
                     }
                 }
             }.awaitAll()

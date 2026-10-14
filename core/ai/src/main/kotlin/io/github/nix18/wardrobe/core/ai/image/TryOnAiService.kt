@@ -47,9 +47,11 @@ class TryOnAiService(
     /**
      * 生成一个视角的试穿图。
      * @param base 模特底图；[baseView] 是它实际的视角（缺少该视角底图时用正面代替）
-     * @param reference 已生成的正面试穿效果（生成侧面、背面时传入）
+     * @param reference 已生成的正面试穿效果（生成侧面、背面时传入）；[referenceHeadless] 时已裁掉头部，只用于保持衣物细节
      * @param pose 动作要求；null 表示保持模特底图的姿势
      * @param baseIsResult [base] 是已经穿好衣物、摆好动作的正面结果（选择了动作时生成侧面、背面用）
+     * @param identity 模特最初的正面形象，放在最后；[base] 是生成结果或由正面生成的侧面形象时，脸、发型、肤色以它为准，
+     *   避免沿着多轮生成的链路逐轮走样
      */
     suspend fun tryOn(
         config: AiProviderConfig,
@@ -61,13 +63,15 @@ class TryOnAiService(
         note: String = "",
         pose: PoseInput? = null,
         baseIsResult: Boolean = false,
+        referenceHeadless: Boolean = false,
+        identity: ImagePayload? = null,
     ): GeneratedImage {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
         val english = ImagePrompts.isEnglish(config.effectiveFamily)
         // 没有骨骼图也没有文字说明的动作没有意义，按默认处理
         val effectivePose = pose?.takeIf { it.skeleton != null || it.text(english).isNotBlank() }
         val skeleton = effectivePose?.skeleton
-        val total = 1 + (if (skeleton != null) 1 else 0) + garments.size + (if (reference != null) 1 else 0)
+        val total = 1 + (if (skeleton != null) 1 else 0) + garments.size + (if (reference != null) 1 else 0) + (if (identity != null) 1 else 0)
         val limit = maxInputImages(config)
         if (total > limit) {
             throw AiException(AiException.Kind.UNSUPPORTED, "参考图共 $total 张，超过“${config.model}”支持的 $limit 张")
@@ -81,8 +85,10 @@ class TryOnAiService(
             english = english,
             pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = it.skeletonView.takeIf { skeleton != null }, description = it.text(english)) },
             baseIsResult = baseIsResult,
+            referenceHeadless = reference != null && referenceHeadless,
+            hasIdentity = identity != null,
         )
-        val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(reference)
+        val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(reference, identity)
         logger.log("AI 试穿（${view.label}${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")
         val template = prompts.resolve(config.effectiveFamily, AiTask.TRY_ON)
         var text = ImagePrompts.render(template, vars)
@@ -111,6 +117,17 @@ class TryOnAiService(
         val vars = ImagePrompts.forModelView(view, note, ImagePrompts.isEnglish(config.effectiveFamily))
         logger.log("生成模特${view.label} → ${config.name} / ${config.model}")
         return client(config).generate(ImageGenRequest(prompt(config, AiTask.MODEL_VIEWS, vars), listOf(front))).first
+    }
+
+    /**
+     * 脸部修复：[head] 为生成结果的头部特写（[view] 为正面或侧面），[reference] 为模特最初形象的头部特写。
+     * 只重画脸、构图不变，返回正方形的特写，由应用对齐后只把脸部贴回原图。
+     */
+    suspend fun repairFace(config: AiProviderConfig, head: ImagePayload, reference: ImagePayload, view: TryOnView): GeneratedImage {
+        val vars = ImagePrompts.forFaceFix(view, ImagePrompts.isEnglish(config.effectiveFamily))
+        logger.log("脸部修复（${view.label}）→ ${config.name} / ${config.model}")
+        val request = ImageGenRequest(prompt(config, AiTask.FACE_FIX, vars), listOf(head, reference), ImageAspect.SQUARE)
+        return client(config).generate(request).first
     }
 
     /** 生成一张小图验证配置（会产生一次生图费用） */

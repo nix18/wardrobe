@@ -20,7 +20,7 @@ object DefaultPrompts {
         AiTask.ANALYZE -> analyze(family)
         AiTask.COMPARE -> compare(family)
         AiTask.PARSE_QUERY -> query(family)
-        AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS -> ImagePrompts.template(family, task)
+        AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS, AiTask.FACE_FIX -> ImagePrompts.template(family, task)
     }
 
     private fun style(family: ModelFamily): Style = when (family) {
