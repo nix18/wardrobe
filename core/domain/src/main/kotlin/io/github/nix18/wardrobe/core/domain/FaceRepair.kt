@@ -23,13 +23,20 @@ object FaceRepair {
 
     /**
      * 头部估计（像素）：[centerX]、[centerY] 为头部中心（高度约在眼睛一线），[size] 为头部宽度；
-     * [faceX] 为脸部中心的横坐标（侧脸时偏向鼻子一侧）。
+     * [faceX] 为脸部中心的横坐标（侧脸时偏向鼻子一侧）；[mouthY] 为嘴角的高度（没有检测到嘴时为 null）。
      */
-    data class Head(val centerX: Float, val centerY: Float, val size: Float, val faceX: Float) {
-        /** 下巴的大致高度 */
+    data class Head(val centerX: Float, val centerY: Float, val size: Float, val faceX: Float, val mouthY: Float? = null) {
+        /** 下巴的大致高度，按头宽推算。头宽常估大，所以偏低，用于裁掉头部这类宁可多裁的地方 */
         val chinY: Float get() = centerY + size * CHIN
 
-        fun scaled(factor: Float) = Head(centerX * factor, centerY * factor, size * factor, faceX * factor)
+        /**
+         * 脸的下缘（下巴底部）：看得到嘴时按眼睛到嘴的距离推算（成人约 [MOUTH_TO_CHIN] 倍），比按头宽推算准；
+         * 不低于 [chinY]。用于只该作用在脸上、不该延伸到脖子的处理（见 [FaceTone]）。
+         */
+        val faceBottom: Float
+            get() = mouthY?.let { (centerY + (it - centerY) * MOUTH_TO_CHIN).coerceIn(centerY + size * 0.4f, chinY) } ?: chinY
+
+        fun scaled(factor: Float) = Head(centerX * factor, centerY * factor, size * factor, faceX * factor, mouthY?.times(factor))
     }
 
     /** 图中的正方形区域（像素） */
@@ -99,7 +106,8 @@ object FaceRepair {
         val face = listOf(nose) + eyes + ears
         val centerX = (face.minOf { it.x } + face.maxOf { it.x }) / 2
         val centerY = (listOf(eyeY) + ears.map { it.y }).average().toFloat()
-        return Head(centerX, centerY, size, faceX = (nose.x + centerX) / 2)
+        val mouthY = mouth.takeIf { it.isNotEmpty() }?.map { it.y }?.average()?.toFloat()?.takeIf { it > centerY + size * 0.15f }
+        return Head(centerX, centerY, size, faceX = (nose.x + centerX) / 2, mouthY = mouthY)
     }
 
     /** 送去修复的头部特写：以头部为中心、边长约两倍头宽（含头发与少量脖子）的正方形，超出画面时移回图内 */
@@ -110,9 +118,12 @@ object FaceRepair {
         return Box(left, top, size)
     }
 
-    /** 贴回时替换的脸部：从眉毛上方到下巴下方、两颊之间，不含大部分头发与耳朵 */
+    /**
+     * 贴回时替换的脸部：从眉毛上方到下巴下方、两颊之间，不含大部分头发与耳朵。
+     * 下巴与下颌落在完全替换的内圈里（羽化带在脖子上缘），否则原图下巴边缘的暗块会经羽化带混回来。
+     */
     fun faceEllipse(head: Head): Ellipse =
-        Ellipse(head.faceX, head.centerY + head.size * 0.28f, head.size * 0.46f, head.size * 0.62f)
+        Ellipse(head.faceX, head.centerY + head.size * 0.32f, head.size * 0.48f, head.size * 0.70f)
 
     /**
      * 去掉头部（下巴以下）的区域，归一化坐标；头部位置不合理（太低，可能检测错了）时返回 null。
@@ -288,24 +299,38 @@ object FaceRepair {
         return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
     }
 
-    /** 椭圆边缘一圈（羽化带）里原图与贴片的平均颜色差（R、G、B） */
+    /**
+     * 椭圆边缘一圈（羽化带）里原图与贴片的平均颜色差（R、G、B）。只统计两边都是皮肤的像素：
+     * 羽化带里还有头发和背景，模型常把它们画得深浅不同，混在一起会把脸调成别的色调。皮肤像素太少时退回统计整圈。
+     */
     private fun colorOffset(original: Image, warped: Image, face: Ellipse): FloatArray {
-        val sum = DoubleArray(3)
-        var count = 0
-        for (k in original.pixels.indices) {
+        val lab = FloatArray(3)
+        val skin = FaceTone.SkinRef.of(
+            original.pixels.indices
+                .filter { face.radius(it % original.width + 0.5f, it / original.width + 0.5f) < 0.5f }
+                .map { k -> FloatArray(3).also { FaceTone.labOf(original.pixels[k], it) } },
+        )
+        fun isSkin(c: Int): Boolean {
+            FaceTone.labOf(c, lab)
+            return skin?.matches(lab[0], lab[1], lab[2]) == true
+        }
+        val ring = original.pixels.indices.filter { k ->
             val r = face.radius(k % original.width + 0.5f, k / original.width + 0.5f)
-            if (r < INNER || r >= 1f) continue
-            val p = warped.pixels[k]
-            if (p == TRANSPARENT) continue
+            r >= INNER && r < 1f && warped.pixels[k] != TRANSPARENT
+        }
+        val skinRing = ring.filter { isSkin(original.pixels[it]) && isSkin(warped.pixels[it]) }
+        val used = if (skinRing.size >= MIN_SKIN_RING) skinRing else ring
+        if (used.isEmpty()) return FloatArray(3)
+        val sum = DoubleArray(3)
+        for (k in used) {
             val o = original.pixels[k]
+            val p = warped.pixels[k]
             for (ch in 0 until 3) {
                 val shift = 16 - ch * 8
                 sum[ch] += ((o ushr shift) and 0xFF) - ((p ushr shift) and 0xFF)
             }
-            count++
         }
-        if (count == 0) return FloatArray(3)
-        return FloatArray(3) { (sum[it] / count).toFloat().coerceIn(-MAX_COLOR_OFFSET, MAX_COLOR_OFFSET) }
+        return FloatArray(3) { (sum[it] / used.size).toFloat().coerceIn(-MAX_COLOR_OFFSET, MAX_COLOR_OFFSET) }
     }
 
     private fun luma(image: Image): FloatArray = FloatArray(image.pixels.size) {
@@ -321,6 +346,9 @@ object FaceRepair {
 
     /** 眼睛一线到下巴，约为头宽的 0.78 倍 */
     private const val CHIN = 0.78f
+
+    /** 眼睛一线到下巴底部约为眼睛到嘴角的多少倍 */
+    private const val MOUTH_TO_CHIN = 1.65f
 
     /** 头部特写边长与头宽之比，以及中心相对眼睛一线下移的比例（让头顶的头发与下巴下方的脖子都入画） */
     private const val BOX_SCALE = 2.1f
@@ -345,6 +373,9 @@ object FaceRepair {
 
     /** 匀色时每个通道最多调整多少灰阶（避免模型整体偏色时贴回一块怪色） */
     private const val MAX_COLOR_OFFSET = 24f
+
+    /** 羽化带里至少要有这么多皮肤像素，才只按皮肤匀色 */
+    private const val MIN_SKIN_RING = 50
 
     private const val TRANSPARENT = 0
 }

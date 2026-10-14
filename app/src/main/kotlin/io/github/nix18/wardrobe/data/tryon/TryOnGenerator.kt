@@ -73,7 +73,7 @@ data class TryOnJob(
  * 任务通过 [ImageTaskRunner] 与模特形象生成共用一个队列，依次执行；可以随时提交新任务、取消排队中的任务。
  * 选择了动作时，正面把动作骨骼图作为第 2 张参考图；侧面与背面以正面结果为图1（人物、衣物、动作都以它为准）只转换视角，
  * 并附带由带深度的骨骼推算出的该视角骨骼——不能在模特的侧面/背面站姿底图上换装，否则编辑模型会沿用底图的站姿。
- * 没有动作时正面结果裁掉头部、只作为衣物细节参考；开启脸部修复时，正面、侧面保存后再以模特形象为准修复脸部（见 [FaceRepairer]）。
+ * 没有动作时正面结果裁掉头部、只作为衣物细节参考；正面、侧面保存后匀化脸部肤色，开启脸部修复时先以模特形象为准重画脸部（见 [FaceRepairer]）。
  */
 @Singleton
 class TryOnGenerator @Inject constructor(
@@ -225,12 +225,14 @@ class TryOnGenerator @Inject constructor(
         val saver = OutfitSaver(jobId, modelId, garmentIds, outfitName, note, generatedBy, existingOutfitId, pose?.id)
         val repairFaces = faces.enabled()
 
-        /** 保存一个视角并写入试穿记录；开启脸部修复时修复后替换（被替换的原图由 [OutfitRepository] 删除），返回最终的图片 */
+        /**
+         * 保存一个视角并写入试穿记录；再处理脸部（开启脸部修复时以模特形象为准重画，并匀化肤色）后替换
+         * （被替换的原图由 [OutfitRepository] 删除），返回最终的图片
+         */
         suspend fun save(view: TryOnView, image: GeneratedImage): String {
             val file = imageStore.saveGenerated(image.bytes)
             saver.attach(view, file)
-            if (!repairFaces) return file
-            val fixed = faces.repair(file, view, reference = frontBase) ?: return file
+            val fixed = faces.process(file, view, reference = frontBase, repair = repairFaces) ?: return file
             saver.attach(view, fixed)
             return fixed
         }

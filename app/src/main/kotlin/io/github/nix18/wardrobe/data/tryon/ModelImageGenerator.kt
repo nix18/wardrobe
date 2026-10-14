@@ -153,6 +153,9 @@ class ModelImageGenerator @Inject constructor(
                 }
                 val file = imageStore.saveGenerated(image.bytes)
                 bodies.update(modelId) { it.copy(frontImage = file) }
+                // 正面形象是之后所有生成的长相参考：先匀化肤色（没有更早的形象可照着重画），被替换的原图随之删除
+                val even = faces.process(file, TryOnView.FRONT, reference = null, repair = false)
+                if (even != null) bodies.update(modelId) { it.copy(frontImage = even) }
             }
             if (!ok) {
                 skipRemaining(modelId, "正面生成失败，已跳过")
@@ -177,8 +180,8 @@ class ModelImageGenerator @Inject constructor(
                         val image = service.modelView(provider, frontPayload, view, note)
                         val file = imageStore.saveGenerated(image.bytes)
                         bodies.update(modelId) { it.withImage(view, file) }
-                        // 侧面看得到脸：以正面形象为准修复脸部，被替换的原图随之删除
-                        val fixed = if (repairFaces) faces.repair(file, view, reference = front) else null
+                        // 侧面看得到脸：开启脸部修复时以正面形象为准重画，再匀化肤色，被替换的原图随之删除
+                        val fixed = faces.process(file, view, reference = front, repair = repairFaces)
                         if (fixed != null) bodies.update(modelId) { it.withImage(view, fixed) }
                     }
                 }
