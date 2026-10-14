@@ -69,7 +69,8 @@ internal suspend fun <T> AiProviderConfig.withRetries(logger: AiLogger, block: s
             }
             attempt++
             val wait = RetryPolicy.delayMs(attempt, e)
-            logger.log("第 $attempt/$maxRetries 次重试（${e.kind.hint}），${wait}ms 后开始")
+            // 记下完整原因（含已等待的秒数）：只有最后一次失败会单独记录，之前每次失败的原因只在这里
+            logger.log("第 $attempt/$maxRetries 次重试（${e.userMessage}），${wait}ms 后开始")
             delay(wait)
         }
     }

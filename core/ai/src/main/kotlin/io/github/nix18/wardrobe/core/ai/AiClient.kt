@@ -20,6 +20,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -226,8 +230,18 @@ internal suspend fun OkHttpClient.fetchText(request: Request): String = withCont
 /**
  * 网络读写异常 → [AiException]：读写超时与整体超时（都是 InterruptedIOException）为 TIMEOUT，其余为 NETWORK。
  * 附上已等待的时间与本机的超时设置，便于区分是本机等到了上限，还是连接被服务端、网关或网络提前断开。
+ * 连不上服务器（建连超时、拒绝连接、找不到主机）时请求还没有发出，是网络问题：建连超时虽然也是
+ * SocketTimeoutException，但与超时设置无关，不能报成“本机等待时间已到”。
  */
 internal fun IOException.toAiException(prefix: String = "", elapsedSeconds: Long? = null, timeoutSeconds: Long? = null): AiException {
+    if (isConnectFailure()) {
+        val within = elapsedSeconds?.let { "$it 秒内" }.orEmpty()
+        return AiException(
+            AiException.Kind.NETWORK,
+            prefix + within + "没有连上服务器（与超时设置无关，请检查网络，以及服务地址和端口能否访问）：" + (message ?: javaClass.simpleName),
+            cause = this,
+        )
+    }
     val waited = when {
         elapsedSeconds == null -> ""
         timeoutSeconds != null && this is InterruptedIOException -> "已等待 $elapsedSeconds 秒（本机超时设置 $timeoutSeconds 秒）："
@@ -239,6 +253,16 @@ internal fun IOException.toAiException(prefix: String = "", elapsedSeconds: Long
         AiException(AiException.Kind.NETWORK, prefix + waited + (message ?: javaClass.simpleName), cause = this)
     }
 }
+
+/**
+ * 建立连接阶段的失败：建连超时（Android 为 “failed to connect to … after 20000ms”，JVM 为 “Connect timed out”）、
+ * 连接被拒绝（OkHttp 为 ConnectException “Failed to connect to …”）、找不到主机、没有路由
+ */
+internal fun IOException.isConnectFailure(): Boolean =
+    this is ConnectException || this is UnknownHostException || this is NoRouteToHostException ||
+        (this is SocketTimeoutException && CONNECT_TIMEOUT.containsMatchIn(message.orEmpty()))
+
+private val CONNECT_TIMEOUT = Regex("failed to connect|connect timed out", RegexOption.IGNORE_CASE)
 
 /** OkHttp 调用的协程封装，协程取消时同步取消请求 */
 internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
