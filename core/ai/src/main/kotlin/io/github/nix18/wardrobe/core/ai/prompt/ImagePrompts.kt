@@ -460,12 +460,16 @@ object ImagePrompts {
      * 这里具体写出光源（大面积柔光箱 + 补光，类似阴天的自然光），并放在提示词靠前的位置（Seedream 等模型更看重前面的内容）。
      * 只做正面描述：图像模型不擅长理解否定，“眼窝、鼻翼、下巴下方不要有阴影”反而会让这些部位出现斜向的阴影纹理，
      * “真实的皮肤质感”会让模型在脸上画出细碎的网格状纹理，因此都不写。四个图像任务共用同一段，保证模特形象与试穿结果一致。
+     * 光源与脸同高：从上方照射时鼻子、嘴角和下颌下方背光，多轮生成后下半张脸会越来越暗、偏黄发灰；
+     * 同样只正面要求“整张脸直到脖子是同一种肤色”，不点名要避免的部位。
      */
-    private const val ZH_LIGHT = "光线：柔和均匀的漫射光，像明亮阴天的自然光，或大面积柔光箱从正前方略高处照射并有补光；" +
-        "整张脸受光均匀、明亮干净，明暗过渡平缓自然，肤色自然通透，眼睛有自然的眼神光；画面整体低反差，不要电影感或戏剧化的光影。"
+    private const val ZH_LIGHT = "光线：柔和均匀的漫射光，像明亮阴天的自然光，或大面积柔光箱在正前方与脸同高处照射并有补光；" +
+        "整张脸受光均匀、明亮干净，整张脸直到脖子都是同一种均匀自然的肤色，明暗过渡平缓自然，肤色自然通透，眼睛有自然的眼神光；" +
+        "画面整体低反差，不要电影感或戏剧化的光影。"
 
-    private const val EN_LIGHT = "Lighting: soft, even, diffused light, like bright overcast daylight or a large softbox slightly above the camera with fill light. " +
-        "The whole face is evenly and brightly lit and clean, with smooth, gradual tonal transitions, natural skin tone and natural catchlights in the eyes. " +
+    private const val EN_LIGHT = "Lighting: soft, even, diffused light, like bright overcast daylight or a large softbox directly in front at face height with fill light. " +
+        "The whole face is evenly and brightly lit and clean, and the whole face, down to the neck, has one even, natural skin tone, " +
+        "with smooth, gradual tonal transitions and natural catchlights in the eyes. " +
         "Low overall contrast; no cinematic or dramatic lighting."
 
     /** 画面风格：电商服装模特照，皮肤干净细腻（不写“皮肤质感”“不要磨皮”，以免模型在脸上加细碎纹理） */
@@ -591,7 +595,7 @@ ${ZH_LIGHT}
 
 要求：
 1. 脸型、五官、眉眼、唇形和肤色与图2一致，必须是同一个人；表情与图1一致；
-2. 写实照片，画质清晰自然，皮肤干净细腻、平滑自然，脸部明暗过渡平缓；
+2. 写实照片，画质清晰自然，皮肤干净细腻、平滑自然，整张脸的肤色均匀一致、与图1的脖子自然衔接，脸部明暗过渡平缓；
 3. 头部的位置、大小、朝向和角度，以及发型、头发轮廓、耳朵、脖子、衣领和背景都与图1完全一致，不要移动、缩放或裁切画面；
 4. 只从图2中参考这张脸，不要照搬图2的发型、衣着、角度和背景；
 5. 画面中只有这一个人，不要文字、水印或边框。"""
@@ -603,7 +607,7 @@ ${EN_LIGHT}
 
 Requirements:
 1. Face shape, facial features, eyes, brows, lips and skin tone match Image 2; it must clearly be the same person. Keep the expression of Image 1.
-2. A photorealistic photo with clear, natural detail and clean, smooth, natural-looking skin, with smooth, gradual tonal transitions across the face.
+2. A photorealistic photo with clear, natural detail and clean, smooth, natural-looking skin; one even skin tone across the whole face that blends naturally into the neck in Image 1, with smooth, gradual tonal transitions across the face.
 3. Keep the position, size, direction and angle of the head, the hairstyle and hair outline, the ears, neck, collar and background exactly as in Image 1; do not move, zoom or crop.
 4. Take only the face from Image 2; do not copy its hairstyle, clothing, angle or background.
 5. Exactly one person; no text, watermark or border."""

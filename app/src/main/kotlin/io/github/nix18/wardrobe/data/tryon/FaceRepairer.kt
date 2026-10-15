@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.data.tryon
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.domain.FaceRepair
+import io.github.nix18.wardrobe.core.domain.FaceTone
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.NormalizedRect
@@ -19,11 +20,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 在生成的图片中处理脸部（几何与混合见 [FaceRepair]）：
- * - [repair]：多轮编辑的伪影集中在脸上。正面、侧面图保存后，用本机姿态检测（ML Kit，离线）找到头部，
- *   把头部特写与模特最初形象的头部特写交给图像模型只重画脸，对齐、匀色后只把脸部贴回原图，另存为新图片；
+ * 在生成的图片中处理脸部（几何与混合见 [FaceRepair]，肤色匀化见 [FaceTone]）：
+ * - [process]：多轮编辑的伪影与色块集中在脸上。正面、侧面图保存后，用本机姿态检测（ML Kit，离线）找到头部，
+ *   开启脸部修复时把头部特写与模特最初形象的头部特写交给图像模型只重画脸，对齐、匀色后只把脸部贴回原图；
+ *   再匀化脸部肤色（本机计算，不调用模型），另存为新图片；
  * - [belowHead]：正面试穿结果只作为衣物细节参考时裁掉头部，脸不再从上一轮的生成结果传下去。
- * 背面、没有检测到脸、模型改了构图或调用失败时都不处理，原图保持不变。
+ * 背面、没有检测到脸时不处理，原图保持不变；重画失败或模型改了构图时不贴回重画的脸，只匀化肤色。
  */
 @Singleton
 class FaceRepairer @Inject constructor(
@@ -39,29 +41,49 @@ class FaceRepairer @Inject constructor(
     suspend fun enabled(): Boolean = settings.current().faceRepair
 
     /**
-     * 修复 [file]（已保存的 AI 生成图片，视角为 [view]）中的脸，脸以 [reference]（模特最初的正面形象）为准。
-     * 返回修复后的新图片；背面、没有检测到脸、对齐失败或调用失败时返回 null（只记录日志，不影响生成结果）。
+     * 处理 [file]（已保存的 AI 生成图片，视角为 [view]）中的脸：
+     * 1. [repair] 为 true 时让图像模型照着 [reference]（模特最初的正面形象）只重画脸，对齐、匀色后贴回；
+     * 2. 匀化脸部肤色（见 [FaceTone]）：下半张脸偏黄发灰、偏暗的色块（嘴角外侧、下颌、下巴边缘）调回两颊的肤色与亮度。
+     * 返回处理后的新图片；背面、没有检测到脸或没有任何改动时返回 null（调用方保留原图）。
+     * 重画失败只记录日志，仍然匀化肤色；其他失败也只记录日志，不影响生成结果。
      */
-    suspend fun repair(file: String, view: TryOnView, reference: String): String? {
-        if (view == TryOnView.BACK || !imageStore.exists(reference)) return null
+    suspend fun process(file: String, view: TryOnView, reference: String?, repair: Boolean): String? {
+        if (view == TryOnView.BACK) return null
         return try {
-            repairOrNull(file, view, reference)
+            processOrNull(file, view, reference?.takeIf { repair && imageStore.exists(it) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            // 包括内存不足：修复只是锦上添花，失败时保留原图
-            Log.w(TAG, "脸部修复失败，保留原图：$file", e)
+            // 包括内存不足：脸部处理只是锦上添花，失败时保留原图
+            Log.w(TAG, "脸部处理失败，保留原图：$file", e)
             null
         }
     }
 
-    private suspend fun repairOrNull(file: String, view: TryOnView, reference: String): String? {
+    private suspend fun processOrNull(file: String, view: TryOnView, reference: String?): String? {
         val image = imageStore.loadPixels(file)
         val head = locate(file, image)
         if (head == null) {
-            Log.i(TAG, "没有检测到脸，跳过修复：$file")
+            Log.i(TAG, "没有检测到脸，跳过脸部处理：$file")
             return null
         }
+        val repaired = reference?.let {
+            try {
+                repaired(image, head, view, it).also { r -> if (r == null) Log.i(TAG, "重画的脸与原图对不上（构图或角度变了），只匀化肤色：$file") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "脸部重画失败，只匀化肤色：$file", e)
+                null
+            }
+        } ?: image
+        val result = withContext(Dispatchers.Default) { FaceTone.even(repaired, head, frontal = view == TryOnView.FRONT) }
+        if (result.pixels.contentEquals(image.pixels)) return null
+        return imageStore.saveGenerated(result)
+    }
+
+    /** 让图像模型照着 [reference] 重画 [image] 中的脸并贴回；对不上时返回 null */
+    private suspend fun repaired(image: ReferenceCleaner.Image, head: FaceRepair.Head, view: TryOnView, reference: String): ReferenceCleaner.Image? {
         val box = FaceRepair.repairBox(head, image.width, image.height)
         val closeUp = withContext(Dispatchers.Default) { ReferenceCleaner.resize(FaceRepair.crop(image, box), CLOSE_UP, CLOSE_UP) }
         val generated = ai.tryOnService().repairFace(
@@ -71,12 +93,7 @@ class FaceRepairer @Inject constructor(
             view = view,
         )
         val patch = imageStore.decodeGenerated(generated.bytes, CLOSE_UP)
-        val blended = withContext(Dispatchers.Default) { FaceRepair.blend(image, patch, box, FaceRepair.faceEllipse(head)) }
-        if (blended == null) {
-            Log.i(TAG, "修复结果与原图对不上（构图或角度变了），保留原图：$file")
-            return null
-        }
-        return imageStore.saveGenerated(blended)
+        return withContext(Dispatchers.Default) { FaceRepair.blend(image, patch, box, FaceRepair.faceEllipse(head)) }
     }
 
     /**

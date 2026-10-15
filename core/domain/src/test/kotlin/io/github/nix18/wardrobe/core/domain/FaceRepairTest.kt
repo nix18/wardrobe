@@ -41,6 +41,22 @@ class FaceRepairTest {
         assertTrue(abs(head.centerY - 302f) < 8f, "中心高度在眼睛一线：${head.centerY}")
         assertTrue(head.size in 130f..180f, "头宽约 150：${head.size}")
         assertTrue(abs(head.faceX - 500f) < 5f, "正脸的脸部中心与头部中心重合")
+        assertEquals(365f, head.mouthY)
+        assertTrue(abs(head.faceBottom - (head.centerY + (365f - head.centerY) * 1.65f)) < 1f, "下巴底部按眼睛到嘴的距离推算：${head.faceBottom}")
+    }
+
+    /** 头宽取几个线索的最大值，常估大：看得到嘴时按眼睛到嘴的距离推算下巴底部，但不低于按头宽推算的下巴 */
+    @Test
+    fun faceBottom_followsTheMouth() {
+        val head = FaceRepair.Head(centerX = 500f, centerY = 300f, size = 200f, faceX = 500f)
+        assertEquals(head.chinY, head.faceBottom, "没有嘴时按头宽推算")
+        assertEquals(300f + 60f * 1.65f, head.copy(mouthY = 360f).faceBottom)
+        assertEquals(head.chinY, head.copy(mouthY = 420f).faceBottom, "不低于按头宽推算的下巴")
+        assertEquals(300f + 80f, head.copy(mouthY = 305f).faceBottom, "至少在眼睛下方 0.4 倍头宽")
+        val scaled = head.copy(mouthY = 360f).scaled(0.5f)
+        assertEquals(180f, scaled.mouthY)
+        assertEquals(head.copy(mouthY = 360f).faceBottom / 2, scaled.faceBottom, 0.01f)
+        assertEquals(null, head.scaled(0.5f).mouthY)
     }
 
     /** 侧脸（面朝画面左侧）：只看得到一只眼睛和一只耳朵，头宽主要由鼻尖到耳朵的距离推算 */
@@ -85,6 +101,20 @@ class FaceRepairTest {
         assertEquals(200, tiny.size)
     }
 
+    /** 下巴与下巴两侧在完全替换的内圈里（羽化带在脖子上），原图下巴边缘的暗块不会经羽化带混回来 */
+    @Test
+    fun faceEllipse_fullyReplacesTheChin() {
+        val head = assertNotNull(FaceRepair.locate(frontal))
+        val face = FaceRepair.faceEllipse(head)
+        assertTrue(face.radius(head.faceX, head.chinY) < 0.72f, "下巴：${face.radius(head.faceX, head.chinY)}")
+        for (side in listOf(-1, 1)) {
+            val r = face.radius(head.faceX + side * head.size * 0.18f, head.chinY - head.size * 0.06f)
+            assertTrue(r < 0.75f, "下巴两侧：$r")
+        }
+        assertTrue(face.radius(head.faceX, head.chinY + head.size * 0.2f) < 1f, "延伸到脖子上缘")
+        assertTrue(face.radius(head.faceX, head.centerY - head.size * 0.45f) >= 1f, "不含额头上方的头发")
+    }
+
     @Test
     fun belowHead_startsUnderTheChin() {
         val head = assertNotNull(FaceRepair.locate(frontal))
@@ -118,13 +148,16 @@ class FaceRepairTest {
     private val height = 800
     private val head = FaceRepair.Head(centerX = 300f, centerY = 262f, size = 150f, faceX = 300f)
 
-    /** 原图：场景 + 脸上的 2px 格纹（±6 灰阶），模拟多轮编辑留下的伪影 */
-    private fun damaged() = Image(
+    /** 额头上方的头发（场景坐标） */
+    private fun isHair(x: Float, y: Float) = y < 235f
+
+    /** 原图：场景 + 脸上的 2px 格纹（±6 灰阶），模拟多轮编辑留下的伪影；[hair] 不为 null 时额头上方是这个颜色的头发 */
+    private fun damaged(hair: Int? = null) = Image(
         IntArray(width * height) { k ->
             val x = k % width
             val y = k / width
             val artifact = if ((x + y) % 2 == 0) 6f else -6f
-            rgb(scene(x + 0.5f, y + 0.5f) + artifact)
+            if (hair != null && isHair(x + 0.5f, y + 0.5f)) hair else rgb(scene(x + 0.5f, y + 0.5f) + artifact)
         },
         width,
         height,
@@ -132,9 +165,9 @@ class FaceRepairTest {
 
     /**
      * 模型重画的头部特写（[side]×[side]）：没有格纹，但整体偏亮 [brighten] 灰阶，
-     * 内容相对原图放大 [zoom] 倍并平移 ([tx], [ty]) 像素（原图尺度）。
+     * 内容相对原图放大 [zoom] 倍并平移 ([tx], [ty]) 像素（原图尺度）；[hair] 不为 null 时额头上方是这个颜色的头发。
      */
-    private fun repaired(box: FaceRepair.Box, side: Int, zoom: Float, tx: Float, ty: Float, brighten: Float): Image {
+    private fun repaired(box: FaceRepair.Box, side: Int, zoom: Float, tx: Float, ty: Float, brighten: Float, hair: Int? = null): Image {
         val c = box.size / 2f
         val k = box.size.toFloat() / side
         return Image(
@@ -144,7 +177,7 @@ class FaceRepairTest {
                 val py = (i / side + 0.5f) * k
                 val qx = (px - tx - c) / zoom + c
                 val qy = (py - ty - c) / zoom + c
-                rgb(scene(box.left + qx, box.top + qy), brighten)
+                if (hair != null && isHair(box.left + qx, box.top + qy)) hair else rgb(scene(box.left + qx, box.top + qy), brighten)
             },
             side,
             side,
@@ -180,6 +213,31 @@ class FaceRepairTest {
         assertTrue(n > 1000)
         assertTrue(before / n > 5.5, "原图脸上有格纹：${before / n}")
         assertTrue(after / n < 2.5, "对齐、匀色后接近干净的场景：${after / n}")
+    }
+
+    /**
+     * 羽化带上方是头发，模型画的头发比原图浅得多（常见：发色、发丝的明暗都会变）：
+     * 匀色只按皮肤计算，脸仍然校正到原图的肤色，不被头发带偏。
+     */
+    @Test
+    fun blend_matchesColourOnSkinOnly() {
+        val original = damaged(hair = 0xFF1E1914.toInt())
+        val box = FaceRepair.repairBox(head, width, height)
+        val face = FaceRepair.faceEllipse(head)
+        val patch = repaired(box, side = 512, zoom = 1f, tx = 0f, ty = 0f, brighten = 8f, hair = 0xFF5A5046.toInt())
+        val result = assertNotNull(FaceRepair.blend(original, patch, box, face))
+
+        var error = 0.0
+        var n = 0
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (face.radius(x + 0.5f, y + 0.5f) >= 0.6f) continue
+                error += result.green(x, y) - scene(x + 0.5f, y + 0.5f)
+                n++
+            }
+        }
+        assertTrue(n > 1000)
+        assertTrue(abs(error / n) < 1.5, "脸的整体亮度与原图一致：${error / n}")
     }
 
     /** 模型返回的不是正方形时居中裁成正方形再贴回 */

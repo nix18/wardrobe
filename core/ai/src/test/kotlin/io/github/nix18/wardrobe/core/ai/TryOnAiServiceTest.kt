@@ -375,7 +375,7 @@ class TryOnAiServiceTest {
     }
 
     /**
-     * 所有图像任务都要求柔和均匀的漫射光，光线要求在“要求”列表之前（模型更看重靠前的内容）；
+     * 所有图像任务都要求柔和均匀、与脸同高的漫射光，整张脸直到脖子是同一种肤色，光线要求在“要求”列表之前（模型更看重靠前的内容）；
      * 脸部只做正面描述：不点名眼窝、鼻翼、下巴等部位的阴影，也不要求“皮肤质感”（模型会在这些地方画出斜向的网格状纹理）
      */
     @Test
@@ -386,6 +386,8 @@ class TryOnAiServiceTest {
             assertTrue(zh.contains("柔和均匀的漫射光"), "$task zh")
             assertTrue(zh.contains("整张脸受光均匀"), "$task zh")
             assertTrue(zh.contains("皮肤干净细腻"), "$task zh")
+            assertTrue(zh.contains("整张脸直到脖子都是同一种均匀自然的肤色"), "$task zh")
+            assertTrue(zh.contains("与脸同高") && !zh.contains("略高"), "$task zh: 光源与脸同高")
             assertTrue(zh.indexOf("光线：") < zh.indexOf("要求："), "$task zh order")
             listOf("摄影棚", "眼窝", "鼻翼", "下巴", "阴影", "质感", "磨皮").forEach { assertFalse(zh.contains(it), "$task zh: $it") }
 
@@ -393,6 +395,8 @@ class TryOnAiServiceTest {
             assertTrue(en.contains("soft, even, diffused light"), "$task en")
             assertTrue(en.contains("evenly and brightly lit"), "$task en")
             assertTrue(en.contains("clean, smooth, natural-looking skin"), "$task en")
+            assertTrue(en.contains("down to the neck, has one even, natural skin tone"), "$task en")
+            assertTrue(en.contains("at face height") && !en.contains("slightly above"), "$task en: light at face height")
             assertTrue(en.indexOf("Lighting:") < en.indexOf("Requirements:"), "$task en order")
             listOf("studio", "eye socket", "under the nose", "chin", "shadow", "skin texture", "retouch").forEach {
                 assertFalse(en.contains(it), "$task en: $it")
