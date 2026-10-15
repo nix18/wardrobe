@@ -3,6 +3,8 @@
 一个本地优先的 Android 衣物管理应用：拍照或导入衣物照片，用多模态大模型自动打上多维标签，按标签/自然语言检索，
 上传照片查重；用图像生成模型让模特“穿上”衣柜里的衣物，生成正面、侧面、背面三视图。数据保存在本机，可通过谷歌云盘、WebDAV、FTP 同步。
 
+产品网站与安装包下载：https://nix18.github.io/wardrobe-website/（源码与 Releases 在公开仓库 [nix18/wardrobe-website](https://github.com/nix18/wardrobe-website)）。
+
 ## 功能
 
 - **衣物管理**：照片、类别、风格、备注、存放位置、品牌、尺码、价格、收藏；类别、风格、位置都可以自定义。
@@ -82,7 +84,7 @@
 ./gradlew :app:assembleDebug          # 调试 APK：app/build/outputs/apk/debug/
 ./gradlew :app:assemblePreview        # 流畅版 APK（不可调试，日常使用）：app/build/outputs/apk/preview/
 ./gradlew :core:model:test :core:ai:test :core:vector:test :core:domain:test :core:sync:test
-./gradlew :app:testDebugUnitTest -Pscreenshots   # 主要界面截图：app/build/screens/
+./gradlew :app:testDebugUnitTest -Pscreenshots   # 主要界面截图：app/build/screens/（网站的界面截图也用这些）
 ```
 
 GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构建两个 APK（在运行记录的 Artifacts 中下载）：
@@ -103,6 +105,9 @@ GitHub Actions（`.github/workflows/ci.yml`）会运行全部单元测试并构�
 3. 写好发布说明 `docs/releases/v1.2.3.md`，推送标签 `v1.2.3`（或在 Actions → Release → Run workflow 对 main 手动运行并填写 `v1.2.3`，
    由工作流创建标签）：`.github/workflows/release.yml` 会构建、校验签名、在模拟器上冒烟测试，
    通过后创建 GitHub Release，附上 APK 与 R8 映射文件（`mapping.txt`，用来还原崩溃堆栈）。
+4. 发布到网站：本仓库是私有的，访客无法下载这里的 Release。在网站仓库运行
+   `npm run release -- 1.2.3 --apk wardrobe-1.2.3.apk --notes docs/releases/v1.2.3.md --summary "一句话摘要"`，
+   提交 `src/content/releases/` 后 `npm run deploy`：安装包上传到网站仓库的 Releases（映射文件不公开），网站的下载链接随之更新。
 
 本地构建发布版：设置环境变量 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`（可选 `RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）后运行
 `./gradlew :app:assembleRelease -PappVersion=1.2.3`；没有设置时退回调试签名，只能用于测试。
