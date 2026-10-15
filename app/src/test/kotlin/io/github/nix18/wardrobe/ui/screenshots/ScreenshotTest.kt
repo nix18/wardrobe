@@ -40,6 +40,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.imageDecoderEnabled
+import coil3.request.allowHardware
 import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.BodyProfile
@@ -94,6 +98,8 @@ import io.github.nix18.wardrobe.ui.wardrobe.WardrobeContent
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeFilters
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeUiState
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -117,11 +123,19 @@ class ScreenshotTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val outDir = File(System.getProperty("screenshotDir") ?: "build/screens").apply { mkdirs() }
 
-    /** 示例图片：test/resources/screens 下的 jpg 复制到应用私有目录的 thumbs 文件夹，界面按相对路径读取 */
+    /**
+     * 示例图片：test/resources/screens 下的 jpg 复制到应用私有目录的 thumbs 文件夹，界面按相对路径读取。
+     * 图片由图像模型生成，与产品网站共用（nix18/wardrobe-website 的 art/photo-prompts.mjs）。
+     */
     private val sizes = mutableMapOf<String, Pair<Int, Int>>()
 
     @Before
     fun copyImages() {
+        // 示例图在截图里的解码方式：不用 ImageDecoder（Robolectric 在 Windows 上不支持，图片会是空白），不用硬件位图（软件截图画不出），
+        // 同步解码，截图时图片已经加载好
+        SingletonImageLoader.setUnsafe {
+            ImageLoader.Builder(it).imageDecoderEnabled(false).allowHardware(false).coroutineContext(Dispatchers.Unconfined).build()
+        }
         val dir = File(context.filesDir, "thumbs").apply { mkdirs() }
         listOf("tee", "dress", "sneaker", "jeans", "coat", "hat", "shirt", "bag", "look1", "look2", "look3").forEach { name ->
             val bytes = javaClass.getResourceAsStream("/screens/$name.jpg")!!.use { it.readBytes() }
@@ -136,6 +150,9 @@ class ScreenshotTest {
             javaClass.getResourceAsStream("/screens/$name.jpg")!!.use { input -> File(images, "$name.jpg").outputStream().use { input.copyTo(it) } }
         }
     }
+
+    @After
+    fun resetImageLoader() = SingletonImageLoader.reset()
 
     @Test
     fun wardrobeLight() = shoot("wardrobe-light", ThemeMode.LIGHT) { WardrobeHome() }
