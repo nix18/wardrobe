@@ -7,8 +7,12 @@ import io.github.nix18.wardrobe.core.sync.SnapshotMerger
 import io.github.nix18.wardrobe.core.sync.SyncSnapshot
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import io.github.nix18.wardrobe.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -21,6 +25,9 @@ data class BackupSummary(val records: Int, val images: Int)
 /**
  * 本地备份（zip）：与云同步使用同一份数据格式（snapshot.json + blobs/），
  * 因此恢复时同样按记录合并，不会覆盖本机更新的数据。
+ *
+ * 导入、导出在应用级作用域中执行，调用方被取消（离开页面）时仍会做完：恢复到一半中断时，
+ * 衣物记录已经写入、缩略图却还没生成，列表里的图片会一直是空白。同一时间只执行一个。
  */
 @Singleton
 class BackupManager @Inject constructor(
@@ -28,9 +35,14 @@ class BackupManager @Inject constructor(
     private val source: RoomSyncSource,
     private val settings: SettingsRepository,
     private val vectorIndex: VectorIndexManager,
+    @param:ApplicationScope private val scope: CoroutineScope,
 ) {
+    private val mutex = Mutex()
 
-    suspend fun export(target: Uri): BackupSummary = withContext(Dispatchers.IO) {
+    private suspend fun <T> detached(block: suspend () -> T): T =
+        scope.async(Dispatchers.IO) { mutex.withLock { block() } }.await()
+
+    suspend fun export(target: Uri): BackupSummary = detached {
         val records = source.exportRecords()
         val snapshot = SyncSnapshot(generatedAt = System.currentTimeMillis(), deviceId = settings.deviceId(), records = records)
         val blobs = source.referencedBlobNames(records).filter { it in source.localBlobNames() }
@@ -49,7 +61,7 @@ class BackupManager @Inject constructor(
         BackupSummary(records.size, blobs.size)
     }
 
-    suspend fun import(sourceUri: Uri): BackupSummary = withContext(Dispatchers.IO) {
+    suspend fun import(sourceUri: Uri): BackupSummary = detached {
         var snapshot: SyncSnapshot? = null
         var images = 0
         val localBlobs = source.localBlobNames()

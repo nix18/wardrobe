@@ -7,6 +7,7 @@ import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.AutoSyncTrigger
+import io.github.nix18.wardrobe.data.sync.RoomSyncSource
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import io.github.nix18.wardrobe.di.ApplicationScope
 import io.github.nix18.wardrobe.work.WorkScheduler
@@ -29,6 +30,7 @@ class AppInitializer @Inject constructor(
     private val settings: SettingsRepository,
     private val scheduler: WorkScheduler,
     private val autoSync: AutoSyncTrigger,
+    private val syncSource: RoomSyncSource,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     /** 在 Application.onCreate（主线程）中调用 */
@@ -55,9 +57,10 @@ class AppInitializer @Inject constructor(
                 }
             }
 
-            // 低优先级维护：清理孤立图片、对齐向量索引
+            // 低优先级维护：补齐缺失的缩略图（之前的版本恢复备份中途离开页面时没有生成）、清理孤立图片、对齐向量索引
             delay(5_000)
             runCatching {
+                syncSource.ensureThumbnails()
                 garments.cleanupOrphanFiles(bodies.allImageFiles() + outfits.allImageFiles())
                 vectorIndex.reconcile()
             }.onFailure { Log.w(TAG, "maintenance failed", it) }
