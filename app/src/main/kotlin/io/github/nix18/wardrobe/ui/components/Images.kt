@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.data.image.ImageStore
 import java.io.File
 
 /** 应用私有目录下的图片（相对路径，如 thumbs/xxx.jpg） */
@@ -42,16 +43,23 @@ fun LocalImage(
         }
         return
     }
-    val file = remember(relativePath) { File(context.filesDir, relativePath) }
+    // 缩略图缺失（如恢复备份时还没生成完）时改用原图，缩略图由启动时的维护任务补齐
+    var path by remember(relativePath) { mutableStateOf(relativePath) }
+    val file = remember(path) { File(context.filesDir, path) }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         AsyncImage(
             model = file,
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
+            onError = { if (path == relativePath) originalOfThumb(relativePath)?.let { path = it } },
         )
     }
 }
+
+/** 缩略图对应的原图（thumbs/x.jpg → images/x.jpg）；不是缩略图时返回 null */
+private fun originalOfThumb(path: String): String? =
+    path.takeIf { it.startsWith("${ImageStore.THUMB_DIR}/") }?.let { "${ImageStore.IMAGE_DIR}/" + it.substringAfter('/') }
 
 /** 系统相册（Photo Picker）与系统相机的启动器 */
 class ImagePickers(
