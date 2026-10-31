@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.domain.FaceRepair
 import io.github.nix18.wardrobe.core.domain.FaceTone
+import io.github.nix18.wardrobe.core.domain.FaceTransplant
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.NormalizedRect
@@ -20,10 +21,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 在生成的图片中处理脸部（几何与混合见 [FaceRepair]，肤色匀化见 [FaceTone]）：
- * - [process]：多轮编辑的伪影与色块集中在脸上。正面、侧面图保存后，用本机姿态检测（ML Kit，离线）找到头部，
- *   开启脸部修复时把头部特写与模特最初形象的头部特写交给图像模型只重画脸，对齐、匀色后只把脸部贴回原图；
- *   再匀化脸部肤色（本机计算，不调用模型），另存为新图片；
+ * 在生成的图片中处理脸部（贴回见 [FaceTransplant]，几何与混合见 [FaceRepair]，肤色匀化见 [FaceTone]）：
+ * - [process]：图像模型每次编辑都整图重画，多轮生成的伪影与色块集中在脸上。正面、侧面图保存后，用本机姿态检测（ML Kit，离线）找到头部：
+ *   1. 有模特同一视角的形象时，把形象里的脸按像素贴回（不调用模型），脸永远是模特形象本身，不随生成轮数累积伪影；
+ *   2. 贴不上（转了头、换了表情、戴帽子或配饰、没有该视角的形象）时，开启脸部修复则让图像模型照着模特最初的形象只重画脸，
+ *      对齐、匀色后贴回；再匀化脸部肤色（本机计算）。
+ *   处理结果另存为新图片；
  * - [belowHead]：正面试穿结果只作为衣物细节参考时裁掉头部，脸不再从上一轮的生成结果传下去。
  * 背面、没有检测到脸时不处理，原图保持不变；重画失败或模型改了构图时不贴回重画的脸，只匀化肤色。
  */
@@ -42,15 +45,16 @@ class FaceRepairer @Inject constructor(
 
     /**
      * 处理 [file]（已保存的 AI 生成图片，视角为 [view]）中的脸：
-     * 1. [repair] 为 true 时让图像模型照着 [reference]（模特最初的正面形象）只重画脸，对齐、匀色后贴回；
-     * 2. 匀化脸部肤色（见 [FaceTone]）：下半张脸偏黄发灰、偏暗的色块（嘴角外侧、下颌、下巴边缘）调回两颊的肤色与亮度。
+     * 1. [portrait]（模特同一视角的形象）不为空时，把形象里的脸贴回（见 [FaceTransplant]），成功即返回，不再做后面两步；
+     * 2. [repair] 为 true 时让图像模型照着 [reference]（模特最初的正面形象）只重画脸，对齐、匀色后贴回；
+     * 3. 匀化脸部肤色（见 [FaceTone]）：下半张脸偏黄发灰、偏暗的色块（嘴角外侧、下颌、下巴边缘）调回两颊的肤色与亮度。
      * 返回处理后的新图片；背面、没有检测到脸或没有任何改动时返回 null（调用方保留原图）。
      * 重画失败只记录日志，仍然匀化肤色；其他失败也只记录日志，不影响生成结果。
      */
-    suspend fun process(file: String, view: TryOnView, reference: String?, repair: Boolean): String? {
+    suspend fun process(file: String, view: TryOnView, reference: String?, repair: Boolean, portrait: String? = null): String? {
         if (view == TryOnView.BACK) return null
         return try {
-            processOrNull(file, view, reference?.takeIf { repair && imageStore.exists(it) })
+            processOrNull(file, view, reference?.takeIf { repair && imageStore.exists(it) }, portrait?.takeIf { imageStore.exists(it) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -60,12 +64,19 @@ class FaceRepairer @Inject constructor(
         }
     }
 
-    private suspend fun processOrNull(file: String, view: TryOnView, reference: String?): String? {
+    private suspend fun processOrNull(file: String, view: TryOnView, reference: String?, portrait: String?): String? {
         val image = imageStore.loadPixels(file)
         val head = locate(file, image)
         if (head == null) {
             Log.i(TAG, "没有检测到脸，跳过脸部处理：$file")
             return null
+        }
+        if (portrait != null) {
+            transplanted(image, head, portrait)?.let {
+                Log.i(TAG, "已用模特形象的脸替换：$file")
+                return imageStore.saveGenerated(it)
+            }
+            Log.i(TAG, "模特形象的脸与生成结果对不上（转头、表情或构图变了），改为重画或匀色：$file")
         }
         val repaired = reference?.let {
             try {
@@ -80,6 +91,13 @@ class FaceRepairer @Inject constructor(
         val result = withContext(Dispatchers.Default) { FaceTone.even(repaired, head, frontal = view == TryOnView.FRONT) }
         if (result.pixels.contentEquals(image.pixels)) return null
         return imageStore.saveGenerated(result)
+    }
+
+    /** 把 [portrait]（模特形象）里的脸贴到 [image] 的 [head] 处；形象里找不到脸或对不上时返回 null */
+    private suspend fun transplanted(image: ReferenceCleaner.Image, head: FaceRepair.Head, portrait: String): ReferenceCleaner.Image? {
+        val source = imageStore.loadPixels(portrait)
+        val sourceHead = locate(portrait, source) ?: return null
+        return withContext(Dispatchers.Default) { FaceTransplant.transplant(image, head, source, sourceHead) }
     }
 
     /** 让图像模型照着 [reference] 重画 [image] 中的脸并贴回；对不上时返回 null */

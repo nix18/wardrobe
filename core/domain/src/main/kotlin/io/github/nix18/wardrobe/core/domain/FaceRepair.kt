@@ -163,28 +163,49 @@ object FaceRepair {
         val original = crop(image, box)
         val square = centerSquare(patch)
         // 椭圆换算到特写内的坐标
-        val local = Ellipse(face.cx - box.left, face.cy - box.top, face.rx, face.ry)
-        val transform = align(original, square, local) ?: return null
+        val local = local(face, box)
+        val transform = align(original, square, local, AlignSearch.REPAIR) ?: return null
 
         val size = box.size
-        val scaled = ReferenceCleaner.resize(square, size, size)
-        val warped = warp(scaled, transform.scale, transform.dx * size / ALIGN_SIDE, transform.dy * size / ALIGN_SIDE)
-        val offset = colorOffset(original, warped, local)
+        val warped = warp(ReferenceCleaner.resize(square, size, size), transform, size)
+        return composite(image, box, local, warped, colorOffset(original, warped, local, MAX_COLOR_OFFSET))
+    }
 
+    /** [face]（整图坐标）换算到 [box] 内的坐标 */
+    internal fun local(face: Ellipse, box: Box) = Ellipse(face.cx - box.left, face.cy - box.top, face.rx, face.ry)
+
+    /**
+     * 把对齐好的 [warped]（[box] 大小）按椭圆 [face]（box 内坐标）贴进 [image]：内圈完全替换，外圈羽化；
+     * 颜色加上 [offset]（R、G、B）。[offsetFrom] 大于 0 时只在归一化半径 [offsetFrom] 以外逐渐加上 offset、到羽化带加满：
+     * 脸的边缘与周围衔接，脸中间保持贴片原来的颜色。
+     * [keep] 不为空时是 box 内每个像素保留原图的比例（0～1），用于遮挡处（如衣领）保留原图。
+     */
+    internal fun composite(
+        image: Image,
+        box: Box,
+        face: Ellipse,
+        warped: Image,
+        offset: FloatArray,
+        keep: FloatArray? = null,
+        offsetFrom: Float = 0f,
+    ): Image {
+        val size = box.size
         val out = image.pixels.copyOf()
         for (y in 0 until size) {
             for (x in 0 until size) {
-                val r = local.radius(x + 0.5f, y + 0.5f)
+                val r = face.radius(x + 0.5f, y + 0.5f)
                 if (r >= 1f) continue
                 val p = warped.pixels[y * size + x]
                 if (p == TRANSPARENT) continue
-                val w = smoothstep(1f, INNER, r)
+                val w = smoothstep(1f, INNER, r) * (1f - (keep?.get(y * size + x) ?: 0f))
+                if (w <= 0f) continue
+                val ow = if (offsetFrom > 0f) smoothstep(offsetFrom, INNER, r) else 1f
                 val k = (box.top + y) * image.width + box.left + x
                 val o = out[k]
                 var c = o and 0xFF000000.toInt()
                 for (shift in intArrayOf(16, 8, 0)) {
                     val ov = (o ushr shift) and 0xFF
-                    val pv = (((p ushr shift) and 0xFF) + offset[2 - shift / 8]).coerceIn(0f, 255f)
+                    val pv = (((p ushr shift) and 0xFF) + offset[2 - shift / 8] * ow).coerceIn(0f, 255f)
                     c = c or ((ov + (pv - ov) * w).roundToInt().coerceIn(0, 255) shl shift)
                 }
                 out[k] = c
@@ -193,47 +214,119 @@ object FaceRepair {
         return Image(out, image.width, image.height)
     }
 
-    /** 对齐结果：在 [ALIGN_SIDE] 尺度下的平移与缩放，以及对齐后的相关系数 */
-    internal data class Transform(val scale: Float, val dx: Float, val dy: Float, val correlation: Float)
+    /** 对齐结果：在 [ALIGN_SIDE] 尺度下的缩放、旋转（度）与平移，以及对齐后的相关系数 */
+    internal data class Transform(val scale: Float, val dx: Float, val dy: Float, val correlation: Float, val angle: Float = 0f)
 
     /**
-     * 在 [ALIGN_SIDE]×[ALIGN_SIDE] 的小图上搜索：把 [patch] 以中心缩放 [ALIGN_SCALES]、平移 ±[ALIGN_SHIFT] 像素，
-     * 取脸部椭圆内亮度与 [original] 相关系数最高的一组，再以半像素细化。相关系数低于 [MIN_CORRELATION] 时返回 null。
+     * 对齐的搜索范围：平移 ±[shift] 像素（[ALIGN_SIDE] 尺度）、缩放候选 [scales]、旋转候选 [angles]（度），
+     * 相关系数低于 [minCorrelation] 时视为对不上。
      */
-    internal fun align(original: Image, patch: Image, face: Ellipse): Transform? {
-        val o = luma(ReferenceCleaner.resize(original, ALIGN_SIDE, ALIGN_SIDE))
-        val p = luma(ReferenceCleaner.resize(patch, ALIGN_SIDE, ALIGN_SIDE))
-        val k = ALIGN_SIDE.toFloat() / original.width
-        val e = Ellipse(face.cx * k, face.cy * k, face.rx * k, face.ry * k)
-        val mask = BooleanArray(ALIGN_SIDE * ALIGN_SIDE) { i -> e.radius(i % ALIGN_SIDE + 0.5f, i / ALIGN_SIDE + 0.5f) < 1f }
-
-        var best = Transform(1f, 0f, 0f, -1f)
-        for (s in ALIGN_SCALES) {
-            for (dy in -ALIGN_SHIFT..ALIGN_SHIFT) {
-                for (dx in -ALIGN_SHIFT..ALIGN_SHIFT) {
-                    val c = correlation(o, p, mask, s, dx.toFloat(), dy.toFloat())
-                    if (c > best.correlation) best = Transform(s, dx.toFloat(), dy.toFloat(), c)
-                }
-            }
+    internal class AlignSearch(val shift: Int, val scales: FloatArray, val angles: FloatArray, val minCorrelation: Float) {
+        companion object {
+            /** 模型重画的特写：构图基本不变，只有轻微的偏移和缩放 */
+            val REPAIR = AlignSearch(ALIGN_SHIFT, ALIGN_SCALES, floatArrayOf(0f), MIN_CORRELATION)
         }
-        // 细化：缩放 ±1.5%，平移 ±0.5 像素
-        val coarse = best
-        for (ds in floatArrayOf(-0.015f, 0f, 0.015f)) {
-            for (ddy in floatArrayOf(-0.5f, 0f, 0.5f)) {
-                for (ddx in floatArrayOf(-0.5f, 0f, 0.5f)) {
-                    val s = coarse.scale + ds
-                    val c = correlation(o, p, mask, s, coarse.dx + ddx, coarse.dy + ddy)
-                    if (c > best.correlation) best = Transform(s, coarse.dx + ddx, coarse.dy + ddy, c)
-                }
-            }
-        }
-        return best.takeIf { it.correlation >= MIN_CORRELATION }
     }
 
-    /** [p] 以图中心缩放 [s]、再平移 ([dx], [dy]) 后，与 [o] 在 [mask] 内的皮尔逊相关系数 */
-    private fun correlation(o: FloatArray, p: FloatArray, mask: BooleanArray, s: Float, dx: Float, dy: Float): Float {
+    /**
+     * 在 [ALIGN_SIDE]×[ALIGN_SIDE] 的小图上搜索：把 [patch] 以中心缩放、旋转、平移，
+     * 取脸部椭圆内亮度与 [original] 相关系数最高的一组，再细化（缩放 ±1.5%、平移 ±0.5 像素、有旋转候选时旋转 ±1°）。
+     * 平移范围大于 [ALIGN_SHIFT] 时由粗到细：先在一半大小的图上找，再回到原大小在附近细化，计算量约为全量搜索的十分之一。
+     * 相关系数低于 [AlignSearch.minCorrelation] 时返回 null。
+     */
+    internal fun align(original: Image, patch: Image, face: Ellipse, search: AlignSearch): Transform? {
         val n = ALIGN_SIDE
+        val o = luma(ReferenceCleaner.resize(original, n, n))
+        val p = luma(ReferenceCleaner.resize(patch, n, n))
+        val mask = maskOf(face, original.width, n)
+        val rotates = search.angles.size > 1
+
+        var best = if (search.shift > ALIGN_SHIFT) {
+            val h = n / 2
+            val r = (search.shift + 1) / 2
+            val shifts = FloatArray(2 * r + 1) { (it - r).toFloat() }
+            val coarse = grid(halve(o, n), halve(p, n), maskOf(face, original.width, h), h, Transform(1f, 0f, 0f, -1f), search.scales, search.angles, shifts)
+            // 半大小上的 1 像素是原大小的 2 像素：在附近 ±1 像素、缩放 ±1.5%、旋转 ±2° 内细化
+            val start = coarse.copy(dx = coarse.dx * 2, dy = coarse.dy * 2)
+            grid(
+                o, p, mask, n, start,
+                floatArrayOf(-0.015f, 0f, 0.015f).map { start.scale + it }.toFloatArray(),
+                if (rotates) floatArrayOf(-2f, 0f, 2f).map { start.angle + it }.toFloatArray() else floatArrayOf(start.angle),
+                floatArrayOf(-1f, 0f, 1f),
+            )
+        } else {
+            val shifts = FloatArray(2 * search.shift + 1) { (it - search.shift).toFloat() }
+            grid(o, p, mask, n, Transform(1f, 0f, 0f, -1f), search.scales, search.angles, shifts)
+        }
+        best = grid(
+            o, p, mask, n, best,
+            floatArrayOf(-0.015f, 0f, 0.015f).map { best.scale + it }.toFloatArray(),
+            if (rotates) floatArrayOf(-1f, 0f, 1f).map { best.angle + it }.toFloatArray() else floatArrayOf(best.angle),
+            floatArrayOf(-0.5f, 0f, 0.5f),
+        )
+        return best.takeIf { it.correlation >= search.minCorrelation }
+    }
+
+    /**
+     * 逐一尝试缩放 [scales]、旋转 [angles]，平移为 [start] 的平移加上 [shifts] 中的每一对，
+     * 返回相关系数最高的一组（不比 [start] 好时返回 [start]）
+     */
+    private fun grid(
+        o: FloatArray,
+        p: FloatArray,
+        mask: BooleanArray,
+        n: Int,
+        start: Transform,
+        scales: FloatArray,
+        angles: FloatArray,
+        shifts: FloatArray,
+    ): Transform {
+        var best = start
+        for (a in angles) {
+            for (s in scales) {
+                for (sy in shifts) {
+                    for (sx in shifts) {
+                        val dx = start.dx + sx
+                        val dy = start.dy + sy
+                        val c = correlation(o, p, mask, n, s, dx, dy, a)
+                        if (c > best.correlation) best = Transform(s, dx, dy, c, a)
+                    }
+                }
+            }
+        }
+        return best
+    }
+
+    /** 脸部椭圆（[width] 宽的特写内的坐标）缩到 [n]×[n] 后的掩码 */
+    private fun maskOf(face: Ellipse, width: Int, n: Int): BooleanArray {
+        val k = n.toFloat() / width
+        val e = Ellipse(face.cx * k, face.cy * k, face.rx * k, face.ry * k)
+        return BooleanArray(n * n) { i -> e.radius(i % n + 0.5f, i / n + 0.5f) < 1f }
+    }
+
+    /** [n]×[n] 的亮度图按 2×2 求平均缩成一半 */
+    private fun halve(values: FloatArray, n: Int): FloatArray {
+        val h = n / 2
+        return FloatArray(h * h) { i ->
+            val x = (i % h) * 2
+            val y = (i / h) * 2
+            (values[y * n + x] + values[y * n + x + 1] + values[(y + 1) * n + x] + values[(y + 1) * n + x + 1]) / 4f
+        }
+    }
+
+    /** 输出坐标 ([x], [y]) 在 [patch] 中的取样位置：以中心 [c] 平移 ([dx], [dy])、旋转 [cos]/[sin]、缩放 [s] 的逆变换 */
+    private inline fun <T> inverse(x: Float, y: Float, c: Float, s: Float, dx: Float, dy: Float, cos: Float, sin: Float, block: (Float, Float) -> T): T {
+        val u = x - c - dx
+        val v = y - c - dy
+        return block((cos * u + sin * v) / s + c - 0.5f, (-sin * u + cos * v) / s + c - 0.5f)
+    }
+
+    /** [p] 以图中心缩放 [s]、旋转 [angle] 度、再平移 ([dx], [dy]) 后，与 [o] 在 [mask] 内的皮尔逊相关系数（[n]×[n] 的图） */
+    private fun correlation(o: FloatArray, p: FloatArray, mask: BooleanArray, n: Int, s: Float, dx: Float, dy: Float, angle: Float = 0f): Float {
         val c = n / 2f
+        val rad = Math.toRadians(angle.toDouble())
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
         var count = 0
         var so = 0.0
         var sp = 0.0
@@ -244,7 +337,7 @@ object FaceRepair {
             for (x in 0 until n) {
                 val i = y * n + x
                 if (!mask[i]) continue
-                val v = sample(p, n, n, (x + 0.5f - c - dx) / s + c - 0.5f, (y + 0.5f - c - dy) / s + c - 0.5f)
+                val v = inverse(x + 0.5f, y + 0.5f, c, s, dx, dy, cos, sin) { sx, sy -> sample(p, n, n, sx, sy) }
                 if (v.isNaN()) continue
                 val a = o[i].toDouble()
                 count++
@@ -263,24 +356,30 @@ object FaceRepair {
         return (cov / sqrt(vo * vp)).toFloat()
     }
 
-    /** 按 [transform] 的反向映射重采样（双线性），落在 [image] 外的像素标为 [TRANSPARENT] */
-    private fun warp(image: Image, scale: Float, dx: Float, dy: Float): Image {
+    /**
+     * 按对齐结果 [t]（[ALIGN_SIDE] 尺度，平移按 [size] 换算）的反向映射重采样正方形 [image]（双线性），
+     * 落在 [image] 外的像素标为 [TRANSPARENT]
+     */
+    internal fun warp(image: Image, t: Transform, size: Int): Image {
         val w = image.width
         val h = image.height
         val c = w / 2f
+        val dx = t.dx * size / ALIGN_SIDE
+        val dy = t.dy * size / ALIGN_SIDE
+        val rad = Math.toRadians(t.angle.toDouble())
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
         val channels = Array(3) { ch -> FloatArray(w * h) { k -> ((image.pixels[k] ushr (16 - ch * 8)) and 0xFF).toFloat() } }
         val out = IntArray(w * h) { k ->
-            val x = k % w
-            val y = k / w
-            val sx = (x + 0.5f - c - dx) / scale + c - 0.5f
-            val sy = (y + 0.5f - c - dy) / scale + c - 0.5f
-            if (sx < 0f || sy < 0f || sx > w - 1f || sy > h - 1f) return@IntArray TRANSPARENT
-            var px = 0xFF000000.toInt()
-            for (ch in 0 until 3) {
-                val v = sample(channels[ch], w, h, sx, sy).roundToInt().coerceIn(0, 255)
-                px = px or (v shl (16 - ch * 8))
+            inverse((k % w) + 0.5f, (k / w) + 0.5f, c, t.scale, dx, dy, cos, sin) { sx, sy ->
+                if (sx < 0f || sy < 0f || sx > w - 1f || sy > h - 1f) return@inverse TRANSPARENT
+                var px = 0xFF000000.toInt()
+                for (ch in 0 until 3) {
+                    val v = sample(channels[ch], w, h, sx, sy).roundToInt().coerceIn(0, 255)
+                    px = px or (v shl (16 - ch * 8))
+                }
+                px
             }
-            px
         }
         return Image(out, w, h)
     }
@@ -302,8 +401,9 @@ object FaceRepair {
     /**
      * 椭圆边缘一圈（羽化带）里原图与贴片的平均颜色差（R、G、B）。只统计两边都是皮肤的像素：
      * 羽化带里还有头发和背景，模型常把它们画得深浅不同，混在一起会把脸调成别的色调。皮肤像素太少时退回统计整圈。
+     * 每个通道最多调整 [limit] 灰阶。
      */
-    private fun colorOffset(original: Image, warped: Image, face: Ellipse): FloatArray {
+    internal fun colorOffset(original: Image, warped: Image, face: Ellipse, limit: Float): FloatArray {
         val lab = FloatArray(3)
         val skin = FaceTone.SkinRef.of(
             original.pixels.indices
@@ -330,7 +430,7 @@ object FaceRepair {
                 sum[ch] += ((o ushr shift) and 0xFF) - ((p ushr shift) and 0xFF)
             }
         }
-        return FloatArray(3) { (sum[it] / used.size).toFloat().coerceIn(-MAX_COLOR_OFFSET, MAX_COLOR_OFFSET) }
+        return FloatArray(3) { (sum[it] / used.size).toFloat().coerceIn(-limit, limit) }
     }
 
     private fun luma(image: Image): FloatArray = FloatArray(image.pixels.size) {
@@ -377,5 +477,5 @@ object FaceRepair {
     /** 羽化带里至少要有这么多皮肤像素，才只按皮肤匀色 */
     private const val MIN_SKIN_RING = 50
 
-    private const val TRANSPARENT = 0
+    internal const val TRANSPARENT = 0
 }
