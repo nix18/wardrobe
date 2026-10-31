@@ -224,15 +224,18 @@ class TryOnGenerator @Inject constructor(
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
         val saver = OutfitSaver(jobId, modelId, garmentIds, outfitName, note, generatedBy, existingOutfitId, pose?.id)
         val repairFaces = faces.enabled()
+        // 试穿帽子、配饰时头部本身要变（帽檐、眼镜），不能把模特形象的脸原样贴回
+        val keepHead = items.any { it.info.slot == TryOnSlot.HAT || it.info.slot == TryOnSlot.ACCESSORY }
 
         /**
-         * 保存一个视角并写入试穿记录；再处理脸部（开启脸部修复时以模特形象为准重画，并匀化肤色）后替换
+         * 保存一个视角并写入试穿记录；再处理脸部（换成模特同一视角形象里的脸，对不上时按设置重画并匀化肤色）后替换
          * （被替换的原图由 [OutfitRepository] 删除），返回最终的图片
          */
         suspend fun save(view: TryOnView, image: GeneratedImage): String {
             val file = imageStore.saveGenerated(image.bytes)
             saver.attach(view, file)
-            val fixed = faces.process(file, view, reference = frontBase, repair = repairFaces) ?: return file
+            val portrait = model.image(view).takeUnless { keepHead }
+            val fixed = faces.process(file, view, reference = frontBase, repair = repairFaces, portrait = portrait) ?: return file
             saver.attach(view, fixed)
             return fixed
         }
@@ -266,12 +269,11 @@ class TryOnGenerator @Inject constructor(
         if (others.isEmpty()) return
 
         // 尽量缩短“生成结果再拿去生成”的链路，减少多轮编辑累积的伪影：
-        // - 有动作：正面结果整张作为图1（人物、衣物、动作都以它为准）；
+        // - 有动作：正面结果整张作为图1（人物、衣物、动作都以它为准；它的脸已换回模特形象的脸，不是多轮生成的脸）；
         // - 没有动作：正面结果只作为衣物细节参考，裁掉头部，脸只从模特形象来（试穿帽子、配饰时保留头部）；
         // - 侧面的图1 是生成结果或由正面生成的模特侧面形象时，参考图放得下就附带模特最初的正面形象，脸、发型、肤色以它为准。
         val front = frontFile
         val frontResult = if (pose != null && front != null) imageStore.readForAi(front, BASE_SIDE) else null
-        val keepHead = items.any { it.info.slot == TryOnSlot.HAT || it.info.slot == TryOnSlot.ACCESSORY }
         val headCrop = if (pose == null && front != null && oneExtra && !keepHead) faces.belowHead(front) else null
         val detailReference = if (pose == null && front != null && oneExtra) imageStore.readForAi(front, BASE_SIDE, headCrop) else null
         val identity = if (TryOnView.SIDE in others) imageStore.readForAi(frontBase, BASE_SIDE) else null
