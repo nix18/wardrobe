@@ -8,6 +8,7 @@ import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.AutoSyncTrigger
 import io.github.nix18.wardrobe.data.sync.RoomSyncSource
+import io.github.nix18.wardrobe.data.tasks.GenerationKeeper
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import io.github.nix18.wardrobe.di.ApplicationScope
 import io.github.nix18.wardrobe.work.WorkScheduler
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 应用启动时的初始化：写入默认数据、恢复后台任务、维护索引 */
+/** 应用启动时的初始化：写入默认数据、恢复后台任务、生图保活、维护索引 */
 @Singleton
 class AppInitializer @Inject constructor(
     private val taxonomy: TaxonomyRepository,
@@ -31,12 +32,14 @@ class AppInitializer @Inject constructor(
     private val scheduler: WorkScheduler,
     private val autoSync: AutoSyncTrigger,
     private val syncSource: RoomSyncSource,
+    private val generation: GenerationKeeper,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     /** 在 Application.onCreate（主线程）中调用 */
     @OptIn(FlowPreview::class)
     fun start() {
         autoSync.start()
+        generation.start()
         scope.launch {
             runCatching {
                 taxonomy.seedDefaultsIfEmpty()

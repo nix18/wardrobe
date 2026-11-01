@@ -32,4 +32,9 @@
     <string name="tasks_resume">开始识别</string>
     <string name="tasks_setup_ai">配置</string>
     <string name="tasks_no_ai">还没有配置 AI 服务，排队中的衣物会在配置后开始识别</string>
+
+    <string name="generation_channel">生图进度</string>
+    <string name="generation_notification_title">正在生成图片</string>
+    <string name="generation_notification_text">切到后台也会继续，完成后在“后台任务”中查看</string>
+    <string name="generation_notification_queue">切到后台也会继续，还有 %1$d 个任务在排队</string>
 </resources>
