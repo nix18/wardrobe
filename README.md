@@ -91,7 +91,7 @@ CI 跑全部单元测试，产出调试包和流畅版。两者用仓库里的 `
 
 ### 发布
 
-正式版包名 `io.github.nix18.wardrobe`，开 R8，用发布密钥签名，能和调试包装在同一台手机上。
+正式版包名 `io.github.nix18.wardrobe`，开 R8，用发布密钥签名，能和调试包装在同一台手机上。所有包都同时带 v1（JAR）和 v2 签名：只有 v2 时，部分手机的安装器会报“安装包内没有签名文件”，冒烟测试会检查这一点。
 
 1. 在仓库 Secrets 里配 `RELEASE_KEYSTORE_BASE64` 和 `RELEASE_KEYSTORE_PASSWORD`；别名默认 `wardrobe`，可以用变量 `RELEASE_KEY_ALIAS` 改。**密钥另外备份**，丢了之后新版本没法覆盖安装。
 2. 想先验一遍，就推一个说明里带 `[release-check]` 的提交，CI 会在模拟器上跑冒烟测试。

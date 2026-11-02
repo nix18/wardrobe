@@ -13,6 +13,14 @@ back() { adb shell input keyevent KEYCODE_BACK; sleep 1.5; }
 python3 .github/scripts/check_registrars.py \
   app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml "$apk"
 
+# 部分手机的安装器只认 META-INF 里的 v1 签名文件，没有就报“安装包内没有签名文件”，模拟器上装得上也发现不了。
+# minSdk ≥ 24 时 apksigner 默认不检查 v1，按 API 23 验证才会要求并校验它
+tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+if ! "$tools/apksigner" verify --verbose --min-sdk-version 23 "$apk" | grep -q "Verified using v1 scheme (JAR signing): true"; then
+  echo "APK 没有 v1（JAR）签名" >&2
+  exit 1
+fi
+
 adb install -r "$apk"
 adb logcat -c || true
 adb shell am start -W -n "$pkg/.MainActivity"

@@ -66,6 +66,12 @@ android {
                 keyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull ?: releaseStorePassword
             }
         }
+        // 同时带 v1（JAR）签名：minSdk ≥ 24 时 AGP 默认只签 v2，系统本身能装，但部分手机的安装器或安全扫描
+        // 先找 META-INF 里的签名文件，找不到就报“安装包内没有签名文件”（v1.0.9 及之前的正式版都只有 v2）
+        configureEach {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     buildTypes {
