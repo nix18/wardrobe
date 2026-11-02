@@ -110,7 +110,7 @@
     <string name="tryon_generate">生成试穿</string>
     <string name="tryon_generate_cost">将调用图像模型 %1$d 次，约需 %2$d～%3$d 秒</string>
     <string name="tryon_face_repair">生成后修复脸部</string>
-    <string name="tryon_face_repair_desc">正面、侧面生成后，脸会直接换回模特形象图里的脸（本机处理，不调用模型）。转头、戴帽子或配饰等换不了时，开启后以模特形象图为准单独重画一次脸，每张多调用 1 次图像模型。生成模特侧面时也会重画</string>
+    <string name="tryon_face_repair_desc">正面、侧面生成后，脸会直接换回模特形象图里的脸（本机处理，不调用模型）。转头、选了动作后低头探头、戴帽子或配饰等换不了时，开启后以模特形象图为准单独重画一次脸，每张多调用 1 次图像模型。生成模特侧面时也会重画</string>
     <string name="tryon_need_model_image">所选模特还没有形象图</string>
     <string name="tryon_need_garment">至少选择一件衣物</string>
     <string name="tryon_need_view">至少选择一个视角</string>

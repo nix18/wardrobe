@@ -16,7 +16,8 @@ import kotlin.math.roundToInt
  * 1. 头部位置只用于粗定位：全身照里脸很小，人体关键点的误差常超过头宽的 10%，也算不准歪头的角度；
  * 2. 在脸部椭圆内按亮度相关性搜索平移、缩放与小角度旋转，精确对齐；相关性不够（转了头、换了表情或构图）时放弃；
  * 3. 结果图上遮住皮肤的东西（新衣领、垂下的发丝）保留结果图；
- * 4. 按羽化带里两边皮肤的颜色差小幅匀色，羽化贴回。
+ * 4. 椭圆边缘的过渡带里两边对不上（套用动作后低头、前探，下巴与脖子的轮廓错开）时放弃，否则会留下接缝和重影；
+ * 5. 按羽化带里两边皮肤的颜色差小幅匀色，羽化贴回。
  */
 object FaceTransplant {
 
@@ -34,6 +35,8 @@ object FaceTransplant {
         val warped = render(source, sourceHead, box, targetHead, transform)
         val keep = occlusion(original, warped, face, targetHead.size) ?: return null
         val offset = FaceRepair.colorOffset(original, warped, face, MAX_COLOR_OFFSET)
+        // 相关性只看整体明暗分布，侧脸时主要由深色头发与浅色背景决定，下巴、脖子错开也能过；过渡带里整片错开就会留下接缝
+        if (seamMismatch(original, warped, face, keep, offset) > MAX_SEAM_MISMATCH) return null
         // 色差只用于脸的边缘与周围衔接：脸中间保持模特形象原来的肤色，否则生成结果的整体偏色会跟着带进脸里
         return FaceRepair.composite(target, box, face, warped, offset, keep, offsetFrom = OFFSET_FROM)
     }
@@ -160,6 +163,43 @@ object FaceTransplant {
     }
 
     /**
+     * 过渡带（归一化半径 [INNER]～1，两张图按权重混合的地方）里两边对不上的比例：匀色（[offset]）后色差 ΔE 超过 [SEAM_DELTA_E]。
+     * 保留结果图的遮挡处（[keep]）不计。对齐误差只在轮廓上留下一两像素宽的细条；姿势变了（套用动作后侧面低头、前探，
+     * 脖子角度不同）或背景不同时，下巴、脖子、发际线、背景在带里整片错开，贴回会留下接缝和重影。
+     * 色差同时看亮度和色调：浅色背景与白皙的皮肤亮度几乎一样，只差在色调上；
+     * 也不按“是不是皮肤”判断：侧脸的椭圆里大半是头发和背景，皮肤参考色估不准，对齐良好的侧面也会被判成对不上。
+     */
+    internal fun seamMismatch(original: Image, warped: Image, face: FaceRepair.Ellipse, keep: FloatArray, offset: FloatArray): Float {
+        val size = original.width
+        val a = FloatArray(3)
+        val b = FloatArray(3)
+        var band = 0
+        var bad = 0
+        for (k in original.pixels.indices) {
+            val r = face.radius(k % size + 0.5f, k / size + 0.5f)
+            val p = warped.pixels[k]
+            if (r < INNER || r >= 1f || p == FaceRepair.TRANSPARENT || keep[k] >= 0.5f) continue
+            band++
+            FaceTone.labOf(original.pixels[k], a)
+            FaceTone.labOf(shifted(p, offset), b)
+            val dl = a[0] - b[0]
+            val da = a[1] - b[1]
+            val db = a[2] - b[2]
+            if (dl * dl + da * da + db * db > SEAM_DELTA_E * SEAM_DELTA_E) bad++
+        }
+        return if (band == 0) 1f else bad.toFloat() / band
+    }
+
+    /** [c] 的 R、G、B 各加上 [offset] */
+    private fun shifted(c: Int, offset: FloatArray): Int {
+        var out = 0xFF shl 24
+        for ((i, shift) in intArrayOf(16, 8, 0).withIndex()) {
+            out = out or ((((c ushr shift) and 0xFF) + offset[i]).roundToInt().coerceIn(0, 255) shl shift)
+        }
+        return out
+    }
+
+    /**
      * 只留下从脸部椭圆外面伸进来的遮挡（与椭圆外的遮挡像素连通）：衣领从脖子上来，发丝从头发里垂下来；
      * 椭圆里孤立的几块是两边五官（眉形、眼形）的细微差别，要换成模特形象的五官，不能留下生成的五官拼成“混合脸”
      */
@@ -277,4 +317,13 @@ object FaceTransplant {
     /** 脸部内圈（与 [FaceRepair] 的完全替换区一致）被遮住超过这个比例时不贴回 */
     private const val INNER = 0.72f
     private const val MAX_OCCLUDED = 0.3f
+
+    /** 过渡带里两边色差 ΔE（CIE76）超过这个值算对不上 */
+    private const val SEAM_DELTA_E = 20f
+
+    /**
+     * 过渡带里对不上的像素超过这个比例时不贴回。实测对齐良好的正面（含第二、三轮生成）在 0.025 以内，
+     * 侧面（含低头、抬头 12° 以内）在 0.01 以内；侧面低头 18° 以上（下颌出现双重轮廓）在 0.07 以上
+     */
+    private const val MAX_SEAM_MISMATCH = 0.05f
 }

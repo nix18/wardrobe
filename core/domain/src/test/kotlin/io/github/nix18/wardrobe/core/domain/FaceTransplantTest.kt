@@ -67,6 +67,19 @@ class FaceTransplantTest {
         assertNull(FaceTransplant.transplant(back, head(pose), source, head(pose)))
     }
 
+    @Test
+    fun givesUpWhenTheHeadTiltsMoreThanTheSearchCovers() {
+        val source = render(200f, 180f, 100f)
+        val portrait = head(Pose(200f, 180f, 100f))
+        // 套用动作后低头 15°：超出对齐搜索的旋转范围，亮度相关性仍有 0.83 左右（足够通过），
+        // 但脸的轮廓、下巴和脖子在椭圆边缘的过渡带里整片错开，贴回会留下双重轮廓和接缝
+        val tilted = Pose(200f, 180f, 100f, angle = 15f)
+        assertNull(FaceTransplant.transplant(render(tilted.cx, tilted.cy, tilted.scale, tilted.angle), head(tilted), source, portrait))
+        // 10° 以内能对齐，照常贴回
+        val slight = Pose(200f, 180f, 100f, angle = 10f)
+        assertNotNull(FaceTransplant.transplant(render(slight.cx, slight.cy, slight.scale, slight.angle), head(slight), source, portrait))
+    }
+
     // ---------------------------------------------------------------- 合成的脸
 
     /** 头部位置：[cx]、[cy] 为眼睛一线的中点，[scale] 为头宽（像素），[angle] 为歪头角度（度） */
