@@ -6,6 +6,8 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
@@ -211,19 +213,69 @@ internal fun Request.Builder.applyAuthHeaders(config: AiProviderConfig): Request
  * 读取响应体时的超时与断线也要转换：不少服务（或前面的网关）先返回响应头、生成完才写响应体，
  * 超时常常发生在读取响应体时，原样抛出的 IOException 不会按服务设置重试。
  */
-internal suspend fun OkHttpClient.fetchText(request: Request): String = withContext(Dispatchers.IO) {
+internal suspend fun OkHttpClient.fetchText(request: Request, clock: ActiveClock? = null): String =
+    fetch(request, clock) { response, elapsed ->
+        val text = response.body.string()
+        if (!response.isSuccessful) {
+            throw AiException.fromHttp(response.code, text, response.header("Retry-After"), elapsed())
+        }
+        text
+    }
+
+/**
+ * 发送请求并用 [read] 读取响应，网络读写异常转换为 [AiException]（[prefix] 加在说明前面）。
+ * [clock] 不为空时由它计时、到时取消请求（客户端应关闭 OkHttp 的读写与整体超时，见 [ActiveClock]）。
+ */
+internal suspend fun <T> OkHttpClient.fetch(
+    request: Request,
+    clock: ActiveClock? = null,
+    prefix: String = "",
+    read: (Response, elapsed: () -> Long) -> T,
+): T = withContext(Dispatchers.IO) {
     val start = System.nanoTime()
     val elapsed = { (System.nanoTime() - start) / 1_000_000_000 }
+    val call = newCall(request)
+    val watchdog = clock?.let { launch { it.start { call.cancel() } } }
     try {
-        newCall(request).await().use { response ->
-            val text = response.body.string()
-            if (!response.isSuccessful) {
-                throw AiException.fromHttp(response.code, text, response.header("Retry-After"), elapsed())
-            }
-            text
-        }
+        call.await().use { read(it, elapsed) }
     } catch (e: IOException) {
-        throw e.toAiException(elapsedSeconds = elapsed(), timeoutSeconds = readTimeoutMillis / 1000L)
+        if (clock != null && clock.expired) {
+            throw AiException(
+                AiException.Kind.TIMEOUT,
+                prefix + "已等待 ${clock.seconds} 秒（本机超时设置 ${clock.limitSeconds} 秒，不含应用被系统冻结的时间）：timeout",
+                cause = e,
+            )
+        }
+        throw e.toAiException(prefix, elapsedSeconds = elapsed(), timeoutSeconds = clock?.limitSeconds ?: (readTimeoutMillis / 1000L))
+    } finally {
+        watchdog?.cancel()
+    }
+}
+
+/**
+ * 请求超时计时器：只计应用实际在运行的时间，每过 [tickMillis] 累计一秒。
+ *
+ * 国产系统（如 ColorOS 的 Hans）会在应用切到后台、熄屏后冻结进程，前台服务也挡不住。冻结期间服务端照常返回，
+ * 数据留在系统的网络缓冲区里；但 OkHttp 的读写与整体超时按真实时间计算，解冻的一刻发现早已超时，直接关闭连接，
+ * 已经生成（并计费）的图片就丢了。这里的计时在冻结期间不会前进（协程不运行，解冻后最多补一秒），
+ * 解冻后先把已经到达的响应读完；服务端真的没有响应时，运行时间累计到 [limitSeconds] 仍会取消请求。
+ */
+class ActiveClock(val limitSeconds: Long, private val tickMillis: Long = 1000) {
+    @Volatile
+    var seconds: Long = 0
+        private set
+
+    @Volatile
+    var expired: Boolean = false
+        private set
+
+    suspend fun start(onExpired: () -> Unit) {
+        while (seconds < limitSeconds) {
+            delay(tickMillis)
+            seconds++
+        }
+        expired = true
+        onExpired()
     }
 }
 

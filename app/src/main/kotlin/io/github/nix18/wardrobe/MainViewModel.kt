@@ -7,7 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
+import io.github.nix18.wardrobe.data.tasks.BackgroundLimits
 import io.github.nix18.wardrobe.data.tasks.BatchImporter
+import io.github.nix18.wardrobe.data.tasks.GenerationKeeper
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.ui.settings.PrivacyPolicy
@@ -28,6 +30,8 @@ class MainViewModel @Inject constructor(
     analysisTasks: AnalysisTaskRepository,
     tryOn: TryOnGenerator,
     models: ModelImageGenerator,
+    generation: GenerationKeeper,
+    private val backgroundLimits: BackgroundLimits,
 ) : ViewModel() {
 
     /** 后台任务数（排队、进行中与失败的）：底栏“我的”与抽屉“后台任务”上的角标 */
@@ -49,6 +53,13 @@ class MainViewModel @Inject constructor(
     fun acceptPrivacy() {
         viewModelScope.launch { settingsRepository.setPrivacyAccepted(PrivacyPolicy.VERSION) }
     }
+
+    /** 第一次生图时提示到系统设置里允许后台行为（只在会冻结后台应用的系统上，只提示一次） */
+    val backgroundTip: StateFlow<Boolean> = combine(generation.busy, backgroundLimits.tipShown) { busy, shown ->
+        BackgroundLimits.strict && busy && !shown
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun dismissBackgroundTip() = backgroundLimits.markTipShown()
 
     private val _sharedImages = MutableStateFlow<List<Uri>>(emptyList())
 

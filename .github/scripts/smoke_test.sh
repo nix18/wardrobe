@@ -9,6 +9,10 @@ pkg=io.github.nix18.wardrobe
 ui() { python3 .github/scripts/device_ui.py "$@"; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 1.5; }
 
+# 只靠清单类名反射创建的组件注册类（ML Kit）要保留构造函数，否则运行到姿态检测时才空指针，界面冒烟测试覆盖不到
+python3 .github/scripts/check_registrars.py \
+  app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml "$apk"
+
 adb install -r "$apk"
 adb logcat -c || true
 adb shell am start -W -n "$pkg/.MainActivity"
