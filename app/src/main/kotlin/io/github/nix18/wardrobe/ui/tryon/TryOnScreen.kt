@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -198,9 +199,11 @@ internal fun TryOnContent(
     // 试穿记录在列表最后：表头之后是记录行（没有记录时是一行提示）
     val historyRows = if (state.history.isEmpty()) 1 else (state.history.size + HISTORY_COLUMNS - 1) / HISTORY_COLUMNS
     val historyItems by rememberUpdatedState(1 + historyRows)
-    LaunchedEffect(scrollToHistory) {
-        if (!scrollToHistory) return@LaunchedEffect
-        // 等列表排好再滚，否则还不知道一共有多少项
+    LaunchedEffect(scrollToHistory, state.ready) {
+        if (!scrollToHistory || !state.ready) return@LaunchedEffect
+        // 等数据都读出再滚：服务商、衣物陆续读出时上方会插入卡片（没有图像服务的提示），先算好的位置会落到别的卡片上
+        // （发布 v1.0.11 时模拟器冒烟测试停在了“生成视角”卡片）。再等一帧，让排版跟上这次的数据，按最新的排版找试穿记录
+        withFrameNanos { }
         val header = snapshotFlow { listState.layoutInfo.totalItemsCount - historyItems }.first { it > 0 }
         listState.animateScrollToItem(header)
         actions.onHistoryShown()

@@ -90,6 +90,8 @@ data class TryOnUiState(
     val waiting: List<String> = emptyList(),
     val history: List<Outfit> = emptyList(),
     val hasImageProvider: Boolean = true,
+    /** 服务商列表已读出（读出前 [hasImageProvider] 只是默认值，没有图像服务时列表顶部随后会插入提示卡片） */
+    val providersLoaded: Boolean = false,
     /** 可选的动作：内置 + 用户模板 */
     val poses: List<PoseGuide> = emptyList(),
     /** 选择的动作；null 为默认（保持模特底图的姿势） */
@@ -97,6 +99,9 @@ data class TryOnUiState(
     val poseCreation: PoseCreation? = null,
 ) {
     val pose: PoseGuide? get() = poses.firstOrNull { it.id == poseId }
+
+    /** 页面数据都已读出：之后列表上方不会再因为数据陆续到达而插入卡片 */
+    val ready: Boolean get() = !loading && providersLoaded
 
     val model: BodyProfile?
         get() = models.firstOrNull { it.id == selectedModelId }
@@ -197,7 +202,7 @@ class TryOnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             providers.providers.collect { list ->
-                _state.update { it.copy(hasImageProvider = list.any { p -> p.apiFormat.generatesImages }) }
+                _state.update { it.copy(hasImageProvider = list.any { p -> p.apiFormat.generatesImages }, providersLoaded = true) }
             }
         }
         viewModelScope.launch {
