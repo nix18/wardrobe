@@ -49,6 +49,9 @@ class PoseDetector @Inject constructor(private val imageStore: ImageStore) {
     suspend fun landmarks(bitmap: Bitmap): List<PoseFitter.Landmark?> = withContext(Dispatchers.Default) {
         val options = AccuratePoseDetectorOptions.Builder()
             .setDetectorMode(AccuratePoseDetectorOptions.SINGLE_IMAGE_MODE)
+            // 只用 CPU：单张照片识别一次，GPU 加速意义不大；允许 GPU 时 ML Kit 会另起进程跑加速基准测试，
+            // 而这一版的原生库与 Java 类对不上（zzib 缺少 byte[] value 字段），该进程每次都会崩溃
+            .setPreferredHardwareConfigs(AccuratePoseDetectorOptions.CPU)
             .build()
         val detector = PoseDetection.getClient(options)
         try {

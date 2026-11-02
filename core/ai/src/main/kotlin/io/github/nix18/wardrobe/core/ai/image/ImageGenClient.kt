@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.core.ai.image
 
+import io.github.nix18.wardrobe.core.ai.ActiveClock
 import io.github.nix18.wardrobe.core.ai.AiClient
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiLogger
@@ -9,9 +10,8 @@ import io.github.nix18.wardrobe.core.ai.LenientJson
 import io.github.nix18.wardrobe.core.ai.RequestLimiter
 import io.github.nix18.wardrobe.core.ai.RetryPolicy
 import io.github.nix18.wardrobe.core.ai.applyAuthHeaders
-import io.github.nix18.wardrobe.core.ai.await
+import io.github.nix18.wardrobe.core.ai.fetch
 import io.github.nix18.wardrobe.core.ai.fetchText
-import io.github.nix18.wardrobe.core.ai.toAiException
 import io.github.nix18.wardrobe.core.ai.withRetries
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -29,7 +28,8 @@ import java.util.concurrent.TimeUnit
  * 图像生成客户端：同一套调用支持方舟 Seedream、OpenAI Images、Gemini、阿里云百炼、Chat 输出图片五种接口。
  *
  * - 返回的图片统一下载/解码为字节，调用方不需要关心是 base64 还是临时链接；
- * - 生图通常需要几十秒，超时时间至少按 [MIN_TIMEOUT_SECONDS] 计算；
+ * - 生图通常需要几十秒，超时时间至少按 [MIN_TIMEOUT_SECONDS] 计算，另留 [TRANSFER_SECONDS] 秒上传参考图、下载结果；
+ *   只计应用实际运行的时间（[ActiveClock]）：切到后台被系统冻结期间不计，解冻后接着读取已经返回的图片；
  * - 按服务设置限制并发（[RequestLimiter]）与失败重试（[RetryPolicy]）；超时默认不重试，因为服务端可能已经生成并计费。
  */
 class ImageGenClient(
@@ -37,15 +37,20 @@ class ImageGenClient(
     httpClient: OkHttpClient,
     private val logger: AiLogger = AiLogger.NONE,
     private val limiter: RequestLimiter = RequestLimiter.Shared,
+    /** 计时的一“秒”有多长（测试用） */
+    private val clockTickMillis: Long = 1000,
 ) {
     private val timeoutSeconds = config.timeoutSeconds.coerceAtLeast(MIN_TIMEOUT_SECONDS).toLong()
 
+    // 读写与整体超时由 ActiveClock 按应用实际运行的时间计算：OkHttp 的超时按真实时间计，进程被冻结后一解冻就会超时
     private val http: OkHttpClient = httpClient.newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(timeoutSeconds, TimeUnit.SECONDS)
-        .writeTimeout(120, TimeUnit.SECONDS)
-        .callTimeout(timeoutSeconds + 60, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.SECONDS)
+        .writeTimeout(0, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
         .build()
+
+    private fun clock() = ActiveClock(timeoutSeconds + TRANSFER_SECONDS, clockTickMillis)
 
     suspend fun generate(request: ImageGenRequest): ImageGenResult {
         val adapter = validateConfig()
@@ -66,7 +71,7 @@ class ImageGenClient(
             .post(adapter.buildBody(config, request))
             .applyAuthHeaders(config)
             .build()
-        logger.log("POST $url model=${config.model} 参考图 ${request.images.size} 张，超时 $timeoutSeconds 秒")
+        logger.log("POST $url model=${config.model} 参考图 ${request.images.size} 张，超时 ${timeoutSeconds + TRANSFER_SECONDS} 秒")
         val start = System.nanoTime()
         val text = send(httpRequest)
         val root = parseRoot(text)
@@ -94,19 +99,17 @@ class ImageGenClient(
         }
         is ImageRef.Remote -> {
             // 结果链接自带签名，不附加鉴权头；读取图片时的超时、断线同样按服务设置重试
-            val bytes = try {
-                http.newCall(Request.Builder().url(ref.url).get().build()).await().use {
-                    if (!it.isSuccessful) throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败（HTTP ${it.code}）", httpStatus = it.code)
-                    it.body.bytes()
+            val bytes = http.fetch(Request.Builder().url(ref.url).get().build(), clock(), "下载生成的图片失败：") { response, _ ->
+                if (!response.isSuccessful) {
+                    throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败（HTTP ${response.code}）", httpStatus = response.code)
                 }
-            } catch (e: IOException) {
-                throw e.toAiException("下载生成的图片失败：")
+                response.body.bytes()
             }
             GeneratedImage(bytes, sniffImageMime(bytes))
         }
     }
 
-    private suspend fun send(request: Request): String = http.fetchText(request)
+    private suspend fun send(request: Request): String = http.fetchText(request, clock())
 
     private fun parseRoot(text: String): JsonObject {
         val root = try {
@@ -135,5 +138,8 @@ class ImageGenClient(
 
     companion object {
         const val MIN_TIMEOUT_SECONDS = 180
+
+        /** 超时之外留给上传参考图、下载结果的时间（秒） */
+        const val TRANSFER_SECONDS = 60L
     }
 }

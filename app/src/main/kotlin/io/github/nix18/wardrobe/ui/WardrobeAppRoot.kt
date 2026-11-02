@@ -63,7 +63,9 @@ import androidx.navigation.compose.rememberNavController
 import io.github.nix18.wardrobe.MainViewModel
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.data.tasks.BackgroundLimits
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
+import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.navigation.AboutRoute
@@ -189,6 +191,21 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         if (privacyAccepted == false) {
             val activity = LocalActivity.current
             PrivacyConsentDialog(onAgree = viewModel::acceptPrivacy, onDisagree = { activity?.finishAffinity() })
+        }
+
+        val backgroundTip by viewModel.backgroundTip.collectAsStateWithLifecycle()
+        if (backgroundTip) {
+            AppDialog(
+                onDismissRequest = viewModel::dismissBackgroundTip,
+                title = stringResource(R.string.generation_background_title),
+                message = stringResource(R.string.generation_background_message),
+                confirmText = stringResource(R.string.generation_background_settings),
+                onConfirm = {
+                    viewModel.dismissBackgroundTip()
+                    BackgroundLimits.openAppSettings(context)
+                },
+                dismissText = stringResource(R.string.generation_background_later),
+            )
         }
 
         if (showAddSheet) {

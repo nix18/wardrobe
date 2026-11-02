@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.data.tasks.AnalysisTask
+import io.github.nix18.wardrobe.data.tasks.BackgroundLimits
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.BackButton
@@ -317,6 +319,23 @@ private fun ImageTaskList(
             },
         )
         item(key = "footer") { Footer(R.string.tasks_images_footer) }
+        if (BackgroundLimits.strict) item(key = "background") { BackgroundHint() }
+    }
+}
+
+/** 会冻结后台应用的系统上：说明熄屏后生成会暂停，并提供打开应用信息页的入口 */
+@Composable
+private fun BackgroundHint() {
+    val context = LocalContext.current
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            stringResource(R.string.tasks_background_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { BackgroundLimits.openAppSettings(context) }, modifier = Modifier.padding(top = 4.dp)) {
+            Text(stringResource(R.string.generation_background_settings))
+        }
     }
 }
 

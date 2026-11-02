@@ -237,6 +237,20 @@ class ImageGenClientTest {
         assertTrue(e.message!!.contains("无法生成"))
     }
 
+    /** 服务端一直不返回：按应用运行的时间计满超时（此处一“秒”缩短为 2 毫秒）后取消请求，报本机超时 */
+    @Test
+    fun timesOutByActiveTimeWhenServerNeverResponds() {
+        server.enqueue(json("""{"data":[{"b64_json":"$pngBase64"}]}""").newBuilder().headersDelay(30, TimeUnit.SECONDS).build())
+        val started = System.nanoTime()
+        val e = assertFailsWith<AiException> {
+            runBlocking { ImageGenClient(config(ApiFormat.ARK_IMAGES), http, clockTickMillis = 2).generate(request(model)) }
+        }
+        assertEquals(AiException.Kind.TIMEOUT, e.kind)
+        val limit = ImageGenClient.MIN_TIMEOUT_SECONDS + ImageGenClient.TRANSFER_SECONDS
+        assertTrue("已等待 $limit 秒（本机超时设置 $limit 秒" in e.message.orEmpty(), e.message)
+        assertTrue(System.nanoTime() - started < TimeUnit.SECONDS.toNanos(10), "没有按计时器取消请求")
+    }
+
     /**
      * 回归：await() 恢复在调用方线程，若在那里读取几 MB 的响应体，Android 主线程会抛 NetworkOnMainThreadException。
      * 用单线程调度器模拟主线程，记录所有读 socket 的线程，确认响应体不在调用方线程上读取。
