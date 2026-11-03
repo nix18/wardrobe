@@ -7,9 +7,8 @@
     <string name="recog_check_dup_desc">识别完成后在本地向量库中匹配相似衣物，需要时再用 AI 精确比对</string>
 
     <string name="recog_section_routing">任务分配</string>
-    <string name="recog_routing_desc">可以为不同任务指定不同的服务，例如识图用视觉模型、搜索理解用便宜的文本模型；AI 试穿、生成模特与脸部修复需要图像生成服务（如豆包 Seedream、通义千问图像）。</string>
+    <string name="recog_routing_desc">可以为不同任务指定不同的服务，例如识图用视觉模型、搜索理解用便宜的文本模型；AI 试穿与生成模特需要图像生成服务（如豆包 Seedream、通义千问图像）。</string>
     <string name="recog_use_first_image">使用第一个图像生成服务</string>
-    <string name="recog_same_as_tryon">与 AI 试穿相同</string>
     <string name="recog_needs_image_provider">（图像生成）</string>
     <string name="recog_use_default">使用默认服务</string>
     <string name="recog_needs_vision">（需支持图片）</string>

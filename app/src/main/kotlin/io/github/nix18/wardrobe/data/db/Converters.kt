@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.data.db
 
 import androidx.room.TypeConverter
 import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.AppJson
 import kotlinx.serialization.builtins.ListSerializer
@@ -34,6 +35,14 @@ class Converters {
     @TypeConverter
     fun toTags(value: String): GarmentTags =
         runCatching { AppJson.decodeFromString(GarmentTags.serializer(), value) }.getOrDefault(GarmentTags())
+
+    @TypeConverter
+    fun fromLook(value: ModelLook): String = AppJson.encodeToString(ModelLook.serializer(), value)
+
+    /** 不认识的取值（新版本加的选项）按默认值处理 */
+    @TypeConverter
+    fun toLook(value: String): ModelLook =
+        runCatching { AppJson.decodeFromString(ModelLook.serializer(), value) }.getOrDefault(ModelLook())
 
     @TypeConverter
     fun fromTryOn(value: TryOnSpec): String = AppJson.encodeToString(TryOnSpec.serializer(), value)

@@ -47,6 +47,14 @@ import coil3.request.allowHardware
 import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.Expression
+import io.github.nix18.wardrobe.core.model.LookOverride
+import io.github.nix18.wardrobe.core.model.Makeup
+import io.github.nix18.wardrobe.core.model.ModelLook
+import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
+import io.github.nix18.wardrobe.ui.tryon.HeadReferenceRow
+import io.github.nix18.wardrobe.ui.tryon.LookOverrideContent
+import io.github.nix18.wardrobe.ui.tryon.ModelLookCard
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.GarmentSummary
@@ -456,6 +464,70 @@ class ScreenshotTest {
                     actions = TryOnActions(),
                 )
             }
+        }
+    }
+
+    /** 试穿页下半部分：动作、视角、“妆容与表情”与生成按钮（加高屏幕才拍得到） */
+    @Test
+    @Config(qualifiers = "+h1700dp")
+    fun tryOnOptions() = shoot("try-on-options", ThemeMode.LIGHT) {
+        TryOnContent(
+            state = TryOnUiState(
+                loading = false,
+                models = listOf(model("m1", "我", "thumbs/look1.jpg", default = true)),
+                garments = listOf(WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP)),
+                selection = mapOf(TryOnSlot.TOP to listOf("7")),
+                poses = PosePresets.all,
+                look = LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET),
+            ),
+            snackbar = remember { SnackbarHostState() },
+            actions = TryOnActions(),
+        )
+    }
+
+    @Test
+    fun lookSheet() = shoot("look-sheet", ThemeMode.LIGHT) {
+        Box(Modifier.fillMaxSize()) {
+            SampleForm()
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                Column {
+                    SheetTitle("妆容与表情", onClose = {})
+                    LookOverrideContent(
+                        base = ModelLook(),
+                        override = LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET),
+                        onChange = {},
+                        onDone = {},
+                    )
+                }
+            }
+        }
+    }
+
+    /** 编辑模特页：头肩特写与“外观风格”卡片 */
+    @Test
+    fun modelLook() = shoot("model-look", ThemeMode.LIGHT) {
+        Column(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FormCard(title = "模特形象") {
+                FormBlock {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("look1", "look2", "look3").forEach { name ->
+                            Box(Modifier.weight(1f).aspectRatio(3f / 4f).clip(MaterialTheme.shapes.medium)) {
+                                GeneratedImage("thumbs/$name.jpg", Modifier.fillMaxSize(), aiGenerated = false)
+                            }
+                        }
+                    }
+                    HeadReferenceRow("thumbs/look1.jpg", Modifier.padding(top = 12.dp))
+                }
+            }
+            ModelLookCard(look = ModelLook(expression = Expression.SMILE), onChange = {})
         }
     }
 

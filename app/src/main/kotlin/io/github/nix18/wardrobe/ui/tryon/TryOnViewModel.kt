@@ -11,6 +11,8 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.LookOverride
+import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
@@ -24,7 +26,6 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
-import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelJob
@@ -80,8 +81,8 @@ data class TryOnUiState(
     val slot: TryOnSlot = TryOnSlot.TOP,
     val views: Set<TryOnView> = TryOnView.entries.toSet(),
     val note: String = "",
-    /** 生成后修复脸部（设置项，参与同步） */
-    val faceRepair: Boolean = true,
+    /** 这次试穿对模特外观（妆容、表情等）的临时调整，不修改模特 */
+    val look: LookOverride = LookOverride(),
     /** 排队中、进行中与失败的试穿任务 */
     val jobs: List<TryOnJob> = emptyList(),
     /** 最近一次全部成功的试穿任务 */
@@ -129,17 +130,11 @@ data class TryOnUiState(
     val canGenerate: Boolean
         get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
 
-    /** 将调用图像模型的次数：每个视角一次，开启脸部修复时看得到脸的正面、侧面各多一次 */
-    val imageCalls: Int get() = views.size + if (faceRepair) views.count { it != TryOnView.BACK } else 0
+    /** 将调用图像模型的次数：每个视角一次 */
+    val imageCalls: Int get() = views.size
 
-    /** 依次进行的轮数（同一轮内并行）：正面 →（修复正面）→ 侧面与背面 →（修复侧面），用于估算耗时 */
-    val rounds: Int
-        get() {
-            val front = TryOnView.FRONT in views
-            val others = (views - TryOnView.FRONT).isNotEmpty()
-            return (if (front) 1 else 0) + (if (front && faceRepair) 1 else 0) +
-                (if (others) 1 else 0) + (if (TryOnView.SIDE in views && faceRepair) 1 else 0)
-        }
+    /** 依次进行的轮数，用于估算耗时：各视角并行生成，同一服务默认同时发出 2 个请求 */
+    val rounds: Int get() = (views.size + 1) / 2
 
     companion object {
         /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
@@ -167,7 +162,6 @@ class TryOnViewModel @Inject constructor(
     private val poseDetector: PoseDetector,
     private val runner: ImageTaskRunner,
     private val requests: TryOnRequests,
-    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -193,7 +187,6 @@ class TryOnViewModel @Inject constructor(
         viewModelScope.launch { generator.lastSucceeded.collect { job -> _state.update { it.copy(lastSucceeded = job) } } }
         viewModelScope.launch { runner.waiting.collect { ids -> _state.update { it.copy(waiting = ids) } } }
         viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
-        viewModelScope.launch { settings.settings.collect { s -> _state.update { it.copy(faceRepair = s.faceRepair) } } }
         viewModelScope.launch {
             poseRepository.guides.collect { list ->
                 // 选中的模板被删除（包括在其他设备上删除）时回到默认
@@ -233,10 +226,7 @@ class TryOnViewModel @Inject constructor(
 
     fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
 
-    fun setFaceRepair(enabled: Boolean) {
-        _state.update { it.copy(faceRepair = enabled) }
-        viewModelScope.launch { settings.setFaceRepair(enabled) }
-    }
+    fun setLook(look: LookOverride) = _state.update { it.copy(look = look) }
 
     /** 选择动作；null 为默认 */
     fun selectPose(id: String?) = _state.update { it.copy(poseId = id) }
@@ -323,10 +313,12 @@ class TryOnViewModel @Inject constructor(
         }
         val garmentIds = s.worn.map { it.id }
         val note = s.note.trim()
+        // 与模特相同的项等于跟随模特
+        val look = s.look.relativeTo(model.look)
         // 连点或重复提交：相同的试穿还在排队或生成中
         val duplicate = s.jobs.any {
             (it.queued || it.running) && it.modelId == model.id && it.garmentIds == garmentIds &&
-                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id
+                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look
         }
         if (duplicate) {
             _messages.trySend(R.string.tryon_busy)
@@ -334,7 +326,7 @@ class TryOnViewModel @Inject constructor(
         }
         val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
         val title = s.worn.joinToString(" + ") { it.name }
-        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title) ?: return
+        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title, look) ?: return
         if (busy) _messages.trySend(R.string.tryon_queued)
     }
 
@@ -352,6 +344,13 @@ class TryOnViewModel @Inject constructor(
         val list = s.selection[garment.slot].orEmpty()
         if (garment.id in list) s else s.copy(selection = s.selection + (garment.slot to list + garment.id), slot = garment.slot)
     }
+
+    private fun LookOverride.relativeTo(base: ModelLook) = LookOverride(
+        makeup = makeup?.takeIf { it != base.makeup },
+        retouch = retouch?.takeIf { it != base.retouch },
+        expression = expression?.takeIf { it != base.expression },
+        style = style?.takeIf { it != base.style },
+    )
 
     private fun Map<TryOnSlot, List<String>>.without(garment: WearableGarment): Map<TryOnSlot, List<String>> {
         val rest = this[garment.slot].orEmpty() - garment.id

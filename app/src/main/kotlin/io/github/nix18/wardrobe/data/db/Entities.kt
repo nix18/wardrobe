@@ -10,6 +10,7 @@ import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelFamily
@@ -152,6 +153,9 @@ data class BodyProfileEntity(
     val frontImage: String?,
     val sideImage: String?,
     val backImage: String?,
+    /** 数据库版本 7 加入：头肩特写与默认外观（JSON） */
+    val headImage: String?,
+    val look: ModelLook,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,

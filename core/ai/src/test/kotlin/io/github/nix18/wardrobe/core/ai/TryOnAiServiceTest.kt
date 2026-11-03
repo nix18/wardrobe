@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.core.ai
 
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
+import io.github.nix18.wardrobe.core.ai.prompt.LookPrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptOverrides
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
@@ -9,8 +10,13 @@ import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.Expression
+import io.github.nix18.wardrobe.core.model.Makeup
 import io.github.nix18.wardrobe.core.model.ModelFamily
+import io.github.nix18.wardrobe.core.model.ModelLook
+import io.github.nix18.wardrobe.core.model.PhotoStyle
 import io.github.nix18.wardrobe.core.model.PromptTemplate
+import io.github.nix18.wardrobe.core.model.Retouch
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import kotlinx.coroutines.test.runTest
@@ -56,36 +62,52 @@ class TryOnAiServiceTest {
     private fun garment(slot: TryOnSlot, text: String) =
         TryOnAiService.GarmentReference(ImagePayload(byteArrayOf(9)), listOf(ImagePrompts.GarmentInfo(slot, text)))
 
+    private fun head() = TryOnAiService.IdentityInput(ImagePayload(byteArrayOf(3)), ImagePrompts.Identity.HEAD)
+
+    private fun okImage() = MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(png)}"}]}""").build()
+
+    private fun takeBody() = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+
+    private fun tryOnVars(
+        view: TryOnView = TryOnView.FRONT,
+        baseView: TryOnView = view,
+        garments: List<ImagePrompts.GarmentImage> = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
+        english: Boolean = true,
+        pose: ImagePrompts.PoseHint? = null,
+        look: ModelLook = ModelLook(),
+        lookChanged: Boolean = false,
+        identity: ImagePrompts.Identity? = null,
+    ) = ImagePrompts.forTryOn(view, baseView, garments, "", english, pose, look, BodyGender.FEMALE, lookChanged, identity)
+
     @Test
     fun tryOn_ordersImagesAndDescribesThem() = runTest {
-        server.enqueue(
-            MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(png)}"}]}""").build(),
-        )
-        val service = TryOnAiService(OkHttpClient(), PromptResolver())
-        service.tryOn(
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
             config = config(),
             view = TryOnView.BACK,
             base = ImagePayload(byteArrayOf(1)),
             baseView = TryOnView.BACK,
             garments = listOf(garment(TryOnSlot.TOP, "白色短款夹克"), garment(TryOnSlot.BOTTOM, "蓝色牛仔裤")),
-            reference = ImagePayload(byteArrayOf(2)),
             note = "外套敞开穿",
+            identity = head(),
         )
-        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val body = takeBody()
         assertEquals(4, body["image"]!!.jsonArray.size)
+        assertEquals("1728x2304", body["size"]!!.jsonPrimitive.content, "试穿图按竖版大尺寸请求")
         val prompt = body["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.contains("生成一张背面全身照"))
         assertTrue(prompt.contains("图2：上装——白色短款夹克"))
         assertTrue(prompt.contains("图3：下装——蓝色牛仔裤"))
-        assertTrue(prompt.contains("图4：同一模特穿着这些衣物的正面效果"))
+        assertTrue(prompt.contains("图4：同一位模特的头肩特写"))
         assertTrue(prompt.contains("保持图1中背对镜头的站姿"))
         assertTrue(prompt.contains("补充要求：外套敞开穿"))
+        assertFalse(prompt.contains("表情："), "背面看不到脸，不写表情")
         assertFalse(prompt.contains("{{"))
     }
 
-    /** 侧面：正面效果裁掉头部只作衣物参考，模特最初的形象放在最后，脸以它为准 */
+    /** 头肩特写放在最后，脸以它为准；旧模特没有特写时用正面全身照 */
     @Test
-    fun tryOn_headlessReferenceAndIdentityGoLast() = runTest {
+    fun tryOn_identityGoesLast() = runTest {
         server.enqueue(okImage())
         TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
             config = config(),
@@ -93,29 +115,17 @@ class TryOnAiServiceTest {
             base = ImagePayload(byteArrayOf(1)),
             baseView = TryOnView.SIDE,
             garments = listOf(garment(TryOnSlot.TOP, "白色衬衫")),
-            reference = ImagePayload(byteArrayOf(2)),
-            referenceHeadless = true,
-            identity = ImagePayload(byteArrayOf(3)),
+            identity = head(),
         )
-        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val body = takeBody()
         val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(4, images.size)
-        assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(byteArrayOf(3)), images[3], "模特最初的形象是最后一张")
+        assertEquals(3, images.size)
+        assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(byteArrayOf(3)), images[2], "头肩特写是最后一张")
         val prompt = body["prompt"]!!.jsonPrimitive.content
-        assertTrue(prompt.contains("图3：同一模特穿着这些衣物的正面效果（已裁掉头部），只用于保持衣物细节一致"))
-        assertTrue(prompt.contains("图4：模特最初的正面形象，人物的脸、五官、发型和肤色以它为准"))
+        assertTrue(prompt.contains("图3：同一位模特的头肩特写，脸更大、细节更清楚：人物的脸、五官、发型和肤色以它为准"))
+        assertTrue(prompt.contains("表情：自然放松"))
 
-        val english = ImagePrompts.forTryOn(
-            view = TryOnView.SIDE,
-            baseView = TryOnView.FRONT,
-            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
-            hasReference = false,
-            note = "",
-            english = true,
-            pose = ImagePrompts.PoseHint(imageView = null, description = "waving"),
-            baseIsResult = true,
-            hasIdentity = true,
-        )
+        val english = tryOnVars(view = TryOnView.SIDE, baseView = TryOnView.FRONT, identity = ImagePrompts.Identity.FRONT)
         assertTrue(english.getValue(ImagePrompts.IMAGES).contains("Image 3: the model's original front-view portrait. Follow it for the face"))
     }
 
@@ -127,38 +137,46 @@ class TryOnAiServiceTest {
                 view = TryOnView.SIDE,
                 base = ImagePayload(byteArrayOf(1)),
                 baseView = TryOnView.SIDE,
-                garments = listOf(garment(TryOnSlot.TOP, "a")),
-                reference = ImagePayload(byteArrayOf(2)),
-                identity = ImagePayload(byteArrayOf(3)),
+                garments = listOf(garment(TryOnSlot.TOP, "a"), garment(TryOnSlot.BOTTOM, "b")),
+                identity = head(),
             )
         }
         assertEquals(AiException.Kind.UNSUPPORTED, e.kind)
         assertEquals(0, server.requestCount)
     }
 
-    /** 脸部修复：头部特写在前、模特最初形象的特写在后，要求构图不变、按侧脸角度重画 */
+    /** 生成模特：一次文生图画出横版设定图，提示词写清四列排版、光线与外观 */
     @Test
-    fun repairFace_sendsHeadThenReference() = runTest {
+    fun createSheet_asksForALandscapeSheet() = runTest {
         server.enqueue(okImage())
-        val result = TryOnAiService(OkHttpClient(), PromptResolver()).repairFace(
-            config(), head = ImagePayload(byteArrayOf(1)), reference = ImagePayload(byteArrayOf(2)), view = TryOnView.SIDE,
-        )
-        assertEquals("image/png", result.mimeType)
-        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
-        val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(listOf(byteArrayOf(1), byteArrayOf(2)).map { "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(it) }, images)
+        val look = ModelLook(makeup = Makeup.GLOW, expression = Expression.SMILE, style = PhotoStyle.KOREAN)
+        TryOnAiService(OkHttpClient(), PromptResolver()).createSheet(config(), profile.copy(look = look))
+        val body = takeBody()
+        assertEquals("2944x1472", body["size"]!!.jsonPrimitive.content)
+        assertTrue(body["image"] == null, "文生图不带参考图")
         val prompt = body["prompt"]!!.jsonPrimitive.content
-        assertTrue(prompt.startsWith("脸部修复：图1是从一张全身照中裁出的头部特写（侧面），图2是同一位模特最初的形象"))
-        assertTrue(prompt.contains("保持侧脸的角度和轮廓"))
-        assertTrue(prompt.contains("与图1完全一致，不要移动、缩放或裁切画面"))
+        assertTrue(prompt.startsWith("生成一张用于虚拟试衣的模特设定图。"))
+        assertTrue(prompt.contains("宽约为高的两倍（2:1）"), "有些接口不理会尺寸、按提示词决定比例")
+        assertTrue(prompt.contains("(1) 面向镜头的头肩特写"))
+        assertTrue(prompt.contains("(3) 侧面全身，身体向右转 90 度、面朝画面左侧"))
+        assertTrue(prompt.contains("不要分隔线、边框、标签或文字"))
+        assertTrue(prompt.contains("蚌壳光"))
+        assertTrue(prompt.contains("妆容：韩系清透妆"))
+        assertTrue(prompt.contains("表情：温暖自然的抿嘴微笑"))
+        assertTrue(prompt.contains("85mm 人像镜头"))
         assertFalse(prompt.contains("{{"))
-
-        val en = ImagePrompts.render(ImagePrompts.template(ModelFamily.GPT, AiTask.FACE_FIX), ImagePrompts.forFaceFix(TryOnView.FRONT, english = true))
-        assertTrue(en.contains("(front view)"))
-        assertTrue(en.contains("keep this front-facing angle"))
     }
 
-    private fun okImage() = MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(png)}"}]}""").build()
+    @Test
+    fun cleanupSheet_sendsThePhoto() = runTest {
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).cleanupSheet(config(), ImagePayload(byteArrayOf(4)), profile)
+        val body = takeBody()
+        assertEquals("2944x1472", body["size"]!!.jsonPrimitive.content)
+        val prompt = body["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.startsWith("把图1中的人物做成一张用于虚拟试衣的模特设定图。"))
+        assertTrue(prompt.contains("保持人物的长相、五官、发型、肤色和身材比例不变"))
+    }
 
     @Test
     fun tryOn_withoutPoseKeepsTheModelsPose() = runTest {
@@ -166,9 +184,10 @@ class TryOnAiServiceTest {
         TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
             config(), TryOnView.FRONT, ImagePayload(byteArrayOf(1)), TryOnView.FRONT, listOf(garment(TryOnSlot.TOP, "白T")),
         )
-        val prompt = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["prompt"]!!.jsonPrimitive.content
+        val prompt = takeBody()["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.contains("2. 姿势与图1保持一致，只更换衣物。"))
         assertTrue(prompt.contains("保持此人的外貌、身材与姿势"))
+        assertTrue(prompt.contains("发型（包括头发的长短）"), "试穿后头发容易变长")
         assertFalse(prompt.contains("骨骼"))
     }
 
@@ -183,14 +202,16 @@ class TryOnAiServiceTest {
             baseView = TryOnView.FRONT,
             garments = listOf(garment(TryOnSlot.TOP, "白色衬衫")),
             pose = TryOnAiService.PoseInput(skeleton, "右手叉腰", "right hand on the hip"),
+            identity = head(),
         )
-        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val body = takeBody()
         val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(3, images.size)
+        assertEquals(4, images.size)
         assertTrue(images[1].startsWith("data:image/png;base64,"), "骨骼图是第 2 张")
         val prompt = body["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.contains("图2：动作骨骼图"))
         assertTrue(prompt.contains("图3：上装——白色衬衫"))
+        assertTrue(prompt.contains("图4：同一位模特的头肩特写"))
         assertTrue(prompt.contains("动作改为图2骨骼所示的姿势（右手叉腰）"))
         assertTrue(prompt.contains("左右以画面位置为准、不要镜像"), "正面要求按骨骼在画面中的位置摆放")
         assertTrue(prompt.contains("动作说明里的“左、右”指人物自身的左右"))
@@ -198,72 +219,60 @@ class TryOnAiServiceTest {
         assertFalse(prompt.contains("保持此人的外貌、身材与姿势"), "选择了动作时不能再要求保持原姿势")
     }
 
+    /** 侧面也从模特的侧面图出发、附带侧面骨骼，与正面互不依赖 */
     @Test
-    fun sideViewFollowsThePoseOfTheFrontResult() {
-        val vars = ImagePrompts.forTryOn(
-            view = TryOnView.SIDE,
-            baseView = TryOnView.FRONT,
-            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
-            hasReference = true,
-            note = "",
-            english = true,
-            pose = ImagePrompts.PoseHint(imageView = null, description = "arms crossed"),
-        )
-        val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON), vars)
-        assertTrue(prompt.contains("Image 3: the same model already wearing these items, front view. Use it only to keep the garment details and the pose consistent"))
-        assertTrue(prompt.contains("Pose: the same pose as the model in Image 3 (arms crossed), shown from the side view."))
-        assertFalse(prompt.contains("standard profile stance"), "有动作时不要求标准侧身站姿")
-    }
-
-    /** 选择了动作时，侧面以正面结果为图1、附带侧面骨骼，避免沿用侧面底图的站姿 */
-    @Test
-    fun posedSideViewStartsFromTheFrontResultWithASideSkeleton() = runTest {
+    fun posedSideViewUsesTheSideModelAndSkeleton() = runTest {
         server.enqueue(okImage())
         TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
             config = config(),
             view = TryOnView.SIDE,
             base = ImagePayload(byteArrayOf(5)),
-            baseView = TryOnView.FRONT,
+            baseView = TryOnView.SIDE,
             garments = listOf(garment(TryOnSlot.TOP, "白色衬衫")),
             pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(7), "image/png"), "行走", skeletonView = TryOnView.SIDE),
-            baseIsResult = true,
         )
-        val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val body = takeBody()
         assertEquals(3, body["image"]!!.jsonArray.size)
         val prompt = body["prompt"]!!.jsonPrimitive.content
-        assertTrue(prompt.contains("图1：同一模特已经穿好这些衣物、摆好动作的正面效果"))
+        assertTrue(prompt.contains("图1：模特（侧面全身照），保持此人的外貌、身材"))
         assertTrue(prompt.contains("图2：动作骨骼图（OpenPose 风格"))
-        assertTrue(prompt.contains("侧面视角：身体向右转 90 度、面朝画面左侧"))
-        assertTrue(prompt.contains("动作与图1完全相同（行走）；转到侧面视角后的样子如图2骨骼所示"))
+        assertTrue(prompt.contains("侧面视角：模特身体向右转 90 度、面朝画面左侧"))
+        assertTrue(prompt.contains("动作改为图2骨骼所示的姿势（行走）"))
         assertTrue(prompt.contains("较暗的是远离镜头的人物右侧肢体"))
-        assertFalse(prompt.contains("只更换衣物"), "转换视角时不能要求只更换衣物")
+        assertFalse(prompt.contains("只更换衣物"), "选择了动作时不能要求只更换衣物")
         assertFalse(prompt.contains("标准侧身站姿"))
     }
 
     @Test
     fun posedBackViewWithoutSkeletonStillKeepsThePose() {
-        val vars = ImagePrompts.forTryOn(
-            view = TryOnView.BACK,
-            baseView = TryOnView.FRONT,
-            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white shirt")))),
-            hasReference = false,
-            note = "",
-            english = true,
-            pose = ImagePrompts.PoseHint(imageView = null, description = "hands on hips"),
-            baseIsResult = true,
-        )
+        val vars = tryOnVars(view = TryOnView.BACK, pose = ImagePrompts.PoseHint(imageView = null, description = "hands on hips"))
         val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GEMINI, AiTask.TRY_ON), vars)
-        assertTrue(prompt.contains("Image 1: the same model already wearing these items in the requested pose"))
-        assertTrue(prompt.contains("Pose: exactly the same pose as in Image 1 (hands on hips), only seen from the back view."))
+        assertTrue(prompt.contains("Image 1: the model (back view, full body). Keep this person's appearance and body\n"))
+        assertTrue(prompt.contains("Pose: hands on hips, seen from the back view."))
         assertTrue(prompt.contains("left and right swap in the image"), "背面要说明左右在画面中与正面相反")
         assertTrue(prompt.contains("Image 2: top — white shirt"))
     }
 
+    /** 试穿时临时调整了外观：说明只改妆容和表情，长相不变 */
     @Test
-    fun legacyCustomTemplateGetsThePoseRuleAppended() = runTest {
+    fun lookOverrideKeepsTheSamePerson() {
+        val look = ModelLook(makeup = Makeup.REFINED, expression = Expression.COOL, style = PhotoStyle.EDITORIAL)
+        val zh = tryOnVars(english = false, look = look, lookChanged = true)
+        assertTrue(zh.getValue(ImagePrompts.LOOK).startsWith("妆容和表情按以下要求调整，长相仍是同一个人。妆容：精致妆容"))
+        assertTrue(zh.getValue(ImagePrompts.LOOK).contains("表情：平静从容"))
+        assertTrue(zh.getValue(ImagePrompts.LIGHTING).startsWith("光线：时尚杂志的人像光"))
+
+        val unchanged = tryOnVars(english = false, look = look)
+        assertTrue(unchanged.getValue(ImagePrompts.LOOK).startsWith("妆容：精致妆容"), "跟随模特时直接描述外观")
+    }
+
+    @Test
+    fun legacyCustomTemplateGetsMissingRulesAppended() = runTest {
+        server.enqueue(okImage())
         server.enqueue(okImage())
         val overrides = PromptOverrides { _, task -> if (task == AiTask.TRY_ON) PromptTemplate("", "换装：{{images}}") else null }
-        TryOnAiService(OkHttpClient(), PromptResolver(overrides)).tryOn(
+        val service = TryOnAiService(OkHttpClient(), PromptResolver(overrides))
+        service.tryOn(
             config = config(),
             view = TryOnView.FRONT,
             base = ImagePayload(byteArrayOf(1)),
@@ -271,12 +280,31 @@ class TryOnAiServiceTest {
             garments = listOf(garment(TryOnSlot.TOP, "白T")),
             pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(7), "image/png"), "挥手"),
         )
-        val prompt = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["prompt"]!!.jsonPrimitive.content
+        val prompt = takeBody()["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.startsWith("换装：图1："))
-        // 动作要求追加在末尾（含“不要画出骨骼”和左右说明）
+        // 动作要求（含“不要画出骨骼”和左右说明）与外观追加在末尾
         val appended = prompt.substringAfter("换装：").substringAfter("\n")
         assertTrue(appended.contains("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景，也与脸部的样子和光线无关。"))
-        assertTrue(prompt.trimEnd().endsWith("动作说明里的“左、右”指人物自身的左右。"))
+        assertTrue(appended.contains("动作说明里的“左、右”指人物自身的左右。\n妆容：甜美的写真妆"))
+        assertTrue(prompt.trimEnd().endsWith("眼睛有神。"))
+
+        // 没有选择动作：只追加外观，不追加“保持原姿势”
+        service.tryOn(config(), TryOnView.FRONT, ImagePayload(byteArrayOf(1)), TryOnView.FRONT, listOf(garment(TryOnSlot.TOP, "白T")))
+        val plain = takeBody()["prompt"]!!.jsonPrimitive.content
+        assertFalse(plain.contains("姿势与图1保持一致"))
+        assertTrue(plain.contains("\n妆容：甜美的写真妆"))
+    }
+
+    /** 旧版的生成模特模板没有排版：追加排版，模型才会画出能切开的四列设定图 */
+    @Test
+    fun legacyModelTemplateGetsTheLayoutAppended() {
+        val overrides = PromptOverrides { _, task -> if (task == AiTask.MODEL_CREATE) PromptTemplate("", "画一位{{person}}") else null }
+        val prompt = TryOnAiService(OkHttpClient(), PromptResolver(overrides))
+            .prompt(config(), AiTask.MODEL_CREATE, ImagePrompts.forModelCreate(profile, "", english = false))
+        val lines = prompt.lines()
+        assertTrue(lines[0].startsWith("画一位女性模特"))
+        assertTrue(lines[1].startsWith("排版：一张横版的模特设定图"))
+        assertTrue(lines[2].startsWith("妆容：甜美的写真妆"))
     }
 
     @Test
@@ -313,37 +341,32 @@ class TryOnAiServiceTest {
 
     @Test
     fun englishPrompts_forGeminiAndCollages() {
-        val vars = ImagePrompts.forTryOn(
+        val vars = tryOnVars(
             view = TryOnView.SIDE,
             baseView = TryOnView.FRONT,
             garments = listOf(
                 ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white tee"), ImagePrompts.GarmentInfo(TryOnSlot.SHOES, "sneakers"))),
             ),
-            hasReference = false,
-            note = "",
-            english = true,
         )
         val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.GEMINI, AiTask.TRY_ON), vars)
         assertTrue(prompt.contains("Image 1: front full-body photo of the model"))
         assertTrue(prompt.contains("Image 2: a collage of 2 items"))
         assertTrue(prompt.contains("1. top — white tee"))
         assertTrue(prompt.contains("turn the model 90° to the right"))
+        assertTrue(prompt.contains("Makeup: sweet portrait makeup"))
         assertFalse(prompt.contains("Additional requirements"))
+        assertFalse(prompt.contains("{{"))
     }
 
     @Test
     fun layeredGarments_areNumberedInsideOut() {
-        val vars = ImagePrompts.forTryOn(
-            view = TryOnView.FRONT,
-            baseView = TryOnView.FRONT,
+        val vars = tryOnVars(
+            english = false,
             garments = listOf(
                 ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "白色T恤", layer = 1, layers = 2))),
                 ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "格子衬衫", layer = 2, layers = 2))),
                 ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "牛仔裤"))),
             ),
-            hasReference = false,
-            note = "",
-            english = false,
         )
         val prompt = ImagePrompts.render(ImagePrompts.template(ModelFamily.DOUBAO, AiTask.TRY_ON), vars)
         assertTrue(prompt.contains("图2：上装（第 1 层，共 2 层，由内到外）——白色T恤"))
@@ -351,14 +374,7 @@ class TryOnAiServiceTest {
         assertTrue(prompt.contains("图4：下装——牛仔裤"))
         assertTrue(prompt.contains("第 1 层贴身"))
 
-        val english = ImagePrompts.forTryOn(
-            view = TryOnView.FRONT,
-            baseView = TryOnView.FRONT,
-            garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.OUTER, "trench coat", layer = 2, layers = 2)))),
-            hasReference = false,
-            note = "",
-            english = true,
-        )
+        val english = tryOnVars(garments = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.OUTER, "trench coat", layer = 2, layers = 2)))))
         assertTrue(english.getValue(ImagePrompts.IMAGES).contains("outerwear (layer 2 of 2, inside to outside) — trench coat"))
     }
 
@@ -372,43 +388,97 @@ class TryOnAiServiceTest {
         assertTrue(prompt.contains("体型匀称"))
         val defaultLook = ImagePrompts.person(profile, english = false)
         assertTrue(defaultLook.contains("东亚女性"))
+        assertFalse(defaultLook.contains("妆"), "妆容由外观选项决定")
     }
 
     /**
-     * 所有图像任务都要求柔和均匀、与脸同高的漫射光，整张脸直到脖子是同一种肤色，光线要求在“要求”列表之前（模型更看重靠前的内容）；
-     * 脸部只做正面描述：不点名眼窝、鼻翼、下巴等部位的阴影，也不要求“皮肤质感”（模型会在这些地方画出斜向的网格状纹理）
+     * 光线写具体光位，保留颧骨、鼻梁、下颌的柔和阴影（之前“正前方与脸同高、整张脸同一肤色、低反差”的写法把脸压平了）；
+     * 光线与外观放在“要求”列表之前（模型更看重靠前的内容），所有图像任务都有。
      */
     @Test
-    fun imagePrompts_askForSoftEvenLighting() {
-        val tasks = listOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.MODEL_VIEWS, AiTask.FACE_FIX)
-        for (task in tasks) {
-            val zh = ImagePrompts.template(ModelFamily.DOUBAO, task).user
-            assertTrue(zh.contains("柔和均匀的漫射光"), "$task zh")
-            assertTrue(zh.contains("整张脸受光均匀"), "$task zh")
-            assertTrue(zh.contains("皮肤干净细腻"), "$task zh")
-            assertTrue(zh.contains("整张脸直到脖子都是同一种均匀自然的肤色"), "$task zh")
-            assertTrue(zh.contains("与脸同高") && !zh.contains("略高"), "$task zh: 光源与脸同高")
-            assertTrue(zh.indexOf("光线：") < zh.indexOf("要求："), "$task zh order")
-            listOf("摄影棚", "眼窝", "鼻翼", "下巴", "阴影", "质感", "磨皮").forEach { assertFalse(zh.contains(it), "$task zh: $it") }
-
-            val en = ImagePrompts.template(ModelFamily.GPT, task).user
-            assertTrue(en.contains("soft, even, diffused light"), "$task en")
-            assertTrue(en.contains("evenly and brightly lit"), "$task en")
-            assertTrue(en.contains("clean, smooth, natural-looking skin"), "$task en")
-            assertTrue(en.contains("down to the neck, has one even, natural skin tone"), "$task en")
-            assertTrue(en.contains("at face height") && !en.contains("slightly above"), "$task en: light at face height")
-            assertTrue(en.indexOf("Lighting:") < en.indexOf("Requirements:"), "$task en order")
-            listOf("studio", "eye socket", "under the nose", "chin", "shadow", "skin texture", "retouch").forEach {
-                assertFalse(en.contains(it), "$task en: $it")
+    fun imagePrompts_useDirectionalPortraitLighting() {
+        for (task in listOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP)) {
+            for (family in listOf(ModelFamily.DOUBAO, ModelFamily.GPT)) {
+                val user = ImagePrompts.template(family, task).user
+                val requirements = user.indexOf(if (family == ModelFamily.GPT) "Requirements:" else "要求：")
+                assertTrue(user.indexOf("{{lighting}}") in 0 until requirements, "$task $family lighting")
+                assertTrue(user.indexOf("{{look}}") in 0 until requirements, "$task $family look")
+                listOf("整张脸受光均匀", "低反差", "与脸同高", "evenly and brightly lit", "at face height", "Low overall contrast").forEach {
+                    assertFalse(user.contains(it), "$task $family: $it")
+                }
             }
         }
+        val catalog = LookPrompts.lighting(PhotoStyle.CATALOG, english = false)
+        assertTrue(catalog.contains("约 45°、略高于眼睛"))
+        assertTrue(catalog.contains("颧骨下方、鼻梁侧面和下颌下方有轻柔的阴影"))
+        assertTrue(catalog.contains("眼神光"))
+        assertTrue(LookPrompts.lighting(PhotoStyle.CATALOG, english = true).contains("catchlights"))
+    }
+
+    /** 外观描述只写看得见的样子，不写 beautiful / flawless / perfect 这类会拉向“塑料脸”的形容词 */
+    @Test
+    fun lookPrompts_avoidGenericBeautyWords() {
+        for (gender in BodyGender.entries) for (makeup in Makeup.entries) for (retouch in Retouch.entries) for (expression in Expression.entries) {
+            val look = ModelLook(makeup, retouch, expression)
+            val en = LookPrompts.look(look, gender, english = true).lowercase()
+            listOf("beautiful", "flawless", "perfect").forEach { assertFalse(en.contains(it), "$look $gender: $it") }
+        }
+        for (style in PhotoStyle.entries) {
+            val en = LookPrompts.lighting(style, english = true).lowercase()
+            listOf("beautiful", "flawless", "perfect").forEach { assertFalse(en.contains(it), "$style: $it") }
+        }
+        val male = LookPrompts.look(ModelLook(makeup = Makeup.GLOW), BodyGender.MALE, english = false)
+        assertTrue(male.startsWith("仪容：韩系男生妆"), "男模特用仪容描述")
+        val back = LookPrompts.look(ModelLook(), BodyGender.FEMALE, english = false, faceVisible = false)
+        assertFalse(back.contains("表情"))
+    }
+
+    /**
+     * 皮肤写哑光、柔雾：写“透亮”“有光泽”“glowing”时 gpt-image 会画出油光，美颜档位越高越油（真机实测）；
+     * 表情写清幅度、眼睛自然睁开：写“眼睛弯成月牙”“狡黠地笑”时会画成露齿大笑、眯眼；不写“窗户”（会在背景上画出窗格光影）
+     */
+    @Test
+    fun lookPrompts_keepSkinMatteAndExpressionsSubtle() {
+        for (retouch in Retouch.entries) {
+            val en = LookPrompts.look(ModelLook(retouch = retouch), BodyGender.FEMALE, english = true)
+            val zh = LookPrompts.look(ModelLook(retouch = retouch), BodyGender.FEMALE, english = false)
+            assertTrue(en.contains("matte"), "$retouch en")
+            assertTrue(zh.contains("哑光"), "$retouch zh")
+        }
+        // 轻度修饰就要磨皮：毛孔几乎看不见；默认精修美颜看不到毛孔；只有“真实质感”保留毛孔
+        assertTrue(LookPrompts.look(ModelLook(retouch = Retouch.LIGHT), BodyGender.FEMALE, english = false).contains("毛孔几乎看不见"))
+        assertTrue(LookPrompts.look(ModelLook(retouch = Retouch.LIGHT), BodyGender.FEMALE, english = true).contains("pores barely visible"))
+        assertTrue(LookPrompts.look(ModelLook(), BodyGender.FEMALE, english = false).contains("看不到毛孔"))
+        for (gender in BodyGender.entries) for (makeup in Makeup.entries) for (retouch in Retouch.entries) for (expression in Expression.entries) {
+            val look = ModelLook(makeup, retouch, expression)
+            val en = LookPrompts.look(look, gender, english = true).lowercase()
+            val zh = LookPrompts.look(look, gender, english = false)
+            listOf("glow", "luminous", "dewy", "glossy", "grin", "crescent", "teeth", "laugh").forEach { assertFalse(en.contains(it), "$look $gender: $it") }
+            listOf("透亮", "有光泽", "水光", "月牙", "露齿", "大笑", "狡黠").forEach { assertFalse(zh.contains(it), "$look $gender: $it") }
+        }
+        for (style in PhotoStyle.entries) {
+            val en = LookPrompts.lighting(style, english = true).lowercase()
+            val zh = LookPrompts.lighting(style, english = false)
+            listOf("glow", "luminous", "window").forEach { assertFalse(en.contains(it), "$style: $it") }
+            listOf("透亮", "窗").forEach { assertFalse(zh.contains(it), "$style: $it") }
+        }
+    }
+
+    /** 默认外观是讨喜的甜美写真：柔光暖调、瓷肌磨皮、腮红与卧蚕、轻轻的闭嘴微笑 */
+    @Test
+    fun defaultLookIsTheSweetPortraitStyle() {
+        val look = ModelLook()
+        assertEquals(PhotoStyle.DREAMY, look.style)
+        val zh = LookPrompts.lighting(look.style, english = false) + LookPrompts.look(look, BodyGender.FEMALE, english = false)
+        listOf("蝴蝶光", "蜜桃粉", "瓷肌", "腮红", "卧蚕", "轻轻的闭嘴微笑").forEach { assertTrue(zh.contains(it), it) }
+        val en = LookPrompts.lighting(look.style, english = true) + LookPrompts.look(look, BodyGender.FEMALE, english = true)
+        listOf("butterfly light", "peach-pink", "porcelain", "aegyo-sal", "closed-mouth smile").forEach { assertTrue(en.contains(it), it) }
     }
 
     @Test
     fun userSystemPromptIsPrepended() {
-        val resolver = PromptResolver(PromptOverrides { _, task -> if (task == AiTask.MODEL_VIEWS) PromptTemplate("风格：杂志大片", "生成{{view}}") else null })
-        val prompt = TryOnAiService(OkHttpClient(), resolver)
-            .prompt(config(), AiTask.MODEL_VIEWS, ImagePrompts.forModelView(TryOnView.SIDE, "", english = false))
+        val resolver = PromptResolver(PromptOverrides { _, task -> if (task == AiTask.TRY_ON) PromptTemplate("风格：杂志大片", "生成{{view}}") else null })
+        val prompt = TryOnAiService(OkHttpClient(), resolver).prompt(config(), AiTask.TRY_ON, mapOf(ImagePrompts.VIEW to "侧面"))
         assertEquals("风格：杂志大片\n\n生成侧面", prompt)
     }
 

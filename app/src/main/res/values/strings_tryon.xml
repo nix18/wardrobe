@@ -2,7 +2,7 @@
 <resources>
     <!-- 模特列表 -->
     <string name="body_list_title">模特</string>
-    <string name="body_list_hint">AI 试穿以模特的正面、侧面、背面全身照为底图。可以选用预置模特由 AI 生成形象，也可以上传自己的照片，由 AI 预处理成干净的全身像。</string>
+    <string name="body_list_hint">AI 试穿以模特的正面、侧面、背面全身照为底图。可以选用预置模特由 AI 生成形象，也可以上传自己的照片，由 AI 生成干净的全身形象。</string>
     <string name="body_add">添加模特</string>
     <string name="body_empty_title">还没有模特</string>
     <string name="body_empty_message">添加一个预置模特，或上传自己的照片</string>
@@ -13,9 +13,9 @@
     <string name="body_delete_message">模特的形象图会一起删除，已生成的试穿记录不受影响。</string>
     <string name="body_no_image">未生成形象</string>
     <string name="body_add_presets">预置模特</string>
-    <string name="body_add_presets_hint">选用后由 AI 按身材与外貌生成正面、侧面、背面形象（共 3 次生图，开启脸部修复时侧面再多 1 次）</string>
+    <string name="body_add_presets_hint">选用后由 AI 按身材与外貌一次生成头肩特写与正面、侧面、背面形象（1 次生图）</string>
     <string name="body_add_custom">自定义模特</string>
-    <string name="body_add_custom_desc">上传自己的照片由 AI 预处理成干净全身像，或填写身材与外貌后生成</string>
+    <string name="body_add_custom_desc">上传自己的照片由 AI 生成干净的全身形象，或填写身材与外貌后生成</string>
 
     <!-- 模特编辑 -->
     <string name="body_edit_title">编辑模特</string>
@@ -45,19 +45,24 @@
     <string name="body_appearance">外貌描述</string>
     <string name="body_appearance_hint">年龄、发型、肤色、气质等，用于 AI 生成形象。留空时使用：%1$s</string>
     <string name="body_section_images">模特形象</string>
-    <string name="body_images_hint">试穿时以这三张图为底图。每张图通常需要 10～60 秒，按服务商价格计费；生成在后台进行，可以离开此页面。</string>
-    <string name="body_generate_all">AI 生成三视图</string>
+    <string name="body_images_hint">试穿时以这三张图为底图。AI 一次画出头肩特写与三个视角（1 次生图，通常需要 20～90 秒），按服务商价格计费；生成在后台进行，可以离开此页面。</string>
+    <string name="body_generate_all">AI 生成形象</string>
+    <string name="body_head_title">长相参考</string>
+    <string name="body_head_desc">与三个视角一起生成的头肩特写，试穿时随图发送，脸更清晰、更像本人</string>
+    <string name="body_section_look">外观风格</string>
+    <string name="body_look_hint">生成形象时按这里画妆容、表情与光线，试穿时默认沿用，也可以在试穿页临时调整。修改后需重新生成形象，形象图才会变化。</string>
+    <string name="look_makeup">妆容</string>
+    <string name="look_retouch">美颜</string>
+    <string name="look_expression">表情</string>
+    <string name="look_style">画面风格</string>
     <string name="body_generate_from_photo">用我的照片生成</string>
     <string name="body_photo_title">如何使用这张照片？</string>
-    <string name="body_photo_cleanup">AI 预处理为干净全身像（推荐）</string>
-    <string name="body_photo_cleanup_desc">保留脸部与身材，统一为标准站姿、基础衣着和纯色背景，再生成侧面与背面</string>
+    <string name="body_photo_cleanup">AI 生成干净的全身形象（推荐）</string>
+    <string name="body_photo_cleanup_desc">保留长相与身材，统一为标准站姿、基础衣着和纯色背景，一次生成特写与三个视角</string>
     <string name="body_photo_direct">直接作为正面底图</string>
-    <string name="body_photo_direct_desc">适合已经是正面全身、背景简洁的照片；之后由 AI 生成侧面与背面</string>
-    <string name="body_view_generate">AI 生成</string>
-    <string name="body_view_regenerate">AI 重新生成</string>
+    <string name="body_photo_direct_desc">适合已经是正面全身、背景简洁的照片；AI 只生成侧面与背面</string>
     <string name="body_view_replace">用照片替换（不经 AI）</string>
     <string name="body_view_clear">清除</string>
-    <string name="body_need_front">请先生成正面形象</string>
     <string name="body_need_image_provider">还没有配置图像生成服务。生成模特形象和 AI 试穿需要先添加一个（如豆包 Seedream、通义千问图像、Gemini）。</string>
     <string name="body_add_image_provider">去添加</string>
     <string name="body_generation_started">已开始生成，可以离开此页面</string>
@@ -89,7 +94,7 @@
     <string name="pose_default">默认</string>
     <string name="pose_from_photo">从照片生成</string>
     <string name="pose_hint_default">默认保持模特形象图的站姿。长按动作可以查看大图；也可以用照片生成自己的动作模板。</string>
-    <string name="pose_hint_selected">按“%1$s”摆姿势：正面参考正面骨骼；侧面、背面以正面结果为准转换视角，并参考推算出的侧面、背面骨骼。</string>
+    <string name="pose_hint_selected">按“%1$s”摆姿势：每个视角分别参考该视角的骨骼（侧面、背面由动作推算）。</string>
     <string name="pose_use">使用这个动作</string>
     <string name="pose_custom_title">我的动作</string>
     <string name="pose_name">名称</string>
@@ -109,8 +114,11 @@
     <string name="tryon_note_placeholder">例如：外套敞开穿、上衣塞进裤子里</string>
     <string name="tryon_generate">生成试穿</string>
     <string name="tryon_generate_cost">将调用图像模型 %1$d 次，约需 %2$d～%3$d 秒</string>
-    <string name="tryon_face_repair">生成后修复脸部</string>
-    <string name="tryon_face_repair_desc">正面、侧面生成后，脸会直接换回模特形象图里的脸（本机处理，不调用模型）。转头、选了动作后低头探头、戴帽子或配饰等换不了时，开启后以模特形象图为准单独重画一次脸，每张多调用 1 次图像模型。生成模特侧面时也会重画</string>
+    <string name="tryon_look">妆容与表情</string>
+    <string name="tryon_look_follow">跟随模特</string>
+    <string name="tryon_look_follow_value">跟随模特 · %1$s</string>
+    <string name="tryon_look_hint">只影响这次试穿，不修改模特；没有调整的项沿用模特的外观风格。</string>
+    <string name="tryon_look_reset">全部跟随模特</string>
     <string name="tryon_need_model_image">所选模特还没有形象图</string>
     <string name="tryon_need_garment">至少选择一件衣物</string>
     <string name="tryon_need_view">至少选择一个视角</string>

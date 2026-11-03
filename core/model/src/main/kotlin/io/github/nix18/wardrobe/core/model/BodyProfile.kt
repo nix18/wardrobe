@@ -5,9 +5,9 @@ import kotlinx.serialization.Serializable
 enum class BodyGender(val label: String) { FEMALE("女"), MALE("男"), NEUTRAL("中性") }
 
 /**
- * 模特：身材参数（单位：cm / kg）+ AI 试穿用的底图（正面 / 侧面 / 背面全身照）。
+ * 模特：身材参数（单位：cm / kg）+ AI 试穿用的底图（正面 / 侧面 / 背面全身照）与头肩特写。
  * 身材参数用于生成模特形象时描述体型；三围之外的肩宽、腿长可以留默认值，由 BodyEstimator 根据身高体重推算。
- * 底图为应用私有目录下的相对路径（images/xxx.jpg），同步时作为 blob 传输。
+ * 底图与特写由一张设定图切出（同一次生成，见 ModelSheet），为应用私有目录下的相对路径（images/xxx.jpg），同步时作为 blob 传输。
  */
 @Serializable
 data class BodyProfile(
@@ -31,6 +31,10 @@ data class BodyProfile(
     val frontImage: String? = null,
     val sideImage: String? = null,
     val backImage: String? = null,
+    /** 头肩特写：脸画得大、细节多，试穿时作为长相参考（旧版生成的模特没有） */
+    val headImage: String? = null,
+    /** 默认外观（妆容、美颜、表情、画面风格），生成形象时使用，也是试穿的默认值 */
+    val look: ModelLook = ModelLook(),
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
@@ -50,7 +54,14 @@ data class BodyProfile(
     }
 
     /** 本模特引用的全部图片文件 */
-    val imageFiles: List<String> get() = listOfNotNull(sourceImage, frontImage, sideImage, backImage)
+    val imageFiles: List<String> get() = listOfNotNull(sourceImage, frontImage, sideImage, backImage, headImage)
+
+    /**
+     * 旧版本应用同步上来的这条记录（不认识头肩特写与外观，编辑后上传的记录里没有这两个字段）：
+     * 正面形象没换时保留本地的特写与外观；换了正面就不保留，旧特写不再对应这张脸
+     */
+    fun fromLegacyDevice(local: BodyProfile?): BodyProfile =
+        if (local != null && local.frontImage == frontImage) copy(headImage = local.headImage, look = local.look) else this
 
     companion object {
         const val DEFAULT_SKIN: Long = 0xFFE9CDB8

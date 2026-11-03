@@ -151,13 +151,14 @@ private fun PromptEditViewModel.previewImagePrompt(s: PromptEditUiState): String
                 ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "白色短款夹克，棉"))),
                 ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "浅蓝色直筒牛仔裤"))),
             ),
-            hasReference = true,
             note = "（示例）外套敞开穿",
             english = english,
+            look = sample.look,
+            gender = sample.gender,
+            identity = ImagePrompts.Identity.HEAD,
         )
-        AiTask.MODEL_CREATE -> ImagePrompts.forModelCreate(sample, "", english)
         AiTask.MODEL_CLEANUP -> ImagePrompts.forModelCleanup(sample, "", english)
-        else -> ImagePrompts.forModelView(TryOnView.BACK, "", english)
+        else -> ImagePrompts.forModelCreate(sample, "", english)
     }
     return ImagePrompts.render(PromptTemplate(s.system, s.user), vars)
 }

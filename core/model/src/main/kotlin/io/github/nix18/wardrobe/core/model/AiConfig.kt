@@ -120,9 +120,7 @@ enum class AiTask(val label: String, val needsVision: Boolean, val generatesImag
     PARSE_QUERY("搜索理解", false),
     TRY_ON("AI 试穿", false, generatesImage = true),
     MODEL_CREATE("生成模特", false, generatesImage = true),
-    MODEL_CLEANUP("模特照片预处理", false, generatesImage = true),
-    MODEL_VIEWS("生成模特侧面/背面", false, generatesImage = true),
-    FACE_FIX("脸部修复", false, generatesImage = true),
+    MODEL_CLEANUP("照片生成模特", false, generatesImage = true),
 }
 
 /**
