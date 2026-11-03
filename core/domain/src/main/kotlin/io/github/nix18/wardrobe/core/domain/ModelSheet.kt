@@ -15,7 +15,9 @@ import kotlin.math.roundToInt
  * 1. 背景色取画面边缘的中位数；在缩小的副本上标出与背景色差异明显的像素（前景）；
  * 2. 统计每一列的前景像素数，在四等分线附近找没有前景的空隙作为切线（贯穿上下的细分隔线当作背景）；
  *    空隙不明显时，四等分线本身落在空白处也可以用；切线穿过人物时放弃；
- * 3. 全身的三个视角保持同样的缩放：取整列的全部高度，左右按边缘像素延伸补成 3:4，人物居中；
+ * 3. 全身的三个视角保持同样的缩放：取整列的全部高度，左右按边缘像素延伸补成 3:4，以人物外接框的中心为画面中心
+ *    （模型画的人常偏在列的一侧，按列居中时正面人物偏左约 5%，试穿图随底图一起偏）。延伸只从人物外接框外侧留一点边开始：
+ *    特写画得很宽时，浅灰 T 恤与背景太接近、不算前景，切线会落在 T 恤上，从列边缘延伸会把它拉成横条纹；
  *    头肩特写裁到人物范围（留边）后同样补成 3:4。
  */
 object ModelSheet {
@@ -40,11 +42,18 @@ object ModelSheet {
         val boxes = panels.map { cols -> bbox(mask, small.width, small.height, (cols.first / scale).toInt(), ((cols.last + 1) / scale).toInt()) ?: return null }
         if (boxes.drop(1).any { it.bottom - it.top < small.height * MIN_FIGURE_HEIGHT }) return null
         val bodies = panels.drop(1).zip(boxes.drop(1)).map { (cols, box) ->
-            // 列比 3:4 宽时以人物为中心取 3:4，窄时整列都取、左右延伸
+            // 列比 3:4 宽时以人物为中心取 3:4；窄时整列都取、左右延伸，延伸后人物在画面正中
             val w = sheet.height * 3 / 4
-            val center = ((box.left + box.right) / 2f * scale).roundToInt()
-            val x0 = if (cols.count() > w) (center - w / 2).coerceIn(cols.first, cols.last + 1 - w) else cols.first
-            padToPortrait(sheet, x0, if (cols.count() > w) x0 + w else cols.last + 1, 0, sheet.height)
+            val center = ((box.left + box.right) / 2f * scale).roundToInt().coerceIn(cols.first, cols.last + 1)
+            if (cols.count() > w) {
+                val x0 = (center - w / 2).coerceIn(cols.first, cols.last + 1 - w)
+                padToPortrait(sheet, x0, x0 + w, 0, sheet.height)
+            } else {
+                val margin = (sheet.height * BODY_MARGIN).roundToInt()
+                val x0 = max(cols.first, (box.left * scale).roundToInt() - margin)
+                val x1 = min(cols.last + 1, (box.right * scale).roundToInt() + margin)
+                padToPortrait(sheet, x0, x1, 0, sheet.height, center)
+            }
         }
         val head = headPanel(sheet, panels[0], boxes[0], small.height.toFloat() / sheet.height, scale)
         return Split(head, bodies[0], bodies[1], bodies[2], evenly)
@@ -211,14 +220,13 @@ object ModelSheet {
     }
 
     /**
-     * 原图 [x0, x1) × [y0, y1) 补成 3:4 竖图：宽度不够时左右按各行最外侧的像素延伸（背景的明暗渐变和地面阴影随之延续），
-     * 宽度超出时以中间为准裁掉两侧
+     * 原图 [x0, x1) × [y0, y1) 补成 3:4 竖图，原图的 [center] 列落在画面正中：宽度不够时左右按各行最外侧的像素延伸
+     * （背景的明暗渐变和地面阴影随之延续），超出画面的部分裁掉
      */
-    private fun padToPortrait(image: Image, x0: Int, x1: Int, y0: Int, y1: Int): Image {
+    private fun padToPortrait(image: Image, x0: Int, x1: Int, y0: Int, y1: Int, center: Int = (x0 + x1) / 2): Image {
         val h = y1 - y0
         val w = (h * 3 / 4).coerceAtLeast(1)
-        val src = x1 - x0
-        val offset = (w - src) / 2
+        val offset = w / 2 - (center - x0)
         val out = IntArray(w * h)
         for (y in 0 until h) {
             val row = (y0 + y) * image.width
@@ -291,4 +299,7 @@ object ModelSheet {
 
     /** 头肩特写四周留边（人物高度的比例） */
     private const val HEAD_MARGIN = 0.06f
+
+    /** 全身视角左右延伸前，在人物外接框外保留的背景宽度 / 设定图高度（人物边缘颜色接近背景的部分也留在里面） */
+    private const val BODY_MARGIN = 0.03f
 }
