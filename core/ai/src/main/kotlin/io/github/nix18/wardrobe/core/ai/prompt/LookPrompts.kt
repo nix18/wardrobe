@@ -23,49 +23,51 @@ import io.github.nix18.wardrobe.core.model.Retouch
  * - 不写“窗户”：写“像窗户照进来的光”时，模型会在背景上画出窗格的光影；
  * - 默认的“甜美写真”参照 SD / FLUX 社区讨喜的人像写真：正前上方的柔光（蝴蝶光）、高调低反差、轻微柔焦、暖调蜜桃粉，
  *   配瓷肌磨皮、两颊和鼻尖的腮红、卧蚕、纤长睫毛、带柔和光泽的渐变唇，表情是小幅度的浅笑；
- * - 色调和柔焦只写在人物身上，每种风格末尾都要求背景保持中性浅灰：写“暖调蜜桃粉的调色”“画面带柔焦”时，
- *   试穿会把整张图连背景一起调成粉色（v1.0.12 实测背景 R-G 从 +5 升到 +13～+21）。
+ * - 色调、柔焦和美颜只写在皮肤、脸和头发上，每种风格末尾都要求衣服保持真实颜色、背景保持中性浅灰：
+ *   写“暖调蜜桃粉的调色”“画面带柔焦”时，试穿会把整张图连背景一起调成粉色（v1.0.12 实测背景 R-G 从 +5 升到 +13～+21）；
+ *   写成“人物”的色调时，衣服也跟着偏紫、黑色发灰（浅蓝衬衫色相 220° → 226°～229°，牛仔裤 225° → 233°～237°）。
  */
 object LookPrompts {
 
-    /** 光线与色调（按画面风格），放在提示词靠前的位置；末尾都要求背景保持中性浅灰，色调与柔焦只作用在人物身上 */
-    fun lighting(style: PhotoStyle, english: Boolean): String = styleLighting(style, english) + if (english) " $EN_BACKDROP" else ZH_BACKDROP
+    /** 光线与色调（按画面风格），放在提示词靠前的位置；末尾都要求色调、柔焦与美颜只作用在皮肤、脸和头发上 */
+    fun lighting(style: PhotoStyle, english: Boolean): String = styleLighting(style, english) + if (english) " $EN_SCOPE" else ZH_SCOPE
 
-    private const val EN_BACKDROP = "The colour tone and softening apply to the person only: the backdrop stays a plain, evenly lit, " +
-        "neutral light grey with no colour cast, no haze and no soft focus."
-    private const val ZH_BACKDROP = "色调和柔化只作用在人物身上：背景保持均匀受光的中性浅灰色，没有任何偏色，也不加朦胧感和柔焦。"
+    private const val EN_SCOPE = "The colour tone, softening and retouching apply only to the skin, face and hair. " +
+        "The clothing keeps its true colours, brightness and fabric texture (exactly as in any garment references) with no tint, haze or soft focus, " +
+        "and the backdrop stays a plain, evenly lit, neutral light grey with no colour cast, no haze and no soft focus."
+    private const val ZH_SCOPE = "色调、柔化和美颜只作用在皮肤、脸和头发上：衣服保持真实的颜色、明暗和面料质感（与衣物参考图一致），" +
+        "不偏色，也不加朦胧感和柔焦；背景保持均匀受光的中性浅灰色，没有任何偏色，也不加朦胧感和柔焦。"
 
     private fun styleLighting(style: PhotoStyle, english: Boolean): String = if (english) {
         when (style) {
             PhotoStyle.DREAMY -> "Lighting: soft, dreamy beauty-portrait lighting. A large diffused light from the front and slightly above (butterfly light) " +
-                "with soft fill from below; high-key and low contrast. The person is rendered with a gentle soft focus and warm peach-pink skin tones; " +
-                "the face is evenly bright with only light, soft shading under the cheekbones and jaw; large, clear catchlights in the eyes."
+                "with soft fill from below. The face is bright and low in contrast, with a gentle soft focus, warm peach-pink skin tones " +
+                "and only light, soft shading under the cheekbones and jaw; large, clear catchlights in the eyes."
             PhotoStyle.CATALOG -> "Lighting: soft studio portrait lighting. A large softbox key light from the front-left at about 45°, slightly above eye level, " +
                 "soft fill from the right and a gentle hair light. The face is bright with soft, natural modelling: gentle shadows under the cheekbones, " +
                 "beside the nose and under the jaw give it depth, and highlights on the skin stay small and diffused. " +
                 "Clear catchlights in both eyes; clean, true-to-life colours."
             PhotoStyle.EDITORIAL -> "Lighting: fashion editorial lighting. A soft key light from the side at about 60°, a little higher than the face, " +
                 "with deeper but soft shadows that sculpt the cheekbones and jawline, a subtle rim light separating the hair from the background, " +
-                "clear catchlights in the eyes, rich contrast and refined, slightly cool tones on the person."
+                "clear catchlights in the eyes, rich contrast and refined, slightly cool skin tones."
             PhotoStyle.FRESH -> "Lighting: bright, airy, diffused daylight from the side. Soft, low-contrast shading with lifted shadows that still " +
-                "show the shape of the face, catchlights in the eyes; the person in gentle pastel colours with clean whites, slightly desaturated, " +
-                "with a soft film-like finish."
+                "show the shape of the face, catchlights in the eyes; clear, soft skin tones with a gentle film-like finish."
             PhotoStyle.KOREAN -> "Lighting: soft beauty lighting. A key light above and in front of the face with a reflector below (clamshell), " +
                 "soft, diffused highlights on the upper cheekbones, gentle shading along the jaw, catchlights in the eyes, " +
-                "and a light soft focus with warm pink-peach skin tones on the person."
+                "and a light soft focus with warm pink-peach tones on the skin."
         }
     } else {
         when (style) {
-            PhotoStyle.DREAMY -> "光线：柔和梦幻的美颜写真光。正前上方的大面积柔光（蝴蝶光），下方柔和补光；画面明亮、反差低；人物带一点柔焦感，" +
-                "肤色偏暖的蜜桃粉；脸部整体明亮，颧骨下方和下颌只有很轻的柔和阴影；眼睛里有明亮清晰的大眼神光。"
+            PhotoStyle.DREAMY -> "光线：柔和梦幻的美颜写真光。正前上方的大面积柔光（蝴蝶光），下方柔和补光；脸部明亮、反差低，带一点柔焦感，" +
+                "肤色偏暖的蜜桃粉，颧骨下方和下颌只有很轻的柔和阴影；眼睛里有明亮清晰的大眼神光。"
             PhotoStyle.CATALOG -> "光线：柔和的影棚人像光。大面积柔光箱作主光，从镜头左前方约 45°、略高于眼睛处照射，右侧有柔和补光，并有轻微的发丝光；" +
                 "脸部明亮，有柔和自然的立体感：颧骨下方、鼻梁侧面和下颌下方有轻柔的阴影，皮肤上的高光小而柔和；双眼有清晰的眼神光；色彩干净真实。"
             PhotoStyle.EDITORIAL -> "光线：时尚杂志的人像光。柔和的主光从侧面约 60°、略高于脸部照射，阴影更深但边缘柔和，勾勒出颧骨和下颌线，" +
-                "轻微的轮廓光把头发和背景分开；眼睛有清晰的眼神光；反差丰富，人物的色调精致、略偏冷。"
+                "轻微的轮廓光把头发和背景分开；眼睛有清晰的眼神光；反差丰富，肤色精致、略偏冷。"
             PhotoStyle.FRESH -> "光线：明亮通透的侧面自然散射光。明暗柔和、反差较低，暗部提亮但仍看得出脸的起伏；眼睛有眼神光；" +
-                "人物色调清淡柔和、白色干净，饱和度略低，带一点胶片的柔和质感。"
+                "肤色清透柔和，带一点胶片的柔和质感。"
             PhotoStyle.KOREAN -> "光线：柔和的美妆人像光。主光在脸的前上方，下方有反光板补光（蚌壳光），颧骨上方有柔和弥散的高光，" +
-                "下颌线有柔和的阴影；眼睛有眼神光；人物带一点柔焦感，肤色粉嫩、偏暖。"
+                "下颌线有柔和的阴影；眼睛有眼神光；皮肤带一点柔焦感，肤色粉嫩、偏暖。"
         }
     }
 

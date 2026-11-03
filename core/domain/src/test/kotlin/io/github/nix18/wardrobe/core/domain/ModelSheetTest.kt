@@ -21,10 +21,33 @@ class ModelSheetTest {
             assertEquals(H, view.height, "全身视角保持设定图的高度（同一缩放）")
             assertEquals(H * 3 / 4, view.width)
             assertEquals(1, figures(view), "每张全身图里正好一个人")
-            assertTrue(centerOfFigure(view) in view.width * 0.35f..view.width * 0.65f, "人物居中")
+            assertTrue(centerOfFigure(view) in view.width * 0.48f..view.width * 0.52f, "人物居中")
         }
         assertEquals(1, figures(split.head))
         assertEquals(split.head.width * 4, split.head.height * 3, "头肩特写也是 3:4")
+    }
+
+    /** 模型画的人常偏在列的一侧（真机：正面人物偏左约 5%）：补成 3:4 时以人物为中心，不以列为中心 */
+    @Test
+    fun centersEachFigureEvenWhenItSitsOffCentreInItsColumn() {
+        // 正面人物在列 [390, 800) 里偏左 75px
+        val split = assertNotNull(ModelSheet.split(sheet(centers = listOf(200, 520, 1080, 1400))))
+        for (view in listOf(split.front, split.side, split.back)) {
+            assertEquals(H * 3 / 4, view.width)
+            assertEquals(1, figures(view))
+            assertTrue(kotlin.math.abs(centerOfFigure(view) - view.width / 2f) <= view.width * 0.02f, "人物居中：${centerOfFigure(view)} / ${view.width}")
+        }
+    }
+
+    /**
+     * 特写画得很宽、浅灰 T 恤与背景太接近（不算前景）时，切线落在 T 恤上（gpt-image-2.5 实测）：
+     * 正面图从列边缘延伸会把 T 恤拉成横条纹，只能从人物外接框外侧留边处开始延伸
+     */
+    @Test
+    fun doesNotStretchAFaintNeighbourAtTheColumnEdge() {
+        val split = assertNotNull(ModelSheet.split(sheet(centers = listOf(200, 600, 1000, 1400), faintShoulders = true)))
+        assertFalse(split.front.pixels.any { it == FAINT }, "正面图里没有特写的 T 恤")
+        assertEquals(1, figures(split.front))
     }
 
     @Test
@@ -112,6 +135,7 @@ class ModelSheetTest {
         strayStrands: Boolean = false,
         arms: Pair<Int, Int>? = null,
         wideHead: Boolean = false,
+        faintShoulders: Boolean = false,
     ): Image {
         val px = IntArray(W * H) { k ->
             val y = k / W
@@ -132,6 +156,8 @@ class ModelSheetTest {
         val trousers = rgb(30, 30, 36)
         centers.forEachIndexed { i, cx ->
             if (i == 0 && centers.size == ModelSheet.PANELS) {
+                // 和背景很接近的浅灰 T 恤，一直延伸到正面人物旁边
+                if (faintShoulders) fill(0, 520, cx + 280, H, FAINT)
                 // 头肩特写
                 if (wideHead) {
                     // 肩膀顶到画面左边缘、一直到底，衣服带横向渐变
@@ -190,5 +216,8 @@ class ModelSheetTest {
     private companion object {
         const val W = 1600
         const val H = 800
+
+        /** 与背景只差十几的浅灰（低于前景阈值），背景各行都不是这个颜色 */
+        val FAINT = (0xFF shl 24) or (183 shl 16) or (184 shl 8) or 190
     }
 }

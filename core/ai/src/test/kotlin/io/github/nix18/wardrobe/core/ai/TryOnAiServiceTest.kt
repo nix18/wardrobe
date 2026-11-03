@@ -476,17 +476,20 @@ class TryOnAiServiceTest {
     }
 
     /**
-     * 色调和柔焦只作用在人物身上，背景保持中性浅灰：写成整张图的调色、柔焦时，试穿会把背景一起调成粉色（v1.0.12 真机实测）
+     * 色调、柔焦和美颜只作用在皮肤、脸和头发上，衣服保持真实颜色，背景保持中性浅灰：
+     * 写成整张图的调色、柔焦时，试穿会把背景一起调成粉色；写成人物的色调时，衣服跟着偏紫（v1.0.12 实测）
      */
     @Test
-    fun colourToneAndSofteningStayOnThePerson() {
+    fun colourToneAndSofteningStayOnTheSkin() {
         for (style in PhotoStyle.entries) {
             val en = LookPrompts.lighting(style, english = true)
             val zh = LookPrompts.lighting(style, english = false)
+            assertTrue(en.contains("apply only to the skin, face and hair. The clothing keeps its true colours"), "$style en")
             assertTrue(en.endsWith("the backdrop stays a plain, evenly lit, neutral light grey with no colour cast, no haze and no soft focus."), "$style en")
+            assertTrue(zh.contains("只作用在皮肤、脸和头发上：衣服保持真实的颜色"), "$style zh")
             assertTrue(zh.endsWith("背景保持均匀受光的中性浅灰色，没有任何偏色，也不加朦胧感和柔焦。"), "$style zh")
-            listOf("colour grading", "haze and warm").forEach { assertFalse(en.contains(it), "$style: $it") }
-            listOf("画面带一点柔焦", "色调偏暖", "色调粉嫩").forEach { assertFalse(zh.contains(it), "$style: $it") }
+            listOf("colour grading", "haze and warm", "on the person", "the person in").forEach { assertFalse(en.contains(it), "$style: $it") }
+            listOf("画面带一点柔焦", "色调偏暖", "色调粉嫩", "人物带", "人物的色调", "人物色调", "画面明亮").forEach { assertFalse(zh.contains(it), "$style: $it") }
         }
         val zh = ImagePrompts.template(ModelFamily.DOUBAO, AiTask.TRY_ON).user
         val en = ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON).user
@@ -494,6 +497,8 @@ class TryOnAiServiceTest {
         assertTrue(en.contains("render the person with this lighting."))
         assertTrue(zh.contains("背景（包括颜色和明暗）与画面构图保持图1的样子，不要给背景调色"))
         assertTrue(en.contains("keep the background (including its colour and brightness) and the framing of Image 1 unchanged; do not recolour the background."))
+        assertTrue(zh.contains("颜色（不随光线和画面风格偏色）"))
+        assertTrue(en.contains("colour (with no colour cast from the lighting or photo style)"))
     }
 
     @Test
