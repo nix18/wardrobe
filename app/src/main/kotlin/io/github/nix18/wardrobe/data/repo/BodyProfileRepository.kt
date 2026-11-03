@@ -44,6 +44,7 @@ class BodyProfileRepository @Inject constructor(
             frontImage = existing?.frontImage ?: profile.frontImage,
             sideImage = existing?.sideImage ?: profile.sideImage,
             backImage = existing?.backImage ?: profile.backImage,
+            headImage = existing?.headImage ?: profile.headImage,
             createdAt = if (profile.createdAt == 0L) now else profile.createdAt,
             updatedAt = now,
         )

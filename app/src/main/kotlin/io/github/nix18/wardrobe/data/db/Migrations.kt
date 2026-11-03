@@ -60,5 +60,17 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    /**
+     * 6 → 7：模特由一张设定图切出四张图。新增头肩特写与默认外观（妆容、美颜、表情、画面风格，JSON，空对象为默认值）；
+     * 不再有“生成模特其他视角”“脸部修复”两个任务，删掉它们的自定义提示词（Room 读到不认识的枚举名会直接抛异常）
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE body_profiles ADD COLUMN headImage TEXT")
+            db.execSQL("ALTER TABLE body_profiles ADD COLUMN look TEXT NOT NULL DEFAULT '{}'")
+            db.execSQL("DELETE FROM prompt_overrides WHERE task IN ('MODEL_VIEWS', 'FACE_FIX')")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

@@ -44,7 +44,7 @@ class PoseDetector @Inject constructor(private val imageStore: ImageStore) {
 
     /**
      * 检测 [bitmap] 中的人体关键点（像素坐标），按 BlazePose 下标排列（长度 33），没有检测到的为 null。
-     * 也用于在生成的图片中定位头部（脸部修复）。
+     * 也用于判断模特设定图中侧面人物的朝向。
      */
     suspend fun landmarks(bitmap: Bitmap): List<PoseFitter.Landmark?> = withContext(Dispatchers.Default) {
         val options = AccuratePoseDetectorOptions.Builder()

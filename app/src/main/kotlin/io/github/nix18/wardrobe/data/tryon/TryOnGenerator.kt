@@ -2,7 +2,6 @@ package io.github.nix18.wardrobe.data.tryon
 
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.ImagePayload
-import io.github.nix18.wardrobe.core.ai.image.GeneratedImage
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.domain.PoseViews
@@ -10,6 +9,7 @@ import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.Ids
+import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TagDimension
@@ -58,6 +58,8 @@ data class TryOnJob(
     val poseId: String? = null,
     /** 列表中显示的名称（所选衣物） */
     val title: String = "",
+    /** 这次试穿对模特外观（妆容、表情等）的临时调整；重试时沿用 */
+    val look: LookOverride = LookOverride(),
     /** 还在排队、没有开始 */
     val queued: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
@@ -66,14 +68,13 @@ data class TryOnJob(
 /**
  * AI 试穿：把模特底图与衣物照片交给图像模型，生成正面、侧面、背面三张试穿图并保存为搭配。
  *
- * 生成顺序：先生成正面；侧面与背面并行生成，并把正面结果作为额外参考图，让三张图中的衣物细节保持一致。
- * 侧面的图1 是生成结果或由正面生成的模特侧面形象时，参考图放得下就附带模特最初的正面形象，脸以它为准。
- * 模特缺少某个视角的底图时，用正面底图并在提示词中要求模型转身。
- * 参考图数量超过模型上限时，把多出来的衣物拼成一张图。
+ * 每个视角调用一次、互不依赖，并行生成：图1 是模特该视角的形象（缺少该视角时用正面，并在提示词中要求转身），
+ * 之后依次是动作骨骼（选择了动作时）、衣物，最后是模特的头肩特写（长相参考，背面看不到脸不附带）。
+ * 模特形象出自同一张设定图，所以各视角的人物与基础衣着一致；每张试穿图都只比模特形象多一代生成，
+ * 不再由正面结果转出侧面、背面，也不再在生成后重画脸。
+ * 参考图数量超过模型上限时按“底图 > 衣物 > 骨骼 > 特写”取舍：骨骼放不下只发送文字说明，衣物放不下就拼成一张图，
+ * 特写只在还有空位时附带（衣物不会为了它而拼图）。
  * 任务通过 [ImageTaskRunner] 与模特形象生成共用一个队列，依次执行；可以随时提交新任务、取消排队中的任务。
- * 选择了动作时，正面把动作骨骼图作为第 2 张参考图；侧面与背面以正面结果为图1（人物、衣物、动作都以它为准）只转换视角，
- * 并附带由带深度的骨骼推算出的该视角骨骼——不能在模特的侧面/背面站姿底图上换装，否则编辑模型会沿用底图的站姿。
- * 没有动作时正面结果裁掉头部、只作为衣物细节参考；正面、侧面保存后匀化脸部肤色，开启脸部修复时先以模特形象为准重画脸部（见 [FaceRepairer]）。
  */
 @Singleton
 class TryOnGenerator @Inject constructor(
@@ -86,7 +87,6 @@ class TryOnGenerator @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val poses: PoseRepository,
     private val runner: ImageTaskRunner,
-    private val faces: FaceRepairer,
 ) {
     /** 排队中、进行中与失败的任务（按提交顺序）；全部成功的任务完成后移出列表 */
     private val _jobs = MutableStateFlow<List<TryOnJob>>(emptyList())
@@ -109,6 +109,7 @@ class TryOnGenerator @Inject constructor(
         note: String,
         poseId: String? = null,
         title: String = "",
+        look: LookOverride = LookOverride(),
     ): String? {
         if (garmentIds.isEmpty() || views.isEmpty()) return null
         val job = TryOnJob(
@@ -119,6 +120,7 @@ class TryOnGenerator @Inject constructor(
             note = note.trim(),
             poseId = poseId,
             title = title,
+            look = look,
         )
         _jobs.update { it + job }
         launch(job, views)
@@ -141,7 +143,7 @@ class TryOnGenerator @Inject constructor(
         running[job.id] = scope.launch {
             try {
                 runner.run(job.id, onStart = { update(job.id) { it.copy(queued = false) } }) {
-                    run(job.id, job.modelId, job.garmentIds, views, job.note, job.outfitId, job.poseId)
+                    run(job, views)
                 }
                 // 全部成功：移出任务列表（成功的任务不保留），留给试穿页显示结果
                 val finished = _jobs.value.firstOrNull { it.id == job.id }
@@ -178,38 +180,30 @@ class TryOnGenerator @Inject constructor(
     private fun update(jobId: String, transform: (TryOnJob) -> TryOnJob) =
         _jobs.update { list -> list.map { if (it.id == jobId) transform(it) else it } }
 
-    /** @param existingOutfitId 重试时写入的已有试穿记录 */
-    private suspend fun run(
-        jobId: String,
-        modelId: String,
-        garmentIds: List<String>,
-        views: Set<TryOnView>,
-        note: String,
-        existingOutfitId: String?,
-        poseId: String?,
-    ) {
+    /** [job] 的 outfitId 不为空时（重试）写入已有的试穿记录 */
+    private suspend fun run(job: TryOnJob, views: Set<TryOnView>) {
         val provider = ai.providerFor(AiTask.TRY_ON)
         val service = ai.tryOnService()
-        val model = bodies.get(modelId) ?: throw IllegalStateException("模特不存在")
+        val model = bodies.get(job.modelId) ?: throw IllegalStateException("模特不存在")
         val frontBase = model.frontImage?.takeIf { imageStore.exists(it) }
             ?: throw IllegalStateException("“${model.name}”还没有形象图，请先在模特页生成")
 
         val snapshot = taxonomy.current()
         // garmentIds 已按由内到外的顺序排列；同一位置叠穿多件时标上层次
-        val items = numberLayers(garments.getMany(garmentIds).mapNotNull { it.toTryOnItem(snapshot) })
+        val items = numberLayers(garments.getMany(job.garmentIds).mapNotNull { it.toTryOnItem(snapshot) })
         if (items.isEmpty()) throw IllegalStateException("所选衣物没有照片，无法试穿")
 
         val limit = TryOnAiService.maxInputImages(provider)
         if (limit < 2) throw IllegalStateException("“${provider.model}”只支持一张参考图，无法用于试穿，请换用支持多图参考的模型")
-        // 衣物参考图：只附带底图时可用 limit-1 张；再附带一张（正面结果或动作骨骼）时可用 limit-2 张
-        val oneExtra = limit - 2 >= 1
+        // 衣物参考图：只附带底图时可用 limit-1 张；再附带骨骼时可用 limit-2 张（至少要留一张给衣物）
+        val skeletonFits = limit - 2 >= 1
         val refsAlone = references(items, limit - 1)
-        val refsWithExtra = if (oneExtra) references(items, limit - 2) else refsAlone
-        // 动作：各视角的骨骼图（侧面、背面需要骨骼带深度才能推算）；参考图放不下时只发送文字说明
-        val pose = poses.guide(poseId)
-        val skeletons: Map<TryOnView, ImagePayload> = if (pose != null && oneExtra) {
+        val refsWithSkeleton = if (skeletonFits) references(items, limit - 2) else refsAlone
+        // 动作：各视角的骨骼图（侧面、背面需要骨骼带深度才能推算，否则退回正面骨骼）；放不下时只发送文字说明
+        val pose = poses.guide(job.poseId)
+        val skeletons: Map<TryOnView, ImagePayload> = if (pose != null && skeletonFits) {
             withContext(Dispatchers.Default) {
-                // 三个视角都准备好：只重试侧面/背面且骨骼没有深度时，要退回正面骨骼
+                // 三个视角都准备好：没有深度推算不出侧面、背面时要退回正面骨骼
                 TryOnView.entries.mapNotNull { view ->
                     PoseViews.project(pose.skeleton, view)?.let { view to PoseRenderer.renderForAi(it, PoseViews.farJoints(view)) }
                 }.toMap()
@@ -217,111 +211,48 @@ class TryOnGenerator @Inject constructor(
         } else {
             emptyMap()
         }
-        fun poseInput(skeleton: ImagePayload?, skeletonView: TryOnView) =
-            pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) }
+        val look = model.look.with(job.look)
+        val lookInput = TryOnAiService.LookInput(look, model.gender, changed = look != model.look)
+        // 长相参考：设定图切出的头肩特写；旧模特没有特写时，底图不是正面形象的视角附带正面形象
+        val head = model.headImage?.takeIf { imageStore.exists(it) }
+        val headPayload = head?.let { imageStore.readForAi(it, HEAD_SIDE) }
+        val frontPayload = if (head == null && views.any { it != TryOnView.FRONT }) imageStore.readForAi(frontBase, BASE_SIDE) else null
 
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
-        val saver = OutfitSaver(jobId, modelId, garmentIds, outfitName, note, generatedBy, existingOutfitId, pose?.id)
-        val repairFaces = faces.enabled()
-        // 试穿帽子、配饰时头部本身要变（帽檐、眼镜），不能把模特形象的脸原样贴回
-        val keepHead = items.any { it.info.slot == TryOnSlot.HAT || it.info.slot == TryOnSlot.ACCESSORY }
-
-        /**
-         * 保存一个视角并写入试穿记录；再处理脸部（换成模特同一视角形象里的脸，对不上时按设置重画并匀化肤色）后替换
-         * （被替换的原图由 [OutfitRepository] 删除），返回最终的图片
-         */
-        suspend fun save(view: TryOnView, image: GeneratedImage): String {
-            val file = imageStore.saveGenerated(image.bytes)
-            saver.attach(view, file)
-            val portrait = model.image(view).takeUnless { keepHead }
-            val fixed = faces.process(file, view, reference = frontBase, repair = repairFaces, portrait = portrait) ?: return file
-            saver.attach(view, fixed)
-            return fixed
-        }
-
-        // 只重试侧面/背面时，用已生成的正面作为参考
-        var frontFile: String? = existingOutfitId
-            ?.takeIf { TryOnView.FRONT !in views }
-            ?.let { outfits.get(it)?.frontImage }
-            ?.takeIf { imageStore.exists(it) }
-        if (TryOnView.FRONT in views) {
-            val ok = step(jobId, TryOnView.FRONT) {
-                val base = imageStore.readForAi(frontBase, BASE_SIDE)
-                val skeleton = skeletons[TryOnView.FRONT]
-                val image = service.tryOn(
-                    config = provider,
-                    view = TryOnView.FRONT,
-                    base = base,
-                    baseView = TryOnView.FRONT,
-                    garments = if (skeleton != null) refsWithExtra else refsAlone,
-                    note = note,
-                    pose = poseInput(skeleton, TryOnView.FRONT),
-                )
-                frontFile = save(TryOnView.FRONT, image)
-            }
-            if (!ok) {
-                skipRemaining(jobId, "正面生成失败，已跳过")
-                return
-            }
-        }
-        val others = views - TryOnView.FRONT
-        if (others.isEmpty()) return
-
-        // 尽量缩短“生成结果再拿去生成”的链路，减少多轮编辑累积的伪影：
-        // - 有动作：正面结果整张作为图1（人物、衣物、动作都以它为准；它的脸已换回模特形象的脸，不是多轮生成的脸）；
-        // - 没有动作：正面结果只作为衣物细节参考，裁掉头部，脸只从模特形象来（试穿帽子、配饰时保留头部）；
-        // - 侧面的图1 是生成结果或由正面生成的模特侧面形象时，参考图放得下就附带模特最初的正面形象，脸、发型、肤色以它为准。
-        val front = frontFile
-        val frontResult = if (pose != null && front != null) imageStore.readForAi(front, BASE_SIDE) else null
-        val headCrop = if (pose == null && front != null && oneExtra && !keepHead) faces.belowHead(front) else null
-        val detailReference = if (pose == null && front != null && oneExtra) imageStore.readForAi(front, BASE_SIDE, headCrop) else null
-        val identity = if (TryOnView.SIDE in others) imageStore.readForAi(frontBase, BASE_SIDE) else null
+        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, outfitName, job.note, generatedBy, job.outfitId, pose?.id)
 
         coroutineScope {
-            others.sorted().map { view ->
+            views.sorted().map { view ->
                 async {
-                    step(jobId, view) {
-                        val image = if (frontResult != null) {
-                            // 有动作：以穿好衣物、摆好动作的正面结果为图1只转换视角，附带该视角的骨骼
-                            val skeleton = skeletons[view]
-                            val garments = if (skeleton != null) refsWithExtra else refsAlone
-                            val used = 1 + (if (skeleton != null) 1 else 0) + garments.size
-                            service.tryOn(
-                                config = provider,
-                                view = view,
-                                base = frontResult,
-                                baseView = TryOnView.FRONT,
-                                garments = garments,
-                                note = note,
-                                pose = poseInput(skeleton, view),
-                                baseIsResult = true,
-                                identity = identity?.takeIf { view == TryOnView.SIDE && used < limit },
-                            )
-                        } else {
-                            val own = model.image(view)?.takeIf { imageStore.exists(it) }
-                            val base = imageStore.readForAi(own ?: frontBase, BASE_SIDE)
-                            // 有动作但没有正面结果（只生成侧面/背面）：附带该视角的骨骼，没有深度时退回正面骨骼
-                            val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
-                            val skeleton = if (pose != null) skeletons[skeletonView] else null
-                            val reference = detailReference.takeIf { skeleton == null }
-                            val garments = if (reference != null || skeleton != null) refsWithExtra else refsAlone
-                            val used = 1 + (if (skeleton != null) 1 else 0) + (if (reference != null) 1 else 0) + garments.size
-                            service.tryOn(
-                                config = provider,
-                                view = view,
-                                base = base,
-                                baseView = if (own != null) view else TryOnView.FRONT,
-                                garments = garments,
-                                reference = reference,
-                                note = note,
-                                pose = poseInput(skeleton, skeletonView),
-                                referenceHeadless = headCrop != null,
-                                // 底图就是模特最初的正面形象时不重复附带
-                                identity = identity?.takeIf { view == TryOnView.SIDE && own != null && used < limit },
-                            )
+                    step(job.id, view) {
+                        val own = model.image(view)?.takeIf { imageStore.exists(it) }
+                        val baseView = if (own != null) view else TryOnView.FRONT
+                        val base = if (own == null && frontPayload != null) frontPayload else imageStore.readForAi(own ?: frontBase, BASE_SIDE)
+                        val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
+                        val skeleton = skeletons[skeletonView]
+                        val refs = if (skeleton != null) refsWithSkeleton else refsAlone
+                        val used = 1 + (if (skeleton != null) 1 else 0) + refs.size
+                        val identity = when {
+                            view == TryOnView.BACK || used >= limit -> null
+                            headPayload != null -> TryOnAiService.IdentityInput(headPayload, ImagePrompts.Identity.HEAD)
+                            // 底图就是正面形象时不重复附带
+                            frontPayload != null && own != null && view != TryOnView.FRONT ->
+                                TryOnAiService.IdentityInput(frontPayload, ImagePrompts.Identity.FRONT)
+                            else -> null
                         }
-                        save(view, image)
+                        val image = service.tryOn(
+                            config = provider,
+                            view = view,
+                            base = base,
+                            baseView = baseView,
+                            garments = refs,
+                            note = job.note,
+                            pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) },
+                            look = lookInput,
+                            identity = identity,
+                        )
+                        saver.attach(view, imageStore.saveGenerated(image.bytes))
                     }
                 }
             }.awaitAll()
@@ -431,5 +362,8 @@ class TryOnGenerator @Inject constructor(
         const val TAG = "TryOnGenerator"
         const val BASE_SIDE = 1536
         const val GARMENT_SIDE = 1024
+
+        /** 头肩特写的最长边：脸占画面大部分，1024 足够看清五官 */
+        const val HEAD_SIDE = 1024
     }
 }

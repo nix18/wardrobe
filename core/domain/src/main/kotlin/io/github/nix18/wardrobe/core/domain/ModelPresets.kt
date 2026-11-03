@@ -19,7 +19,7 @@ object ModelPresets {
     )
 
     val all: List<Preset> = listOf(
-        Preset("female-fresh", "清爽女生 160", BodyGender.FEMALE, 160f, 50f, "22 岁左右的东亚女性，黑色及肩直发，五官清秀，自然淡妆"),
+        Preset("female-fresh", "清爽女生 160", BodyGender.FEMALE, 160f, 50f, "22 岁左右的东亚女性，黑色及肩直发，五官清秀"),
         Preset("female-tall", "高挑女生 170", BodyGender.FEMALE, 170f, 55f, "26 岁左右的东亚女性，黑色长发扎成低马尾，气质干练"),
         Preset("female-curvy", "丰满女生 162", BodyGender.FEMALE, 162f, 66f, "28 岁左右的东亚女性，栗色中长卷发，面容亲和"),
         Preset("male-standard", "标准男生 175", BodyGender.MALE, 175f, 68f, "25 岁左右的东亚男性，黑色短发，五官干净"),

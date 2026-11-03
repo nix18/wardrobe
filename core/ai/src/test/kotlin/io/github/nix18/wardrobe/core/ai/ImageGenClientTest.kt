@@ -116,7 +116,34 @@ class ImageGenClientTest {
         val text = recorded.body!!.utf8()
         assertEquals(2, Regex("name=\"image\\[]\"").findAll(text).count())
         assertTrue(text.contains("name=\"quality\""))
-        assertTrue(text.contains(ImageAspect.PORTRAIT.openAiSize))
+        assertTrue(text.contains("1024x1536"))
+    }
+
+    /** 画布按模型选：gpt-image-2、Seedream 4 起支持任意尺寸，尽量大一些（脸上分到的像素更多） */
+    @Test
+    fun sizesFollowTheModel() = runTest {
+        suspend fun sizeOf(format: ApiFormat, model: String, aspect: ImageAspect): String {
+            server.enqueue(json("""{"data":[{"b64_json":"$pngBase64"}]}"""))
+            ImageGenClient(config(format, model = model), http).generate(ImageGenRequest("模特", aspect = aspect))
+            return server.takeRequest().json()["size"]!!.jsonPrimitive.content
+        }
+        assertEquals("1536x2048", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-2.5", ImageAspect.PORTRAIT))
+        assertEquals("3072x1536", sizeOf(ApiFormat.OPENAI_IMAGES, "openai/gpt-image-2", ImageAspect.SHEET))
+        assertEquals("1024x1536", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-1", ImageAspect.PORTRAIT))
+        assertEquals("1536x1024", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-1.5", ImageAspect.SHEET))
+        assertEquals("1728x2304", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-4-0-250828", ImageAspect.PORTRAIT))
+        assertEquals("2944x1472", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-5-0-pro", ImageAspect.SHEET))
+        assertEquals("2K", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-3-0-t2i", ImageAspect.PORTRAIT))
+    }
+
+    @Test
+    fun gemini3AsksForA2kSheet() = runTest {
+        server.enqueue(json("""{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"$pngBase64"}}]}}]}"""))
+        ImageGenClient(config(ApiFormat.GEMINI_IMAGE, base = server.url("/").toString(), model = "gemini-3-pro-image-preview"), http)
+            .generate(ImageGenRequest("模特", aspect = ImageAspect.SHEET))
+        val image = server.takeRequest().json()["generationConfig"]!!.jsonObject["imageConfig"]!!.jsonObject
+        assertEquals("16:9", image["aspectRatio"]!!.jsonPrimitive.content)
+        assertEquals("2K", image["imageSize"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -158,6 +185,8 @@ class ImageGenClientTest {
         assertEquals("image/jpeg", parts[1].jsonObject["inlineData"]!!.jsonObject["mimeType"]!!.jsonPrimitive.content)
         val config = body["generationConfig"]!!.jsonObject
         assertEquals("3:4", config["imageConfig"]!!.jsonObject["aspectRatio"]!!.jsonPrimitive.content)
+        // 2.x 模型不认识 imageSize，不传
+        assertNull(config["imageConfig"]!!.jsonObject["imageSize"])
     }
 
     @Test

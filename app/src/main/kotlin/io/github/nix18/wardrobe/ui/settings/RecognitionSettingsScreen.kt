@@ -219,7 +219,6 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
 
             val defaultLabel = stringResource(R.string.recog_use_default)
             val firstImageLabel = stringResource(R.string.recog_use_first_image)
-            val sameAsTryOnLabel = stringResource(R.string.recog_same_as_tryon)
             val imageSuffix = stringResource(R.string.recog_needs_image_provider)
             val visionSuffix = stringResource(R.string.recog_needs_vision)
             FormCard(title = stringResource(R.string.recog_section_routing), footer = stringResource(R.string.recog_routing_desc)) {
@@ -236,11 +235,7 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
                         options = listOf<String?>(null) + candidates.map { it.id },
                         optionLabel = { id ->
                             id?.let { pid -> candidates.firstOrNull { it.id == pid }?.name }
-                                ?: when {
-                                    task == AiTask.FACE_FIX -> sameAsTryOnLabel
-                                    task.generatesImage -> firstImageLabel
-                                    else -> defaultLabel
-                                }
+                                ?: if (task.generatesImage) firstImageLabel else defaultLabel
                         },
                         onSelect = { viewModel.setTaskProvider(task, it) },
                         modifier = Modifier.fillMaxWidth(),

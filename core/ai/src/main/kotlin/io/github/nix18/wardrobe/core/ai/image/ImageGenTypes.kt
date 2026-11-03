@@ -12,11 +12,13 @@ class ImageGenRequest(
     val aspect: ImageAspect = ImageAspect.PORTRAIT,
 )
 
-/** 期望的画面比例，各接口按自身支持的写法换算（不支持指定尺寸的接口靠提示词描述） */
-enum class ImageAspect(val ratio: String, val openAiSize: String, val dashScopeSize: String) {
-    /** 竖版全身照 */
-    PORTRAIT("3:4", "1024x1536", "1104*1472"),
-    SQUARE("1:1", "1024x1024", "1328*1328"),
+/** 期望的画面形状，各接口的具体尺寸见 [ImageSizes]（不支持指定尺寸的接口靠提示词描述） */
+enum class ImageAspect {
+    /** 竖版全身照（3:4） */
+    PORTRAIT,
+    SQUARE,
+    /** 横版模特设定图：四个视角并排（约 2:1） */
+    SHEET,
 }
 
 class GeneratedImage(val bytes: ByteArray, val mimeType: String) {

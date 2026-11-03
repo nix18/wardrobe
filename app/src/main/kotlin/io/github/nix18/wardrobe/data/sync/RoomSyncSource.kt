@@ -101,7 +101,11 @@ class RoomSyncSource @Inject constructor(
         val byType = records.groupBy { it.type }
         val taxonomyItems = byType[TYPE_TAXONOMY].decodeAll(TaxonomyItem.serializer())
         val images = byType[TYPE_IMAGE].decodeAll(GarmentImage.serializer())
-        val bodies = byType[TYPE_BODY].decodeAll(BodyProfile.serializer())
+        // 新版本总会写出 look；没有这个键的是旧版本上传的记录
+        val legacyBodies = byType[TYPE_BODY].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("look") == false }.mapTo(HashSet()) { it.id }
+        val bodies = byType[TYPE_BODY].decodeAll(BodyProfile.serializer()).map { incoming ->
+            if (incoming.id in legacyBodies) incoming.fromLegacyDevice(bodyDao.get(incoming.id)?.toDomain()) else incoming
+        }
         val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer())
         val garments = byType[TYPE_GARMENT].decodeAll(GarmentSyncSerializer)
 
@@ -247,7 +251,7 @@ class RoomSyncSource @Inject constructor(
         .flatMap { record ->
             val fields = when (record.type) {
                 TYPE_IMAGE -> listOf("fileName")
-                TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage")
+                TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage", "headImage")
                 TYPE_OUTFIT -> listOf("frontImage", "sideImage", "backImage")
                 else -> emptyList()
             }

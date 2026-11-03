@@ -109,7 +109,7 @@ private fun parseDataArray(root: JsonObject): ParsedImages {
 
 /**
  * 火山方舟 Seedream：POST /images/generations，参考图放在 image（单张为字符串、多张为数组，支持 data URI）。
- * size 用 “2K”，由模型按提示词中的比例描述决定宽高（适用于 Seedream 4.x）。
+ * Seedream 4 起按 [ImageSizes] 指定宽高，更早的模型用 “2K”，由模型按提示词中的比例描述决定宽高。
  */
 internal object ArkImagesAdapter : JsonImageAdapter() {
     override fun buildJson(config: AiProviderConfig, request: ImageGenRequest): JsonObject = buildJsonObject {
@@ -120,7 +120,7 @@ internal object ArkImagesAdapter : JsonImageAdapter() {
             1 -> put("image", request.images[0].dataUrl())
             else -> putJsonArray("image") { request.images.forEach { add(it.dataUrl()) } }
         }
-        put("size", "2K")
+        put("size", ImageSizes.ark(config.model, request.aspect))
         put("response_format", "b64_json")
         put("watermark", false)
     }
@@ -139,7 +139,7 @@ internal object OpenAiImagesAdapter : ImageFormatAdapter {
                 put("model", config.model)
                 put("prompt", request.prompt)
                 put("n", 1)
-                put("size", request.aspect.openAiSize)
+                put("size", ImageSizes.openAi(config.model, request.aspect))
             }
             return AiClient.mergeExtraBody(json, config.extraBody).toString().toRequestBody(JSON_MEDIA_TYPE)
         }
@@ -147,7 +147,7 @@ internal object OpenAiImagesAdapter : ImageFormatAdapter {
             "model" to config.model,
             "prompt" to request.prompt,
             "n" to "1",
-            "size" to request.aspect.openAiSize,
+            "size" to ImageSizes.openAi(config.model, request.aspect),
         )
         // 额外参数逐项写成表单字段；值为 null 表示删除默认字段
         if (config.extraBody.isNotBlank()) {
@@ -202,7 +202,10 @@ internal object GeminiImageAdapter : JsonImageAdapter() {
                 add("TEXT")
                 add("IMAGE")
             }
-            putJsonObject("imageConfig") { put("aspectRatio", request.aspect.ratio) }
+            putJsonObject("imageConfig") {
+                put("aspectRatio", ImageSizes.geminiRatio(request.aspect))
+                ImageSizes.geminiImageSize(config.model)?.let { put("imageSize", it) }
+            }
         }
     }
 
@@ -255,7 +258,7 @@ internal object DashScopeImageAdapter : JsonImageAdapter() {
             put("n", 1)
             put("watermark", false)
             put("prompt_extend", false)
-            if (request.images.isEmpty()) put("size", request.aspect.dashScopeSize)
+            if (request.images.isEmpty()) put("size", ImageSizes.dashScope(request.aspect))
         }
     }
 

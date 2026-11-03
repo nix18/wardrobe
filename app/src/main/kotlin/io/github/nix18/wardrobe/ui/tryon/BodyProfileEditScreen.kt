@@ -55,6 +55,7 @@ import io.github.nix18.wardrobe.core.domain.BodyEstimator
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyMeasurements
 import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
@@ -108,6 +109,7 @@ data class BodyForm(
     val appearance: String = "",
     val isDefault: Boolean = false,
     val skinColor: Long = BodyProfile.DEFAULT_SKIN,
+    val look: ModelLook = ModelLook(),
     val createdAt: Long = 0,
 ) {
     fun text(field: BodyField): String = values[field].orEmpty()
@@ -150,6 +152,7 @@ data class BodyForm(
             appearance = p.appearance,
             isDefault = p.isDefault,
             skinColor = p.skinColor,
+            look = p.look,
             createdAt = p.createdAt,
         ).withMeasurements(
             BodyMeasurements(p.heightCm, p.weightKg, p.bustCm, p.waistCm, p.hipCm, p.shoulderCm, p.inseamCm),
@@ -238,6 +241,8 @@ class BodyProfileEditViewModel @Inject constructor(
 
     fun setDefault(value: Boolean) = _state.update { it.copy(form = it.form.copy(isDefault = value)) }
 
+    fun setLook(look: ModelLook) = _state.update { it.copy(form = it.form.copy(look = look)) }
+
     /** 用身高体重推荐其余尺寸 */
     fun applyRecommendation() {
         val rec = _state.value.recommendation ?: return
@@ -252,19 +257,11 @@ class BodyProfileEditViewModel @Inject constructor(
         }
     }
 
-    /** 生成全部三视图（有原始照片时先预处理照片） */
+    /** 一次生成全部形象（有原始照片时从照片生成） */
     fun generateAll() = withSaved { id -> start(generator.generate(id)) }
 
-    /** 用照片生成：[cleanup] 为 true 时 AI 预处理成干净全身像，否则直接作为正面 */
+    /** 用照片生成：[cleanup] 为 true 时 AI 从照片生成整套形象，否则照片直接作为正面 */
     fun generateFromPhoto(photo: Uri, cleanup: Boolean) = withSaved { id -> start(generator.generateFromPhoto(id, photo, cleanup)) }
-
-    fun generateView(view: TryOnView) = withSaved { id ->
-        if (view != TryOnView.FRONT && _state.value.profile?.frontImage == null) {
-            _state.update { it.copy(message = R.string.body_need_front) }
-        } else {
-            start(generator.generate(id, setOf(view)))
-        }
-    }
 
     fun replaceView(view: TryOnView, photo: Uri) = withSaved { id ->
         try {
@@ -286,7 +283,7 @@ class BodyProfileEditViewModel @Inject constructor(
         _state.value.profile?.id?.let(generator::dismiss)
     }
 
-    /** 重试失败的视角 */
+    /** 重新生成（一次调用生成全部视角） */
     fun retryFailed() {
         val id = _state.value.profile?.id ?: return
         start(generator.retryFailed(id))
@@ -322,6 +319,7 @@ class BodyProfileEditViewModel @Inject constructor(
                 skinColor = form.skinColor,
                 isDefault = form.isDefault,
                 appearance = form.appearance,
+                look = form.look,
                 createdAt = form.createdAt,
                 updatedAt = 0,
             ),
@@ -412,12 +410,6 @@ fun BodyProfileEditScreen(
                                 view = view,
                                 path = path,
                                 step = state.job?.views?.get(view),
-                                canGenerate = state.hasImageProvider && !state.generating,
-                                onGenerate = {
-                                    withPortraitConsent {
-                                        if (path != null) confirm = { viewModel.generateView(view) } else viewModel.generateView(view)
-                                    }
-                                },
                                 onReplace = {
                                     withPortraitConsent {
                                         photoTarget = PhotoTarget.Replace(view)
@@ -429,6 +421,7 @@ fun BodyProfileEditScreen(
                             )
                         }
                     }
+                    state.profile?.headImage?.let { head -> HeadReferenceRow(head, Modifier.padding(top = 12.dp)) }
                     state.job?.let { job ->
                         if (job.running || job.failedCount > 0 || job.error != null) {
                             Column(
@@ -453,9 +446,7 @@ fun BodyProfileEditScreen(
                                         Text(stringResource(if (job.running) R.string.action_cancel else R.string.action_close))
                                     }
                                     if (job.retryableViews.isNotEmpty() && state.hasImageProvider) {
-                                        TextButton(onClick = viewModel::retryFailed) {
-                                            Text(stringResource(R.string.tryon_retry_failed, job.retryableViews.size))
-                                        }
+                                        TextButton(onClick = viewModel::retryFailed) { Text(stringResource(R.string.action_retry)) }
                                     }
                                 }
                             }
@@ -547,6 +538,8 @@ fun BodyProfileEditScreen(
                 }
             }
 
+            ModelLookCard(look = form.look, onChange = viewModel::setLook)
+
             FormCard(title = stringResource(R.string.body_section_measurements), footer = stringResource(R.string.body_measurements_hint)) {
                 NumberField(form, BodyField.BUST, R.string.body_bust, R.string.unit_cm, viewModel::setValue)
                 NumberField(form, BodyField.WAIST, R.string.body_waist, R.string.unit_cm, viewModel::setValue)
@@ -597,14 +590,12 @@ fun BodyProfileEditScreen(
     }
 }
 
-/** 一个视角的底图：点按弹出菜单（AI 生成、用照片替换、清除） */
+/** 一个视角的底图：点按弹出菜单（用照片替换、清除）；AI 生成整套形象见下方按钮 */
 @Composable
 private fun ViewSlot(
     view: TryOnView,
     path: String?,
     step: StepState?,
-    canGenerate: Boolean,
-    onGenerate: () -> Unit,
     onReplace: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
@@ -642,11 +633,6 @@ private fun ViewSlot(
                 onDismissRequest = { menu = false },
                 title = stringResource(view.labelRes()),
                 actions = listOfNotNull(
-                    if (canGenerate) {
-                        SheetAction(stringResource(if (path == null) R.string.body_view_generate else R.string.body_view_regenerate), onGenerate)
-                    } else {
-                        null
-                    },
                     SheetAction(stringResource(R.string.body_view_replace), onReplace),
                     if (path != null) SheetAction(stringResource(R.string.body_view_clear), onClear, destructive = true) else null,
                 ),

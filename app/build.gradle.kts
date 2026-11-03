@@ -117,14 +117,14 @@ android {
             // Robolectric 渲染界面截图需要应用资源
             isIncludeAndroidResources = true
             all { test ->
+                // Robolectric（界面截图、数据库迁移测试）在 JDK 17+ 上要反射访问 FileDescriptor 的内部实现
+                test.jvmArgs(
+                    "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+                    "--add-opens=java.base/java.io=ALL-UNNAMED",
+                )
                 // 界面截图（ui/screenshots）只在 -Pscreenshots 时运行，见 .github/workflows/ci.yml 的 screenshots 任务
                 if (screenshots) {
                     test.systemProperty("screenshotDir", layout.buildDirectory.dir("screens").get().asFile.absolutePath)
-                    // Robolectric 在 JDK 17+ 上要反射访问 FileDescriptor 的内部实现
-                    test.jvmArgs(
-                        "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
-                        "--add-opens=java.base/java.io=ALL-UNNAMED",
-                    )
                     test.testLogging {
                         events("failed")
                         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

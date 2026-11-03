@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.TryOnSlot
@@ -73,7 +74,6 @@ import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.CardAction
-import io.github.nix18.wardrobe.ui.components.FormSwitchRow
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
@@ -150,7 +150,7 @@ fun TryOnScreen(
             onCreatePose = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onToggleView = viewModel::toggleView,
             onNote = viewModel::setNote,
-            onFaceRepair = viewModel::setFaceRepair,
+            onLook = viewModel::setLook,
             onGenerate = { withPortraitConsent(viewModel::generate) },
             onCancelJob = viewModel::cancelJob,
             onDismissJob = viewModel::dismissJob,
@@ -179,7 +179,7 @@ internal class TryOnActions(
     val onCreatePose: () -> Unit = {},
     val onToggleView: (TryOnView) -> Unit = {},
     val onNote: (String) -> Unit = {},
-    val onFaceRepair: (Boolean) -> Unit = {},
+    val onLook: (LookOverride) -> Unit = {},
     val onGenerate: () -> Unit = {},
     val onCancelJob: (String) -> Unit = {},
     val onDismissJob: (String) -> Unit = {},
@@ -196,6 +196,11 @@ internal fun TryOnContent(
     scrollToHistory: Boolean = false,
 ) {
     val listState = rememberLazyListState()
+    var editingLook by rememberSaveable { mutableStateOf(false) }
+    val lookBase = state.model?.look
+    if (editingLook && lookBase != null) {
+        LookOverrideSheet(base = lookBase, override = state.look, onChange = actions.onLook, onDismiss = { editingLook = false })
+    }
     // 试穿记录在列表最后：表头之后是记录行（没有记录时是一行提示）
     val historyRows = if (state.history.isEmpty()) 1 else (state.history.size + HISTORY_COLUMNS - 1) / HISTORY_COLUMNS
     val historyItems by rememberUpdatedState(1 + historyRows)
@@ -300,13 +305,14 @@ internal fun TryOnContent(
                             )
                         }
                     }
-                    FormSwitchRow(
-                        label = stringResource(R.string.tryon_face_repair),
-                        description = stringResource(R.string.tryon_face_repair_desc),
-                        checked = state.faceRepair,
-                        onCheckedChange = actions.onFaceRepair,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                    if (lookBase != null) {
+                        LookOverrideRow(
+                            base = lookBase,
+                            override = state.look,
+                            onClick = { editingLook = true },
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     AppTextField(
                         value = state.note,
                         onValueChange = actions.onNote,
@@ -326,7 +332,7 @@ internal fun TryOnContent(
                     }
                     if (state.views.isNotEmpty()) {
                         Text(
-                            stringResource(R.string.tryon_generate_cost, state.imageCalls, state.rounds * 15, state.rounds * 60),
+                            stringResource(R.string.tryon_generate_cost, state.imageCalls, state.rounds * 20, state.rounds * 80),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
