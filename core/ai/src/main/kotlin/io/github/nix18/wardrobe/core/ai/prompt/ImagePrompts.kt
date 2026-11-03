@@ -437,11 +437,11 @@ object ImagePrompts {
 
 {{images}}
 
-{{lighting}}无论图1和衣物参考图的光线如何，都按这个光线呈现。
+{{lighting}}无论图1和衣物参考图的光线如何，人物都按这个光线呈现。
 {{look}}
 
 要求：
-1. 保持模特的长相、五官、发型（包括头发的长短）、肤色和身材比例不变（必须是同一个人），背景与画面构图和图1一致；
+1. 保持模特的长相、五官、发型（包括头发的长短）、肤色和身材比例不变（必须是同一个人）；背景（包括颜色和明暗）与画面构图保持图1的样子，不要给背景调色；
 2. {{pose_rule}}
 3. 衣物的款式、颜色、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化；
 4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
@@ -454,11 +454,11 @@ object ImagePrompts {
 
 {{images}}
 
-{{lighting}} Whatever the lighting in Image 1 or the garment references, render it with this lighting.
+{{lighting}} Whatever the lighting in Image 1 or the garment references, render the person with this lighting.
 {{look}}
 
 Requirements:
-1. Keep the model's face, facial features, hairstyle and hair length, skin tone and body proportions (it must clearly be the same person), and keep the background and framing of Image 1.
+1. Keep the model's face, facial features, hairstyle and hair length, skin tone and body proportions (it must clearly be the same person), and keep the background (including its colour and brightness) and the framing of Image 1 unchanged; do not recolour the background.
 2. {{pose_rule}}
 3. Reproduce each garment faithfully: style, colour, pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
 4. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
