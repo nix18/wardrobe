@@ -117,6 +117,7 @@ object ImagePrompts {
      * @param baseView 图1（模特底图）实际的视角；与 [view] 不同时（模特缺少该视角的底图）要求模型自行转身
      * @param pose 选择的动作；null 表示保持模特底图的姿势（默认）
      * @param look 这次试穿的外观；[lookChanged] 为 true 表示试穿时临时调整过，与模特形象不同
+     * @param outfit 是否在衣物参考图之后附带同一套穿搭已经生成的正面试穿图（侧面、背面用来对齐穿法）
      * @param identity 最后附带的长相参考；null 表示不附带
      */
     fun forTryOn(
@@ -129,6 +130,7 @@ object ImagePrompts {
         look: ModelLook = ModelLook(),
         gender: BodyGender = BodyGender.FEMALE,
         lookChanged: Boolean = false,
+        outfit: Boolean = false,
         identity: Identity? = null,
     ): Map<String, String> {
         val lines = mutableListOf<String>()
@@ -150,6 +152,11 @@ object ImagePrompts {
             }
             index++
         }
+        if (outfit) {
+            val n = if (english) " $index" else "$index"
+            lines += label + n + sep + outfitRole(english)
+            index++
+        }
         if (identity != null) {
             val n = if (english) " $index" else "$index"
             lines += label + n + sep + identityRole(identity, english)
@@ -169,6 +176,19 @@ object ImagePrompts {
             },
             NOTE to noteLine(note, english),
         )
+    }
+
+    /**
+     * 同一套穿搭已经生成的正面试穿图：各视角分别生成时互相看不到，参考图里没交代的地方（内搭、外套敞开还是扣上、
+     * 衣长、配饰）各画各的，正面保留了原来的 T 恤、侧面却从外套照片上抄了内搭（v1.0.12 用户反馈）
+     */
+    private fun outfitRole(english: Boolean): String = if (english) {
+        "the front view of this same outfit, already tried on the same model. Every item must be worn exactly as there: the same inner layers, " +
+            "layering, lengths, fit, open or closed fastenings and accessories, and anything the other images do not show follows this image; " +
+            "take the person, pose, viewpoint, lighting and framing from Image 1, not from this image"
+    } else {
+        "同一套穿搭在这位模特身上的正面试穿效果：每件衣服的穿法都要与它一致，包括内搭、层次、长短、松紧、敞开还是扣上以及配饰，" +
+            "其他图中看不到的部分也按它来画；人物的姿势、视角、光线和构图以图1为准，不要照搬这张图"
     }
 
     private fun identityRole(identity: Identity, english: Boolean): String = when (identity) {
@@ -444,7 +464,7 @@ object ImagePrompts {
 1. 保持模特的长相、五官、发型（包括头发的长短）、肤色和身材比例不变（必须是同一个人）；背景（包括颜色和明暗）与画面构图保持图1的样子，不要给背景调色；
 2. {{pose_rule}}
 3. 衣物的款式、颜色（不随光线和画面风格偏色）、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化；
-4. 参考图中如果有人物、衣架、背景或其他物品，只提取衣物本身；
+4. 参考图中如果有人物、衣架、背景或其他物品，只提取标注的那件衣物本身；参考图里的人身上穿的其他衣服、鞋子和配饰（例如外套照片里的内搭、裙子、裤子）不要穿到模特身上；
 5. 多件衣物层叠穿着：同一位置标了层次的按由内到外的顺序穿（第 1 层贴身，后面的依次套在外面，外层不要完全遮住内层，领口、下摆或袖口能看出层次），外套在最外层；参考图中没有提供的部位（如未提供下装或鞋子）保留模特原有的衣着；
 6. {{view_rule}}
 7. 头顶到鞋底完整入画，竖版 3:4 构图，${ZH_CAMERA}；不要添加文字、水印或边框，不要拼图，画面中只有一个人。
@@ -461,7 +481,7 @@ Requirements:
 1. Keep the model's face, facial features, hairstyle and hair length, skin tone and body proportions (it must clearly be the same person), and keep the background (including its colour and brightness) and the framing of Image 1 unchanged; do not recolour the background.
 2. {{pose_rule}}
 3. Reproduce each garment faithfully: style, colour (with no colour cast from the lighting or photo style), pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
-4. If a reference image contains a person, hanger, background or other objects, take only the garment itself.
+4. If a reference image contains a person, hanger, background or other objects, take only the labelled garment itself; do not put anything else the person in the reference is wearing (e.g. the top, skirt or trousers under a jacket, shoes, accessories) on the model.
 5. Layer multiple items: items marked with layers are worn from the inside out (layer 1 next to the body, each following layer over it, with the inner layers still visible at the collar, hem or cuffs), and outerwear goes outermost. Keep the model's original clothing for anything not provided (e.g. bottoms or shoes).
 6. {{view_rule}}
 7. Show the whole body from head to feet, portrait 3:4, ${EN_CAMERA}. No text, watermark, border or collage; exactly one person in the image.

@@ -222,40 +222,53 @@ class TryOnGenerator @Inject constructor(
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
         val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, outfitName, job.note, generatedBy, job.outfitId, pose?.id)
 
-        coroutineScope {
-            views.sorted().map { view ->
-                async {
-                    step(job.id, view) {
-                        val own = model.image(view)?.takeIf { imageStore.exists(it) }
-                        val baseView = if (own != null) view else TryOnView.FRONT
-                        val base = if (own == null && frontPayload != null) frontPayload else imageStore.readForAi(own ?: frontBase, BASE_SIDE)
-                        val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
-                        val skeleton = skeletons[skeletonView]
-                        val refs = if (skeleton != null) refsWithSkeleton else refsAlone
-                        val used = 1 + (if (skeleton != null) 1 else 0) + refs.size
-                        val identity = when {
-                            view == TryOnView.BACK || used >= limit -> null
-                            headPayload != null -> TryOnAiService.IdentityInput(headPayload, ImagePrompts.Identity.HEAD)
-                            // 底图就是正面形象时不重复附带
-                            frontPayload != null && own != null && view != TryOnView.FRONT ->
-                                TryOnAiService.IdentityInput(frontPayload, ImagePrompts.Identity.FRONT)
-                            else -> null
-                        }
-                        val image = service.tryOn(
-                            config = provider,
-                            view = view,
-                            base = base,
-                            baseView = baseView,
-                            garments = refs,
-                            note = job.note,
-                            pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) },
-                            look = lookInput,
-                            identity = identity,
-                        )
-                        saver.attach(view, imageStore.saveGenerated(image.bytes))
-                    }
+        /** 生成一个视角并写入试穿记录，返回保存的文件；失败时返回 null（状态已记在任务里） */
+        suspend fun generate(view: TryOnView, outfit: ImagePayload?): String? {
+            var saved: String? = null
+            step(job.id, view) {
+                val own = model.image(view)?.takeIf { imageStore.exists(it) }
+                val baseView = if (own != null) view else TryOnView.FRONT
+                val base = if (own == null && frontPayload != null) frontPayload else imageStore.readForAi(own ?: frontBase, BASE_SIDE)
+                val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
+                val skeleton = skeletons[skeletonView]
+                val refs = if (skeleton != null) refsWithSkeleton else refsAlone
+                // 参考图放不下时依次舍弃长相参考、穿搭参考：底图 > 衣物 > 骨骼 > 正面试穿结果 > 头肩特写
+                val outfitInput = outfit?.takeIf { 1 + (if (skeleton != null) 1 else 0) + refs.size < limit }
+                val used = 1 + (if (skeleton != null) 1 else 0) + refs.size + (if (outfitInput != null) 1 else 0)
+                val identity = when {
+                    view == TryOnView.BACK || used >= limit -> null
+                    headPayload != null -> TryOnAiService.IdentityInput(headPayload, ImagePrompts.Identity.HEAD)
+                    // 底图就是正面形象时不重复附带
+                    frontPayload != null && own != null && view != TryOnView.FRONT ->
+                        TryOnAiService.IdentityInput(frontPayload, ImagePrompts.Identity.FRONT)
+                    else -> null
                 }
-            }.awaitAll()
+                val image = service.tryOn(
+                    config = provider,
+                    view = view,
+                    base = base,
+                    baseView = baseView,
+                    garments = refs,
+                    note = job.note,
+                    pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) },
+                    look = lookInput,
+                    outfit = outfitInput,
+                    identity = identity,
+                )
+                saved = imageStore.saveGenerated(image.bytes).also { saver.attach(view, it) }
+            }
+            return saved
+        }
+
+        // 各视角分别生成时互相看不到，参考图没交代的内搭、穿法会各画各的：先生成正面，侧面、背面附带正面结果对齐穿法。
+        // 只重试侧面、背面时用试穿记录里已有的正面；正面失败时其余视角照常生成，不附带
+        val first = TryOnView.FRONT.takeIf { it in views && views.size > 1 }
+        val earlierFront = if (TryOnView.FRONT in views) null else job.outfitId?.let { outfits.get(it) }?.image(TryOnView.FRONT)
+        val outfit = (first?.let { generate(it, outfit = null) } ?: earlierFront)
+            ?.takeIf { imageStore.exists(it) }
+            ?.let { imageStore.readForAi(it, BASE_SIDE) }
+        coroutineScope {
+            (views - setOfNotNull(first)).sorted().map { view -> async { generate(view, outfit) } }.awaitAll()
         }
     }
 

@@ -6,6 +6,7 @@ import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
 import io.github.nix18.wardrobe.core.domain.ModelPresets
 import io.github.nix18.wardrobe.core.domain.ModelSheet
+import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
@@ -50,6 +51,9 @@ import javax.imageio.ImageWriteParam
  * 结果写到仓库根目录的 build/sheet-experiment/<时间>/（git 忽略），密钥不写入任何输出。
  * WARDROBE_MODEL_DIR=<上次的结果目录>：沿用那次切出的 model_*.png，不再生成设定图（只调整试穿提示词时省一次生图）。
  * 报告里记下每张图背景两角的色调（R-G、R-B），用来检查试穿有没有把背景调色。
+ * 与应用相同，先试穿正面，侧面、背面附带正面结果对齐穿法；WARDROBE_OUTFIT_REF=0 时三个视角各自独立生成（对照）。
+ * WARDROBE_GARMENTS=coat：只试穿一件外套，参考图是穿在人身上的照片（里面是酒红连衣裙），检查别的视角会不会把照片里的内搭穿上；
+ * WARDROBE_VARIANTS=0：不生成两组外观的正面；WARDROBE_POSE=<内置动作 id>：按动作试穿（只发送文字说明，不画骨骼图）。
  * v1.0.12 与旧链路的对比结论见 docs/architecture.md 的“AI 试穿 → 流程”。
  */
 class SheetExperiment {
@@ -78,10 +82,14 @@ class SheetExperiment {
             .writeTimeout(2, TimeUnit.MINUTES).callTimeout(15, TimeUnit.MINUTES).build()
         val service = TryOnAiService(http, PromptResolver())
         val profile = ModelPresets.toProfile(ModelPresets.all.first())
-        val garments = listOf(
-            garment("shirt.jpg", TryOnSlot.TOP, "light blue oxford button-down shirt, long sleeves, chest pocket, cotton"),
-            garment("jeans.jpg", TryOnSlot.BOTTOM, "dark indigo straight-leg jeans, five pockets, denim"),
-        )
+        val garments = if (System.getenv("WARDROBE_GARMENTS") == "coat") {
+            listOf(garment("look2.jpg", TryOnSlot.OUTER, "camel double-breasted long wool coat, notch lapels, worn open"))
+        } else {
+            listOf(
+                garment("shirt.jpg", TryOnSlot.TOP, "light blue oxford button-down shirt, long sleeves, chest pocket, cotton"),
+                garment("jeans.jpg", TryOnSlot.BOTTOM, "dark indigo straight-leg jeans, five pockets, denim"),
+            )
+        }
         runBlocking(Dispatchers.IO) {
             runCatching { chain(service, config, profile, garments, out) }.onFailure { note("失败：$it") }
         }
@@ -120,21 +128,25 @@ class SheetExperiment {
         )
         // WARDROBE_FRONT_ONLY=1：只试穿正面（调整妆容、表情时省几次生图）
         val views = if (System.getenv("WARDROBE_FRONT_ONLY") == "1") listOf(TryOnView.FRONT) else TryOnView.entries
+        val pose = PosePresets.get(System.getenv("WARDROBE_POSE"))?.let { TryOnAiService.PoseInput(null, it.description, it.descriptionEn, TryOnView.FRONT) }
+        suspend fun tryOn(view: TryOnView, outfit: ImagePayload?): ByteArray? = runCatching {
+            timed("试穿${view.label}${if (outfit != null) "（参考正面）" else ""}") {
+                service.tryOn(
+                    config, view, bases.getValue(view), view, refs,
+                    pose = pose,
+                    look = TryOnAiService.LookInput(profile.look, profile.gender),
+                    outfit = outfit,
+                    identity = head.takeIf { view != TryOnView.BACK },
+                ).bytes
+            }.also { save(it, out, "tryon_${view.name.lowercase()}") }
+        }.onFailure { note("试穿${view.label} 失败：$it") }.getOrNull()
+        // 与 TryOnGenerator 相同：先生成正面，其余视角附带正面结果（WARDROBE_OUTFIT_REF=0 时各自独立）
+        val sequential = System.getenv("WARDROBE_OUTFIT_REF") != "0" && TryOnView.FRONT in views && views.size > 1
+        val front = if (sequential) tryOn(TryOnView.FRONT, outfit = null) else null
+        val outfit = front?.let { payload(decode(it)) }
         coroutineScope {
-            val tryOns = views.map { view ->
-                async {
-                    runCatching {
-                        timed("试穿${view.label}") {
-                            service.tryOn(
-                                config, view, bases.getValue(view), view, refs,
-                                look = TryOnAiService.LookInput(profile.look, profile.gender),
-                                identity = head.takeIf { view != TryOnView.BACK },
-                            ).bytes
-                        }.also { save(it, out, "tryon_${view.name.lowercase()}") }
-                    }.onFailure { note("试穿${view.label} 失败：$it") }
-                }
-            }
-            val looks = variants.map { (name, override) ->
+            val tryOns = views.filterNot { sequential && it == TryOnView.FRONT }.map { view -> async { tryOn(view, outfit) } }
+            val looks = variants.filter { System.getenv("WARDROBE_VARIANTS") != "0" }.map { (name, override) ->
                 async {
                     runCatching {
                         val look = profile.look.with(override)

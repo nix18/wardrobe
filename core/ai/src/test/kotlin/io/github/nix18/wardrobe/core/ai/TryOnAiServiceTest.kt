@@ -77,7 +77,7 @@ class TryOnAiServiceTest {
         look: ModelLook = ModelLook(),
         lookChanged: Boolean = false,
         identity: ImagePrompts.Identity? = null,
-    ) = ImagePrompts.forTryOn(view, baseView, garments, "", english, pose, look, BodyGender.FEMALE, lookChanged, identity)
+    ) = ImagePrompts.forTryOn(view, baseView, garments, "", english, pose, look, BodyGender.FEMALE, lookChanged, identity = identity)
 
     @Test
     fun tryOn_ordersImagesAndDescribesThem() = runTest {
@@ -127,6 +127,54 @@ class TryOnAiServiceTest {
 
         val english = tryOnVars(view = TryOnView.SIDE, baseView = TryOnView.FRONT, identity = ImagePrompts.Identity.FRONT)
         assertTrue(english.getValue(ImagePrompts.IMAGES).contains("Image 3: the model's original front-view portrait. Follow it for the face"))
+    }
+
+    /**
+     * 侧面、背面附带正面试穿结果对齐穿法（各视角独立生成时，侧面曾从外套照片上抄了内搭）：放在衣物之后、头肩特写之前，
+     * 人物与构图仍以图1为准；衣物照片里的人身上其他衣服不能穿到模特身上
+     */
+    @Test
+    fun tryOn_sideViewFollowsTheFrontResultForHowTheOutfitIsWorn() = runTest {
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+            config = config(),
+            view = TryOnView.SIDE,
+            base = ImagePayload(byteArrayOf(1)),
+            baseView = TryOnView.SIDE,
+            garments = listOf(garment(TryOnSlot.OUTER, "白色短款机车夹克")),
+            outfit = ImagePayload(byteArrayOf(5)),
+            identity = head(),
+        )
+        val body = takeBody()
+        val images = body["image"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(4, images.size)
+        assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(byteArrayOf(5)), images[2], "正面试穿结果在衣物之后")
+        assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(byteArrayOf(3)), images[3], "头肩特写仍是最后一张")
+        val prompt = body["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.contains("图3：同一套穿搭在这位模特身上的正面试穿效果：每件衣服的穿法都要与它一致，包括内搭"))
+        assertTrue(prompt.contains("人物的姿势、视角、光线和构图以图1为准"))
+        assertTrue(prompt.contains("图4：同一位模特的头肩特写"))
+        assertTrue(prompt.contains("参考图里的人身上穿的其他衣服、鞋子和配饰（例如外套照片里的内搭、裙子、裤子）不要穿到模特身上"))
+
+        val jacket = listOf(ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.OUTER, "jacket"))))
+        val english = ImagePrompts.forTryOn(TryOnView.BACK, TryOnView.BACK, jacket, "", english = true, outfit = true)
+        assertTrue(english.getValue(ImagePrompts.IMAGES).contains("Image 3: the front view of this same outfit, already tried on the same model."))
+        assertTrue(ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON).user.contains("do not put anything else the person in the reference is wearing"))
+    }
+
+    @Test
+    fun outfitImageCountsTowardsTheLimit() = runTest {
+        val e = assertFailsWith<AiException> {
+            TryOnAiService(OkHttpClient(), PromptResolver()).tryOn(
+                config = config(model = "qwen-image-edit-plus").copy(apiFormat = ApiFormat.DASHSCOPE_IMAGE),
+                view = TryOnView.SIDE,
+                base = ImagePayload(byteArrayOf(1)),
+                baseView = TryOnView.SIDE,
+                garments = listOf(garment(TryOnSlot.TOP, "a"), garment(TryOnSlot.BOTTOM, "b")),
+                outfit = ImagePayload(byteArrayOf(5)),
+            )
+        }
+        assertEquals(AiException.Kind.UNSUPPORTED, e.kind)
     }
 
     @Test

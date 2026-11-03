@@ -56,6 +56,7 @@ class TryOnAiService(
      * 生成一个视角的试穿图。
      * @param base 该视角的模特图；[baseView] 是它实际的视角（模特缺少该视角时用正面代替，由模型自行转身）
      * @param pose 动作要求；null 表示保持模特底图的姿势
+     * @param outfit 同一套穿搭已经生成的正面试穿图（侧面、背面附带，让各视角的穿法一致），放在衣物参考图之后
      * @param identity 长相参考，放在最后；背面看不到脸，不必附带
      */
     suspend fun tryOn(
@@ -67,6 +68,7 @@ class TryOnAiService(
         note: String = "",
         pose: PoseInput? = null,
         look: LookInput = LookInput(),
+        outfit: ImagePayload? = null,
         identity: IdentityInput? = null,
     ): GeneratedImage {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
@@ -74,7 +76,7 @@ class TryOnAiService(
         // 没有骨骼图也没有文字说明的动作没有意义，按默认处理
         val effectivePose = pose?.takeIf { it.skeleton != null || it.text(english).isNotBlank() }
         val skeleton = effectivePose?.skeleton
-        val total = 1 + (if (skeleton != null) 1 else 0) + garments.size + (if (identity != null) 1 else 0)
+        val total = 1 + (if (skeleton != null) 1 else 0) + garments.size + (if (outfit != null) 1 else 0) + (if (identity != null) 1 else 0)
         val limit = maxInputImages(config)
         if (total > limit) {
             throw AiException(AiException.Kind.UNSUPPORTED, "参考图共 $total 张，超过“${config.model}”支持的 $limit 张")
@@ -89,9 +91,10 @@ class TryOnAiService(
             look = look.look,
             gender = look.gender,
             lookChanged = look.changed,
+            outfit = outfit != null,
             identity = identity?.kind,
         )
-        val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(identity?.image)
+        val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(outfit, identity?.image)
         logger.log("AI 试穿（${view.label}${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")
         // 旧模板没有 {{pose_rule}} 时，只有选择了动作才追加（未选动作的要求就是保持原姿势，旧模板本身已经写了）
         val text = prompt(config, AiTask.TRY_ON, vars, skipAppend = if (effectivePose == null) setOf(ImagePrompts.POSE_RULE) else emptySet())

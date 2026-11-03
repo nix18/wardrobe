@@ -133,8 +133,12 @@ data class TryOnUiState(
     /** 将调用图像模型的次数：每个视角一次 */
     val imageCalls: Int get() = views.size
 
-    /** 依次进行的轮数，用于估算耗时：各视角并行生成，同一服务默认同时发出 2 个请求 */
-    val rounds: Int get() = (views.size + 1) / 2
+    /**
+     * 依次进行的轮数，用于估算耗时：有正面且不止一个视角时先生成正面（其余视角要参考它），
+     * 其余视角并行生成，同一服务默认同时发出 2 个请求
+     */
+    val rounds: Int
+        get() = if (TryOnView.FRONT in views && views.size > 1) 1 + views.size / 2 else (views.size + 1) / 2
 
     companion object {
         /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
