@@ -48,6 +48,8 @@ import javax.imageio.ImageWriteParam
  * （API_BASE / API_KEY / API_MODEL，可选 API_FORMAT，默认 OPENAI_IMAGES）时运行：
  *   WARDROBE_EXPERIMENT=1 ./gradlew :app:testDebugUnitTest --tests '*SheetExperiment.generate'
  * 结果写到仓库根目录的 build/sheet-experiment/<时间>/（git 忽略），密钥不写入任何输出。
+ * WARDROBE_MODEL_DIR=<上次的结果目录>：沿用那次切出的 model_*.png，不再生成设定图（只调整试穿提示词时省一次生图）。
+ * 报告里记下每张图背景两角的色调（R-G、R-B），用来检查试穿有没有把背景调色。
  * v1.0.12 与旧链路的对比结论见 docs/architecture.md 的“AI 试穿 → 流程”。
  */
 class SheetExperiment {
@@ -104,20 +106,11 @@ class SheetExperiment {
     // ---------------------------------------------------------------- 设定图 + 各视角试穿
 
     private suspend fun chain(service: TryOnAiService, config: AiProviderConfig, profile: BodyProfile, garments: List<Garment>, out: File) {
-        val sheetBytes = timed("设定图") { service.createSheet(config, profile).bytes }
-        save(sheetBytes, out, "sheet")
-        val sheet = decode(sheetBytes)
-        note("设定图尺寸 ${sheet.width}x${sheet.height}")
-        val split = ModelSheet.split(sheet) ?: run {
-            note("设定图切分失败")
-            return
-        }
-        note("切分：" + if (split.evenly) "没有明显空隙，按四等分" else "按空隙切开")
-        mapOf("head" to split.head, "front" to split.front, "side" to split.side, "back" to split.back).forEach { (name, image) ->
-            // 与 ImageStore.saveGenerated 相同：去格纹、不去颗粒
-            writePng(ReferenceCleaner.clean(image, 2048, grain = false).image, File(out, "model_$name.png"))
-            note("切出的 $name：${image.width}x${image.height}")
-        }
+        val split = System.getenv("WARDROBE_MODEL_DIR")?.takeIf { it.isNotBlank() }?.let { dir ->
+            fun load(name: String) = toImage(ImageIO.read(File(dir, "model_$name.png"))).also { writePng(it, File(out, "model_$name.png")) }
+            note("沿用 $dir 的模特图")
+            ModelSheet.Split(load("head"), load("front"), load("side"), load("back"), evenly = false)
+        } ?: generateSheet(service, config, profile, out) ?: return
         val head = TryOnAiService.IdentityInput(payload(split.head, maxSide = 1024), ImagePrompts.Identity.HEAD)
         val bases = mapOf(TryOnView.FRONT to split.front, TryOnView.SIDE to split.side, TryOnView.BACK to split.back).mapValues { payload(it.value) }
         val refs = garments.map { TryOnAiService.GarmentReference(it.payload, listOf(ImagePrompts.GarmentInfo(it.slot, it.description))) }
@@ -156,6 +149,46 @@ class SheetExperiment {
             }
             (tryOns + looks).awaitAll()
         }
+        out.listFiles { f -> f.name.startsWith("model_") || f.name.startsWith("tryon_") }!!.sortedBy { it.name }.forEach {
+            note("背景色调 ${it.nameWithoutExtension}：${backdropTone(toImage(ImageIO.read(it)))}")
+        }
+    }
+
+    /** 生成设定图并切开，切出的四张存为 model_*.png；切分失败时返回 null */
+    private suspend fun generateSheet(service: TryOnAiService, config: AiProviderConfig, profile: BodyProfile, out: File): ModelSheet.Split? {
+        val sheetBytes = timed("设定图") { service.createSheet(config, profile).bytes }
+        save(sheetBytes, out, "sheet")
+        val sheet = decode(sheetBytes)
+        note("设定图尺寸 ${sheet.width}x${sheet.height}")
+        val split = ModelSheet.split(sheet) ?: run {
+            note("设定图切分失败")
+            return null
+        }
+        note("切分：" + if (split.evenly) "没有明显空隙，按四等分" else "按空隙切开")
+        mapOf("head" to split.head, "front" to split.front, "side" to split.side, "back" to split.back).forEach { (name, image) ->
+            // 与 ImageStore.saveGenerated 相同：去格纹、不去颗粒
+            writePng(ReferenceCleaner.clean(image, 2048, grain = false).image, File(out, "model_$name.png"))
+            note("切出的 $name：${image.width}x${image.height}")
+        }
+        return split
+    }
+
+    /** 背景色调：左上、右上两角（宽 12%、高 10%）的平均 RGB 与 R-G、R-B；中性灰两者都接近 0，偏粉时都变大 */
+    private fun backdropTone(image: ReferenceCleaner.Image): String {
+        val pw = image.width * 12 / 100
+        val ph = image.height * 10 / 100
+        var r = 0L
+        var g = 0L
+        var b = 0L
+        var n = 0L
+        for (x0 in listOf(0, image.width - pw)) for (y in 0 until ph) for (x in x0 until x0 + pw) {
+            val p = image.pixels[y * image.width + x]
+            r += (p shr 16) and 255
+            g += (p shr 8) and 255
+            b += p and 255
+            n++
+        }
+        return "rgb(${r / n}, ${g / n}, ${b / n})，R-G ${(r - g) / n}，R-B ${(r - b) / n}"
     }
 
     // ---------------------------------------------------------------- 拼图

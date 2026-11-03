@@ -475,6 +475,27 @@ class TryOnAiServiceTest {
         listOf("butterfly light", "peach-pink", "porcelain", "aegyo-sal", "closed-mouth smile").forEach { assertTrue(en.contains(it), it) }
     }
 
+    /**
+     * 色调和柔焦只作用在人物身上，背景保持中性浅灰：写成整张图的调色、柔焦时，试穿会把背景一起调成粉色（v1.0.12 真机实测）
+     */
+    @Test
+    fun colourToneAndSofteningStayOnThePerson() {
+        for (style in PhotoStyle.entries) {
+            val en = LookPrompts.lighting(style, english = true)
+            val zh = LookPrompts.lighting(style, english = false)
+            assertTrue(en.endsWith("the backdrop stays a plain, evenly lit, neutral light grey with no colour cast, no haze and no soft focus."), "$style en")
+            assertTrue(zh.endsWith("背景保持均匀受光的中性浅灰色，没有任何偏色，也不加朦胧感和柔焦。"), "$style zh")
+            listOf("colour grading", "haze and warm").forEach { assertFalse(en.contains(it), "$style: $it") }
+            listOf("画面带一点柔焦", "色调偏暖", "色调粉嫩").forEach { assertFalse(zh.contains(it), "$style: $it") }
+        }
+        val zh = ImagePrompts.template(ModelFamily.DOUBAO, AiTask.TRY_ON).user
+        val en = ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON).user
+        assertTrue(zh.contains("人物都按这个光线呈现。"))
+        assertTrue(en.contains("render the person with this lighting."))
+        assertTrue(zh.contains("背景（包括颜色和明暗）与画面构图保持图1的样子，不要给背景调色"))
+        assertTrue(en.contains("keep the background (including its colour and brightness) and the framing of Image 1 unchanged; do not recolour the background."))
+    }
+
     @Test
     fun userSystemPromptIsPrepended() {
         val resolver = PromptResolver(PromptOverrides { _, task -> if (task == AiTask.TRY_ON) PromptTemplate("风格：杂志大片", "生成{{view}}") else null })
