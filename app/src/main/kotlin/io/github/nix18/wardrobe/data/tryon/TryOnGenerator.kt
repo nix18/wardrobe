@@ -10,6 +10,7 @@ import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.NormalizedRect
@@ -18,8 +19,10 @@ import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
@@ -54,7 +57,8 @@ import javax.inject.Singleton
 data class TryOnJob(
     val id: String,
     val modelId: String,
-    val garmentIds: List<String>,
+    /** 穿上的衣物，按由内到外的顺序；照片里有几类衣物时可能只穿其中一类 */
+    val worn: List<WornGarment>,
     override val views: Map<TryOnView, StepState>,
     val note: String = "",
     val outfitId: String? = null,
@@ -70,7 +74,10 @@ data class TryOnJob(
     /** 还在排队、没有开始 */
     val queued: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
-) : ViewsProgress
+) : ViewsProgress {
+    /** 用到的衣物（去重） */
+    val garmentIds: List<String> get() = worn.map { it.garmentId }.distinct()
+}
 
 /**
  * AI 试穿：把模特底图与衣物照片交给图像模型，生成正面、侧面、背面三张试穿图并保存为搭配。
@@ -116,7 +123,7 @@ class TryOnGenerator @Inject constructor(
     /** 提交试穿任务（排队执行）；返回任务 id，参数无效时返回 null */
     fun start(
         modelId: String,
-        garmentIds: List<String>,
+        worn: List<WornGarment>,
         views: Set<TryOnView>,
         note: String,
         poseId: String? = null,
@@ -124,11 +131,11 @@ class TryOnGenerator @Inject constructor(
         look: LookOverride = LookOverride(),
         together: Boolean = false,
     ): String? {
-        if (garmentIds.isEmpty() || views.isEmpty()) return null
+        if (worn.isEmpty() || views.isEmpty()) return null
         val job = TryOnJob(
             id = Ids.newId(),
             modelId = modelId,
-            garmentIds = garmentIds,
+            worn = worn,
             views = views.sorted().associateWith { StepState.Pending },
             note = note.trim(),
             poseId = poseId,
@@ -203,8 +210,9 @@ class TryOnGenerator @Inject constructor(
             ?: throw IllegalStateException("“${model.name}”还没有形象图，请先在模特页生成")
 
         val snapshot = taxonomy.current()
-        // garmentIds 已按由内到外的顺序排列；同一位置叠穿多件时标上层次
-        val items = numberLayers(garments.getMany(job.garmentIds).mapNotNull { it.toTryOnItem(snapshot) })
+        // 按由内到外的顺序；同一位置叠穿多件时标上层次。照片里有几类衣物时只取选中的那一类
+        val byId = garments.getMany(job.garmentIds).associateBy { it.id }
+        val items = numberLayers(job.worn.mapNotNull { w -> byId[w.garmentId]?.toTryOnItem(snapshot, w.type) })
         if (items.isEmpty()) throw IllegalStateException("所选衣物没有照片，无法试穿")
 
         val limit = TryOnAiService.maxInputImages(provider)
@@ -226,7 +234,8 @@ class TryOnGenerator @Inject constructor(
 
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
-        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, outfitName, job.note, generatedBy, job.outfitId, pose?.id)
+        val parts = job.worn.filter { it.type != null }.groupBy({ it.garmentId }, { it.type!! })
+        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, parts, outfitName, job.note, generatedBy, job.outfitId, pose?.id)
 
         // 几个视角一起生成：每个视角都要有自己的模特图，提示词要支持（见类说明）
         val ordered = views.sorted()
@@ -379,14 +388,26 @@ class TryOnGenerator @Inject constructor(
         }
     }
 
-    private fun Garment.toTryOnItem(snapshot: TaxonomySnapshot): Item? {
+    /**
+     * 试穿用的一件衣物。[type] 不为空时只取照片中的这一类（照片里有几类衣物时）：按 AI 识别到的位置裁剪，
+     * 描述只写这一件，并说明照片里有多件衣物、只取哪一类；整件衣物的类别、标签描述的是整张照片，不再写进去
+     */
+    private fun Garment.toTryOnItem(snapshot: TaxonomySnapshot, type: GarmentType?): Item? {
         val cover = coverImage ?: return null
-        val slot = TryOnResolver.resolveType(tryOn, snapshot.garmentTypeOf(categoryIds), tags).slot
+        val parts = TryOnResolver.resolveParts(tryOn, snapshot.garmentTypeOf(categoryIds), tags)
+        if (type != null) {
+            val part = parts.firstOrNull { it.type == type } ?: TryOnPart(type)
+            val name = part.name.ifBlank { "$displayName · ${type.label}" }
+            val description = "$name（这张照片里有多件衣物，只取其中的${type.label}）"
+            return Item(name, cover.fileName, part.bbox, ImagePrompts.GarmentInfo(type.slot, description))
+        }
+        val part = parts.firstOrNull()
+        val slot = part?.type?.slot ?: TryOnResolver.resolveType(tryOn, snapshot.garmentTypeOf(categoryIds), tags).slot
         val details = snapshot.names(categoryIds) +
             listOf(TagDimension.COLOR, TagDimension.PATTERN, TagDimension.MATERIAL, TagDimension.CATEGORY).flatMap { tags[it] }
         val description = (listOf(displayName) + details).distinct().joinToString("，") +
             tags.description.trim().takeIf { it.isNotEmpty() }?.let { "。" + it.take(80) }.orEmpty()
-        return Item(displayName, cover.fileName, tryOn.bbox, ImagePrompts.GarmentInfo(slot, description))
+        return Item(displayName, cover.fileName, part?.bbox ?: tryOn.bbox, ImagePrompts.GarmentInfo(slot, description))
     }
 
     private suspend fun references(items: List<Item>, budget: Int): List<TryOnAiService.GarmentReference> =
@@ -405,6 +426,7 @@ class TryOnGenerator @Inject constructor(
         private val jobId: String,
         private val modelId: String,
         private val garmentIds: List<String>,
+        private val garmentParts: Map<String, List<GarmentType>>,
         private val name: String,
         private val note: String,
         private val generatedBy: String,
@@ -427,6 +449,7 @@ class TryOnGenerator @Inject constructor(
                         name = name,
                         bodyProfileId = modelId,
                         garmentIds = garmentIds,
+                        garmentParts = garmentParts,
                         note = note,
                         generatedBy = generatedBy,
                         poseId = poseId,

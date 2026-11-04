@@ -13,6 +13,7 @@ import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.Outfit
@@ -20,6 +21,7 @@ import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.pose.PoseDetector
 import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
@@ -65,13 +67,20 @@ sealed interface PoseCreation {
     data class Failed(val message: String) : PoseCreation
 }
 
-/** 可以试穿的衣物 */
+/**
+ * 可以试穿的衣物。照片里有几类衣物（用户选了多个试穿类别）时，每一类各是一件：[id] 是选择用的键（见 [WornGarment.key]），
+ * [garmentId] 是衣物本身，[type] 是穿的哪一类；整件穿上时 [type] 为 null、[id] 就是衣物 id
+ */
 data class WearableGarment(
     val id: String,
     val name: String,
     val thumbName: String?,
     val slot: TryOnSlot,
-)
+    val garmentId: String = id,
+    val type: GarmentType? = null,
+) {
+    val worn: WornGarment get() = WornGarment(garmentId, type)
+}
 
 data class TryOnUiState(
     val loading: Boolean = true,
@@ -179,8 +188,8 @@ class TryOnViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
-    /** 等衣物列表加载后要预选的衣物 */
-    private var pendingGarmentIds: List<String> = listOfNotNull(route.garmentId)
+    /** 等衣物列表加载后要预选的衣物（[WornGarment.type] 为空时穿上这张照片的所有类别） */
+    private var pendingGarments: List<WornGarment> = listOfNotNull(route.garmentId?.let { WornGarment(it) })
 
     private val _state = MutableStateFlow(TryOnUiState())
     val state: StateFlow<TryOnUiState> = _state.asStateFlow()
@@ -221,7 +230,7 @@ class TryOnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             combine(garmentRepository.summaries, taxonomyRepository.snapshot) { _, taxonomy -> taxonomy }
-                .mapLatest { taxonomy -> garmentRepository.getAll().mapNotNull { it.toWearable(taxonomy) } }
+                .mapLatest { taxonomy -> garmentRepository.getAll().flatMap { it.toWearables(taxonomy) } }
                 .collect { garments ->
                     _state.update { s ->
                         // 衣物被删除或改成不可试穿时，同步移除选择
@@ -337,13 +346,13 @@ class TryOnViewModel @Inject constructor(
             _messages.trySend(problem ?: R.string.tryon_need_model_image)
             return
         }
-        val garmentIds = s.worn.map { it.id }
+        val worn = s.worn.map { it.worn }
         val note = s.note.trim()
         // 与模特相同的项等于跟随模特
         val look = s.look.relativeTo(model.look)
         // 连点或重复提交：相同的试穿还在排队或生成中
         val duplicate = s.jobs.any {
-            (it.queued || it.running) && it.modelId == model.id && it.garmentIds == garmentIds &&
+            (it.queued || it.running) && it.modelId == model.id && it.worn == worn &&
                 it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look && it.together == s.together
         }
         if (duplicate) {
@@ -352,7 +361,7 @@ class TryOnViewModel @Inject constructor(
         }
         val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
         val title = s.worn.joinToString(" + ") { it.name }
-        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title, look, s.together) ?: return
+        generator.start(model.id, worn, s.views, note, s.pose?.id, title, look, s.together) ?: return
         if (busy) _messages.trySend(R.string.tryon_queued)
     }
 
@@ -387,21 +396,33 @@ class TryOnViewModel @Inject constructor(
     private suspend fun prefillFrom(outfitId: String) {
         val outfit = outfits.get(outfitId) ?: return
         _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note, poseId = outfit.poseId) }
-        pendingGarmentIds = outfit.garmentIds
+        pendingGarments = outfit.worn
         applyPendingGarments()
     }
 
     private fun applyPendingGarments() {
         val s = _state.value
-        if (s.loading || pendingGarmentIds.isEmpty()) return
-        pendingGarmentIds.mapNotNull { id -> s.garments.firstOrNull { it.id == id } }.forEach(::wear)
-        pendingGarmentIds = emptyList()
+        if (s.loading || pendingGarments.isEmpty()) return
+        pendingGarments.flatMap { w -> s.garments.filter { it.garmentId == w.garmentId && (w.type == null || it.type == w.type) } }.forEach(::wear)
+        pendingGarments = emptyList()
     }
 
-    private fun Garment.toWearable(taxonomy: TaxonomySnapshot): WearableGarment? {
-        val type = TryOnResolver.resolveType(tryOn, taxonomy.garmentTypeOf(categoryIds), tags)
-        val cover = coverImage ?: return null
-        if (!type.wearable) return null
-        return WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = type.slot)
+    /** 一件衣物在试穿页里的样子：照片里有几类衣物时每一类各一件，名称用 AI 识别到的这一件的名称 */
+    private fun Garment.toWearables(taxonomy: TaxonomySnapshot): List<WearableGarment> {
+        val cover = coverImage ?: return emptyList()
+        val parts = TryOnResolver.resolveParts(tryOn, taxonomy.garmentTypeOf(categoryIds), tags)
+        if (!tryOn.multiPart || parts.size < 2) {
+            return parts.take(1).map { WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = it.type.slot) }
+        }
+        return parts.map { part ->
+            WearableGarment(
+                id = WornGarment(id, part.type).key,
+                name = part.name.ifBlank { "$displayName · ${part.type.label}" },
+                thumbName = cover.thumbName,
+                slot = part.type.slot,
+                garmentId = id,
+                type = part.type,
+            )
+        }
     }
 }

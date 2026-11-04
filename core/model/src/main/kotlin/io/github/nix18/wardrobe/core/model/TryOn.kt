@@ -79,9 +79,57 @@ data class NormalizedRect(val left: Float, val top: Float, val right: Float, val
 /**
  * 试穿参数。全部可选：[type] 为 AUTO 时由类别、AI 标签推断；
  * [bbox] 是 AI 识别出的衣物在照片中的位置，试穿时据此裁出衣物作为参考图。
+ *
+ * 一张照片里可以有几类衣物（整套穿搭、上下装套装等）：[parts] 是用户选的几个试穿类别（不少于两个时生效，
+ * 第一个也写在 [type] 里，旧版本仍能当作一件衣物来用），试穿时这张照片分别出现在这几个位置，每次选其中一类穿上。
+ * [detected] 是 AI 在照片里识别到的各件衣物（类别、位置、名称），只用来给选中的类别找到裁剪位置和名称。
  */
 @Serializable
 data class TryOnSpec(
     val type: GarmentType = GarmentType.AUTO,
     val bbox: NormalizedRect? = null,
+    val parts: List<GarmentType> = emptyList(),
+    val detected: List<TryOnPart> = emptyList(),
+) {
+    /** 是否选了多个试穿类别 */
+    val multiPart: Boolean get() = parts.size >= 2
+
+    /** 用户手动选的试穿类别（不含“自动”“不参与试穿”） */
+    val chosenTypes: List<GarmentType> get() = if (multiPart) parts else listOfNotNull(type.takeIf { it.wearable })
+
+    /**
+     * 点选一个试穿类别：“自动”“不参与试穿”单选；其余可以多选（一张照片里有几类衣物，如整套穿搭），
+     * 选了不止一个时记在 [parts]，第一个同时写在 [type]
+     */
+    fun toggle(choice: GarmentType): TryOnSpec {
+        val next = when {
+            !choice.wearable -> emptyList()
+            choice in chosenTypes -> chosenTypes - choice
+            else -> chosenTypes + choice
+        }
+        return when {
+            choice == GarmentType.NONE -> copy(type = GarmentType.NONE, parts = emptyList())
+            next.isEmpty() -> copy(type = GarmentType.AUTO, parts = emptyList())
+            next.size == 1 -> copy(type = next.single(), parts = emptyList())
+            else -> copy(type = next.first(), parts = next)
+        }
+    }
+}
+
+/** 照片里的一件衣物：试穿类别、在照片中的位置、简短名称（如“蓝色直筒牛仔裤”） */
+@Serializable
+data class TryOnPart(
+    val type: GarmentType,
+    val bbox: NormalizedRect? = null,
+    val name: String = "",
 )
+
+/**
+ * 试穿时穿上的一件衣物：[type] 不为空时只穿这张照片里的这一类（照片里有几类衣物、选了多个试穿类别时），
+ * 为空时就是这件衣物本身
+ */
+@Serializable
+data class WornGarment(val garmentId: String, val type: GarmentType? = null) {
+    /** 试穿页选择用的键：同一张照片的不同类别各算一件 */
+    val key: String get() = if (type == null) garmentId else "$garmentId#${type.name}"
+}

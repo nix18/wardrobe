@@ -95,10 +95,16 @@ data class Outfit(
     val generatedBy: String = "",
     /** 生成时使用的动作（内置动作或用户模板的 id）；null 表示默认姿势 */
     val poseId: String? = null,
+    /** 只穿了照片中某几类的衣物：衣物 id → 穿的试穿类别（照片里有几类衣物时）；其余衣物整件穿上 */
+    val garmentParts: Map<String, List<GarmentType>> = emptyMap(),
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
 ) : SyncEntity {
+    /** 试穿时穿上的衣物（按记录的顺序） */
+    val worn: List<WornGarment>
+        get() = garmentIds.flatMap { id -> garmentParts[id]?.map { WornGarment(id, it) } ?: listOf(WornGarment(id)) }
+
     fun image(view: TryOnView): String? = when (view) {
         TryOnView.FRONT -> frontImage
         TryOnView.SIDE -> sideImage

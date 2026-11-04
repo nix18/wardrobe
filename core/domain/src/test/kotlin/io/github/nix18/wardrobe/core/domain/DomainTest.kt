@@ -5,7 +5,9 @@ import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import kotlinx.coroutines.flow.toList
@@ -117,6 +119,36 @@ class DomainTest {
         // 配饰也可以参与 AI 试穿
         val bag = GarmentTags.of(TagDimension.CATEGORY to listOf("托特包"))
         assertEquals(TryOnSlot.ACCESSORY, TryOnResolver.resolveType(TryOnSpec(), null, bag).slot)
+    }
+
+    /** 一张照片里有几类衣物：选了多个试穿类别时每类一部分，位置与名称取 AI 识别到的同类衣物 */
+    @Test
+    fun tryOnResolver_partsOfAMultiGarmentPhoto() {
+        val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("T恤"))
+        val main = NormalizedRect(0.2f, 0.1f, 0.8f, 0.5f)
+        val pantsBox = NormalizedRect(0.25f, 0.45f, 0.75f, 0.95f)
+        val detected = listOf(
+            TryOnPart(GarmentType.TOP, main, "白色圆领T恤"),
+            TryOnPart(GarmentType.PANTS, pantsBox, "蓝色直筒牛仔裤"),
+            TryOnPart(GarmentType.SHOES, null, "白色运动鞋"),
+        )
+        // 只有一类：识别到的同类衣物位置优先，没有时用整件衣物的位置
+        val single = TryOnResolver.resolveParts(TryOnSpec(bbox = main, detected = detected), null, tags)
+        assertEquals(listOf(TryOnPart(GarmentType.TOP, main, "白色圆领T恤")), single)
+        assertEquals(listOf(TryOnPart(GarmentType.TOP, main)), TryOnResolver.resolveParts(TryOnSpec(bbox = main), null, tags))
+
+        // 选了上装和长裤：各自的位置和名称
+        val spec = TryOnSpec(type = GarmentType.TOP, bbox = main, parts = listOf(GarmentType.TOP, GarmentType.PANTS), detected = detected)
+        assertTrue(spec.multiPart)
+        assertEquals(
+            listOf(TryOnPart(GarmentType.TOP, main, "白色圆领T恤"), TryOnPart(GarmentType.PANTS, pantsBox, "蓝色直筒牛仔裤")),
+            TryOnResolver.resolveParts(spec, null, tags),
+        )
+        // 没识别到的类别不裁剪；主要的那件用整件衣物的位置
+        val noDetection = TryOnResolver.resolveParts(spec.copy(detected = emptyList(), parts = listOf(GarmentType.PANTS, GarmentType.TOP)), null, tags)
+        assertEquals(listOf(TryOnPart(GarmentType.PANTS, null), TryOnPart(GarmentType.TOP, main)), noDetection)
+        // 不参与试穿的类别不算
+        assertEquals(emptyList(), TryOnResolver.resolveParts(TryOnSpec(type = GarmentType.NONE), null, tags))
     }
 
     @Test

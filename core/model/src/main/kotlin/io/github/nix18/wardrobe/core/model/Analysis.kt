@@ -14,6 +14,8 @@ data class GarmentAnalysis(
     val tags: GarmentTags = GarmentTags(),
     /** 衣物在照片中的位置（归一化），用于试穿贴图裁剪 */
     val bbox: NormalizedRect? = null,
+    /** 照片里能看清、可以单独穿上的各件衣物（含主要的那件）；照片里有几类衣物时，用户选多个试穿类别要用到 */
+    val parts: List<TryOnPart> = emptyList(),
     /** 识别所用模型 */
     val model: String? = null,
 )

@@ -119,7 +119,11 @@ class OutfitDetailViewModel @Inject constructor(
             outfits.observe(id).collect { outfit ->
                 val modelName = outfit?.bodyProfileId?.let { bodies.get(it)?.name }
                 val garments = outfit?.garmentIds?.let { ids ->
-                    garmentRepository.getMany(ids).map { g -> OutfitGarment(g.id, g.displayName, g.coverImage?.thumbName) }
+                    garmentRepository.getMany(ids).map { g ->
+                        // 照片里有几类衣物、只穿了其中几类时注明
+                        val parts = outfit.garmentParts[g.id].orEmpty().joinToString("、") { it.label }
+                        OutfitGarment(g.id, if (parts.isEmpty()) g.displayName else "${g.displayName}（$parts）", g.coverImage?.thumbName)
+                    }
                 }.orEmpty()
                 val poseName = poses.guide(outfit?.poseId)?.name
                 _state.update { OutfitDetailUiState(false, outfit, modelName, garments, poseName) }

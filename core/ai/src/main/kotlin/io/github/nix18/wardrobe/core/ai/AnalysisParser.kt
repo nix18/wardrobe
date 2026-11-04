@@ -7,6 +7,7 @@ import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnPart
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -40,8 +41,22 @@ object AnalysisParser {
             garmentType = GarmentType.parse(obj.firstOf("garment_type", "garmentType", "type", "试穿版型").asStringOrNull()),
             tags = tags.copy(description = description.trim()).normalized(),
             bbox = parseBox(obj.firstOf("bbox", "box", "bounding_box", "位置"), imageWidth, imageHeight),
+            parts = parseParts(obj.firstOf("parts", "items", "garments", "各件衣物"), imageWidth, imageHeight),
         )
     }
+
+    /** 照片里的各件衣物：每项要有能识别的试穿类别；同一类只取第一件，不参与试穿的去掉 */
+    private fun parseParts(element: kotlinx.serialization.json.JsonElement?, imageWidth: Int?, imageHeight: Int?): List<TryOnPart> =
+        (element as? JsonArray).orEmpty().mapNotNull { item ->
+            val obj = item.asObjectOrNull() ?: return@mapNotNull null
+            val type = GarmentType.parse(obj.firstOf("garment_type", "garmentType", "type", "试穿类别").asStringOrNull())
+                ?.takeIf { it.wearable } ?: return@mapNotNull null
+            TryOnPart(
+                type = type,
+                bbox = parseBox(obj.firstOf("bbox", "box", "bounding_box", "位置"), imageWidth, imageHeight),
+                name = obj.firstOf("name", "名称", "title").asStringOrNull()?.trim().orEmpty(),
+            )
+        }.distinctBy { it.type }
 
     fun parseTags(source: JsonObject): GarmentTags {
         val values = mutableMapOf<String, List<String>>()

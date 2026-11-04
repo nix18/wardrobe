@@ -211,7 +211,8 @@ class GarmentEditViewModel @Inject constructor(
 
     fun setDescription(value: String) = editDraft { d -> d.copy(tags = d.tags.copy(description = value)) }
 
-    fun setTryOnType(type: GarmentType) = editDraft { d -> d.copy(tryOn = d.tryOn.copy(type = type)) }
+    /** 点选试穿类别（见 [io.github.nix18.wardrobe.core.model.TryOnSpec.toggle]：照片里有几类衣物时可以多选） */
+    fun toggleTryOnType(type: GarmentType) = editDraft { d -> d.copy(tryOn = d.tryOn.toggle(type)) }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
