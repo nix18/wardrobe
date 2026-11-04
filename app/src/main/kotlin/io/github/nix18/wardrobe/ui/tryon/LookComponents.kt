@@ -26,11 +26,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.Expression
+import io.github.nix18.wardrobe.core.model.HemStyle
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Makeup
 import io.github.nix18.wardrobe.core.model.ModelLook
+import io.github.nix18.wardrobe.core.model.OuterStyle
 import io.github.nix18.wardrobe.core.model.PhotoStyle
 import io.github.nix18.wardrobe.core.model.Retouch
+import io.github.nix18.wardrobe.core.model.Styling
+import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.FormCard
 import io.github.nix18.wardrobe.ui.components.FormValueRow
@@ -164,6 +168,59 @@ internal fun LookOverrideContent(
             Spacer(Modifier.weight(1f))
             Button(onClick = onDone, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.action_done)) }
         }
+    }
+}
+
+/** 试穿页的“穿法”行：列出对选中衣物生效的穿法（外套、上衣下摆）；[slots] 为选中衣物的位置 */
+@Composable
+internal fun StylingRow(styling: Styling, slots: Set<TryOnSlot>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val parts = listOfNotNull(
+        stringResource(R.string.tryon_styling_outer_value, styling.outer.label).takeIf { Styling.appliesToOuter(slots) },
+        stringResource(R.string.tryon_styling_hem_value, styling.hem.label).takeIf { Styling.appliesToHem(slots) },
+    )
+    FormValueRow(label = stringResource(R.string.tryon_styling), value = parts.joinToString(" · "), onClick = onClick, modifier = modifier)
+}
+
+/** 选择这次试穿的穿法：只列出对选中衣物生效的组 */
+@Composable
+internal fun StylingSheet(styling: Styling, slots: Set<TryOnSlot>, onChange: (Styling) -> Unit, onDismiss: () -> Unit) {
+    AppBottomSheet(onDismissRequest = onDismiss, title = stringResource(R.string.tryon_styling)) {
+        StylingContent(styling, slots, onChange, onDismiss)
+    }
+}
+
+/** [StylingSheet] 的内容（截图测试直接渲染） */
+@Composable
+internal fun StylingContent(styling: Styling, slots: Set<TryOnSlot>, onChange: (Styling) -> Unit, onDone: () -> Unit) {
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Text(
+            stringResource(R.string.tryon_styling_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (Styling.appliesToOuter(slots)) {
+            OptionGroup(R.string.tryon_styling_outer, styling.outer, OuterStyle.entries, { it.label }) { onChange(styling.copy(outer = it)) }
+        }
+        if (Styling.appliesToHem(slots)) {
+            OptionGroup(R.string.tryon_styling_hem, styling.hem, HemStyle.entries, { it.label }) { onChange(styling.copy(hem = it)) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp), horizontalArrangement = Arrangement.End) {
+            Button(onClick = onDone, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.action_done)) }
+        }
+    }
+}
+
+/** 一组单选项：标题 + 可换行的标签 */
+@Composable
+private fun <T> OptionGroup(title: Int, selected: T, options: List<T>, label: (T) -> String, onSelect: (T) -> Unit) {
+    Text(
+        stringResource(title),
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option -> TagPill(text = label(option), selected = option == selected, onClick = { onSelect(option) }) }
     }
 }
 

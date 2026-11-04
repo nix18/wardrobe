@@ -110,6 +110,8 @@ private fun parseDataArray(root: JsonObject): ParsedImages {
 /**
  * 火山方舟 Seedream：POST /images/generations，参考图放在 image（单张为字符串、多张为数组，支持 data URI）。
  * Seedream 4 起按 [ImageSizes] 指定宽高，更早的模型用 “2K”，由模型按提示词中的比例描述决定宽高。
+ * 要一组图（[ImageGenRequest.count] > 1）时打开组图：sequential_image_generation = auto，并限定张数；
+ * 同一次请求画出的几张相互一致，按实际返回的张数计费。
  */
 internal object ArkImagesAdapter : JsonImageAdapter() {
     override fun buildJson(config: AiProviderConfig, request: ImageGenRequest): JsonObject = buildJsonObject {
@@ -121,6 +123,10 @@ internal object ArkImagesAdapter : JsonImageAdapter() {
             else -> putJsonArray("image") { request.images.forEach { add(it.dataUrl()) } }
         }
         put("size", ImageSizes.ark(config.model, request.aspect))
+        if (request.count > 1) {
+            put("sequential_image_generation", "auto")
+            putJsonObject("sequential_image_generation_options") { put("max_images", request.count) }
+        }
         put("response_format", "b64_json")
         put("watermark", false)
     }

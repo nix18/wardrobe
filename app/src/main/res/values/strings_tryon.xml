@@ -111,7 +111,7 @@
     <string name="pose_saved">已保存动作模板，并选为本次试穿的动作</string>
     <string name="tryon_views">生成视角</string>
     <string name="tryon_note">补充要求（可选）</string>
-    <string name="tryon_note_placeholder">例如：外套敞开穿、上衣塞进裤子里</string>
+    <string name="tryon_note_placeholder">例如：袖子挽到小臂、衬衫领口解开一颗扣子</string>
     <string name="tryon_generate">生成试穿</string>
     <string name="tryon_generate_cost">将调用图像模型 %1$d 次，约需 %2$d～%3$d 秒</string>
     <string name="tryon_look">妆容与表情</string>
@@ -119,6 +119,16 @@
     <string name="tryon_look_follow_value">跟随模特 · %1$s</string>
     <string name="tryon_look_hint">只影响这次试穿，不修改模特；没有调整的项沿用模特的外观风格。</string>
     <string name="tryon_look_reset">全部跟随模特</string>
+    <string name="tryon_styling">穿法</string>
+    <string name="tryon_styling_hint">衣物照片看不出来的穿法在这里定好，每个视角都按同样的穿法生成；没有选的部位保留模特原来的衣服。</string>
+    <string name="tryon_styling_outer">外套</string>
+    <string name="tryon_styling_hem">上衣下摆</string>
+    <string name="tryon_styling_outer_value">外套%1$s</string>
+    <string name="tryon_styling_hem_value">下摆%1$s</string>
+    <string name="tryon_together">一张图同时生成</string>
+    <string name="tryon_together_desc">选中的视角画在同一张图里再切开，穿法和动作更一致，只调用 1 次图像模型；每个视角的清晰度会降低</string>
+    <string name="tryon_together_sets">当前图像服务支持组图：选中的视角在一次请求里一起生成，穿法和动作保持一致</string>
+    <string name="tryon_generate_cost_set">将一次生成 %1$d 张图，约需 %2$d～%3$d 秒</string>
     <string name="tryon_need_model_image">所选模特还没有形象图</string>
     <string name="tryon_need_garment">至少选择一件衣物</string>
     <string name="tryon_need_view">至少选择一个视角</string>

@@ -11,6 +11,25 @@ import kotlin.test.assertTrue
 
 class ModelSheetTest {
 
+    /** 多视角试穿图：三个（或两个）全身人物并排，切开后每张 3:4、各一个人、人物居中，顺序与列一致 */
+    @Test
+    fun splitsMultiViewTryOnSheets() {
+        val three = assertNotNull(ModelSheet.splitViews(sheet(centers = listOf(250, 820, 1330)), 3))
+        assertEquals(3, three.size)
+        for (view in three) {
+            assertEquals(H, view.height)
+            assertEquals(H * 3 / 4, view.width)
+            assertEquals(1, figures(view))
+            assertTrue(kotlin.math.abs(centerOfFigure(view) - view.width / 2f) <= view.width * 0.02f, "人物居中")
+        }
+        val two = assertNotNull(ModelSheet.splitViews(sheet(centers = listOf(420, 1180)), 2))
+        assertEquals(2, two.size)
+        two.forEach { assertEquals(1, figures(it)) }
+        // 人物跨过切线、少画了一个人：切不开
+        assertNull(ModelSheet.splitViews(sheet(centers = listOf(250, 820, 1330), arms = 1 to 540), 3))
+        assertNull(ModelSheet.splitViews(sheet(centers = listOf(420, 1180)), 3))
+    }
+
     @Test
     fun splitsFourColumnsAtTheGaps() {
         // 人物不在四等分线正中（模型很少画得刚好等宽）：切线要落在人物之间的空隙里

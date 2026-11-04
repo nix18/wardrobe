@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
+import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.LookOverride
@@ -16,6 +18,7 @@ import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
+import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseDetector
@@ -26,6 +29,7 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelJob
@@ -83,6 +87,12 @@ data class TryOnUiState(
     val note: String = "",
     /** 这次试穿对模特外观（妆容、表情等）的临时调整，不修改模特 */
     val look: LookOverride = LookOverride(),
+    /** 穿法（外套、上衣下摆），只对选中的衣物生效 */
+    val styling: Styling = Styling(),
+    /** 几个视角并排画在一张图里一起生成（设置项） */
+    val together: Boolean = false,
+    /** 试穿用的图像服务支持组图：选了不止一个视角时总是一起生成 */
+    val imageSets: Boolean = false,
     /** 排队中、进行中与失败的试穿任务 */
     val jobs: List<TryOnJob> = emptyList(),
     /** 最近一次全部成功的试穿任务 */
@@ -113,6 +123,15 @@ data class TryOnUiState(
     val worn: List<WearableGarment>
         get() = SLOTS.flatMap { slot -> selection[slot].orEmpty().mapNotNull { id -> garments.firstOrNull { it.id == id } } }
 
+    /** 选中衣物的位置 */
+    val wornSlots: Set<TryOnSlot> get() = selection.filterValues { it.isNotEmpty() }.keys
+
+    /** 选中的衣物有可以选择的穿法（外套，或没有连衣裙时的上装） */
+    val stylingApplies: Boolean get() = Styling.appliesToOuter(wornSlots) || Styling.appliesToHem(wornSlots)
+
+    /** 选中的几个视角会一起生成（组图，或并排画在一张图里） */
+    val generatesTogether: Boolean get() = views.size >= 2 && (imageSets || together)
+
     /** [id] 在其位置里的层次（1 起，由内到外）；未选中为 0 */
     fun layerOf(slot: TryOnSlot, id: String): Int = selection[slot].orEmpty().indexOf(id) + 1
 
@@ -130,15 +149,14 @@ data class TryOnUiState(
     val canGenerate: Boolean
         get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
 
-    /** 将调用图像模型的次数：每个视角一次 */
-    val imageCalls: Int get() = views.size
+    /** 将调用图像模型的次数：分别生成时每个视角一次，并排画在一张图里时一次；组图按张数计费，等同于每个视角一次 */
+    val imageCalls: Int get() = if (generatesTogether && !imageSets) 1 else views.size
 
     /**
-     * 依次进行的轮数，用于估算耗时：有正面且不止一个视角时先生成正面（其余视角要参考它），
-     * 其余视角并行生成，同一服务默认同时发出 2 个请求
+     * 依次进行的轮数，用于估算耗时：分别生成时各视角并行，同一服务默认同时发出 2 个请求；
+     * 一起生成只有一个请求，但要画出几个视角，按两轮估算
      */
-    val rounds: Int
-        get() = if (TryOnView.FRONT in views && views.size > 1) 1 + views.size / 2 else (views.size + 1) / 2
+    val rounds: Int get() = if (generatesTogether) 2 else (views.size + 1) / 2
 
     companion object {
         /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
@@ -166,6 +184,7 @@ class TryOnViewModel @Inject constructor(
     private val poseDetector: PoseDetector,
     private val runner: ImageTaskRunner,
     private val requests: TryOnRequests,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -203,6 +222,13 @@ class TryOnViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            // 试穿用哪个服务取决于服务列表与“按任务指定服务”的设置
+            combine(providers.providers, settings.settings) { _, s -> s }.collect { s ->
+                val imageSets = providers.resolveFor(AiTask.TRY_ON)?.let(TryOnAiService::supportsImageSets) ?: false
+                _state.update { it.copy(together = s.tryOnTogether, imageSets = imageSets) }
+            }
+        }
+        viewModelScope.launch {
             combine(garmentRepository.summaries, taxonomyRepository.snapshot) { _, taxonomy -> taxonomy }
                 .mapLatest { taxonomy -> garmentRepository.getAll().mapNotNull { it.toWearable(taxonomy) } }
                 .collect { garments ->
@@ -231,6 +257,13 @@ class TryOnViewModel @Inject constructor(
     fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
 
     fun setLook(look: LookOverride) = _state.update { it.copy(look = look) }
+
+    fun setStyling(styling: Styling) = _state.update { it.copy(styling = styling) }
+
+    fun setTogether(enabled: Boolean) {
+        _state.update { it.copy(together = enabled) }
+        viewModelScope.launch { settings.setTryOnTogether(enabled) }
+    }
 
     /** 选择动作；null 为默认 */
     fun selectPose(id: String?) = _state.update { it.copy(poseId = id) }
@@ -322,7 +355,8 @@ class TryOnViewModel @Inject constructor(
         // 连点或重复提交：相同的试穿还在排队或生成中
         val duplicate = s.jobs.any {
             (it.queued || it.running) && it.modelId == model.id && it.garmentIds == garmentIds &&
-                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look
+                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look &&
+                it.styling == s.styling && it.together == s.together
         }
         if (duplicate) {
             _messages.trySend(R.string.tryon_busy)
@@ -330,7 +364,7 @@ class TryOnViewModel @Inject constructor(
         }
         val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
         val title = s.worn.joinToString(" + ") { it.name }
-        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title, look) ?: return
+        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title, look, s.styling, s.together) ?: return
         if (busy) _messages.trySend(R.string.tryon_queued)
     }
 

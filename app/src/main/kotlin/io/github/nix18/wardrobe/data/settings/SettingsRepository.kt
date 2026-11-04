@@ -74,6 +74,8 @@ data class AppSettings(
     val privacyAcceptedVersion: Int = 0,
     /** 已同意使用人物照片（发送给 AI 生成模特与试穿图前的单独同意）；与设备相关，不同步 */
     val portraitConsent: Boolean = false,
+    /** 试穿的几个视角并排画在一张图里一起生成（穿法更一致、只调用一次，每个视角的清晰度降低）；支持组图的服务不看这一项 */
+    val tryOnTogether: Boolean = false,
 ) {
     fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId.takeUnless { task.generatesImage }
 }
@@ -114,6 +116,7 @@ class SettingsRepository @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val PRIVACY_VERSION = intPreferencesKey("privacy_accepted_version")
         val PORTRAIT_CONSENT = booleanPreferencesKey("portrait_consent")
+        val TRY_ON_TOGETHER = booleanPreferencesKey("try_on_together")
 
         /** 参与同步的设置项 → 用户最后修改时间 */
         val SYNC_STAMPS = stringPreferencesKey("sync_setting_stamps")
@@ -124,7 +127,7 @@ class SettingsRepository @Inject constructor(
 
     /** 参与同步的设置项（同步记录 id 为偏好键名） */
     private val syncedStringKeys = listOf(Keys.THEME, Keys.DEFAULT_PROVIDER, Keys.TASK_PROVIDERS, Keys.DEDUPE, Keys.EMBEDDING, Keys.DEFAULT_BODY)
-    private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD)
+    private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD, Keys.TRY_ON_TOGETHER)
 
     private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
 
@@ -155,6 +158,7 @@ class SettingsRepository @Inject constructor(
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
             privacyAcceptedVersion = p[Keys.PRIVACY_VERSION] ?: 0,
             portraitConsent = p[Keys.PORTRAIT_CONSENT] ?: false,
+            tryOnTogether = p[Keys.TRY_ON_TOGETHER] ?: false,
         )
     }
 
@@ -229,6 +233,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setAutoAnalyze(enabled: Boolean) = editSynced { it[Keys.AUTO_ANALYZE] = enabled }
 
     suspend fun setCheckDuplicateOnAdd(enabled: Boolean) = editSynced { it[Keys.CHECK_DUP_ON_ADD] = enabled }
+
+    suspend fun setTryOnTogether(enabled: Boolean) = editSynced { it[Keys.TRY_ON_TOGETHER] = enabled }
 
 
     suspend fun setDedupe(settings: DedupeSettings) =
