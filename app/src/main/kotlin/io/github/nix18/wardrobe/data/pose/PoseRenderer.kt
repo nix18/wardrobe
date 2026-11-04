@@ -83,6 +83,27 @@ object PoseRenderer {
         }
     }
 
+    /**
+     * 几个视角的骨骼并排画成一张（几个视角一起生成试穿图时用），从左到右与 [skeletons] 的顺序相同；
+     * 每个视角的远侧关节（[Pair.second]）画得暗一些
+     */
+    fun renderSheetForAi(skeletons: List<Pair<PoseSkeleton, Set<PoseJoint>>>): ImagePayload {
+        val width = AI_WIDTH * skeletons.size
+        val bitmap = Bitmap.createBitmap(width, AI_HEIGHT, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.BLACK)
+            skeletons.forEachIndexed { i, (skeleton, far) ->
+                draw(canvas, skeleton, i * AI_WIDTH.toFloat(), 0f, AI_WIDTH.toFloat(), AI_HEIGHT.toFloat(), far, faceLines = false)
+            }
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            return ImagePayload(out.toByteArray(), "image/png", width, AI_HEIGHT)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun color(index: Int, alpha: Int): Int {
         val rgb = PoseSkeleton.COLORS[index % PoseSkeleton.COLORS.size]
         return (alpha shl 24) or rgb

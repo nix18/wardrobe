@@ -5,11 +5,13 @@ import io.github.nix18.wardrobe.core.ai.ImagePayload
 /**
  * 与具体接口无关的图像生成请求。
  * [images] 为参考图（按顺序对应提示词中的“图1、图2…”），为空时是文生图。
+ * [count] 大于 1 时要求一次返回一组相互一致的图（只有支持组图的接口能用，见 TryOnAiService.supportsImageSets）。
  */
 class ImageGenRequest(
     val prompt: String,
     val images: List<ImagePayload> = emptyList(),
     val aspect: ImageAspect = ImageAspect.PORTRAIT,
+    val count: Int = 1,
 )
 
 /** 期望的画面形状，各接口的具体尺寸见 [ImageSizes]（不支持指定尺寸的接口靠提示词描述） */
@@ -19,6 +21,20 @@ enum class ImageAspect {
     SQUARE,
     /** 横版模特设定图：四个视角并排（约 2:1） */
     SHEET,
+    /** 两个视角的试穿图并排（两个 3:4，即 3:2） */
+    TWO_VIEWS,
+    /** 三个视角的试穿图并排（三个 3:4，即 9:4） */
+    THREE_VIEWS,
+    ;
+
+    companion object {
+        /** [count] 个竖版视角并排的画面 */
+        fun views(count: Int): ImageAspect = when (count) {
+            2 -> TWO_VIEWS
+            3 -> THREE_VIEWS
+            else -> throw IllegalArgumentException("不支持 $count 个视角并排")
+        }
+    }
 }
 
 class GeneratedImage(val bytes: ByteArray, val mimeType: String) {

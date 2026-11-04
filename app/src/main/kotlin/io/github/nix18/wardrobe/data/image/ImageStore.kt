@@ -158,6 +158,35 @@ class ImageStore @Inject constructor(
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
 
+    /**
+     * 几个视角一起生成试穿图时的底图：各视角的模特图按同样的高度 [height] 并排拼成一张横版图，每格 3:4
+     * （不是 3:4 的照片居中放进格子，空出的部分用该图左上角的背景色填满）。AI 生成的图片与 [readForAi] 一样清理后再拼
+     */
+    suspend fun viewSheetForAi(fileNames: List<String>, height: Int): ImagePayload = withContext(Dispatchers.IO) {
+        val cell = height * 3 / 4
+        val sheet = Bitmap.createBitmap(cell * fileNames.size, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        fileNames.forEachIndexed { index, fileName ->
+            if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+            val bitmap = if (isAiGeneratedImage(fileName)) {
+                cleanForReference(decode(ImageSource.FromFile(file(fileName)), MAX_SIDE), height, grain = true)
+            } else {
+                val decoded = decode(ImageSource.FromFile(file(fileName)), height * 2)
+                resizeSmooth(decoded, height).also { if (it !== decoded) decoded.recycle() }
+            }
+            val scale = minOf(cell.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
+            val w = bitmap.width * scale
+            val h = bitmap.height * scale
+            val left = index * cell.toFloat()
+            canvas.drawRect(RectF(left, 0f, left + cell, height.toFloat()), Paint().apply { color = bitmap.getPixel(0, 0) })
+            canvas.drawBitmap(bitmap, null, RectF(left + (cell - w) / 2f, (height - h) / 2f, left + (cell + w) / 2f, (height + h) / 2f), paint)
+            bitmap.recycle()
+        }
+        val bytes = compress(sheet, REFERENCE_QUALITY)
+        ImagePayload(bytes, "image/jpeg", sheet.width, sheet.height).also { sheet.recycle() }
+    }
+
     /** 按原分辨率（上限 [SHEET_SOURCE_SIDE]）解码模型返回的模特设定图，交给 ModelSheet 切开；不清理，切开后逐张清理 */
     suspend fun decodeSheet(bytes: ByteArray): ReferenceCleaner.Image = withContext(Dispatchers.IO) {
         val bitmap = decode(ImageSource.FromBytes(bytes), SHEET_SOURCE_SIDE)

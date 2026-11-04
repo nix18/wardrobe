@@ -475,8 +475,11 @@ class ScreenshotTest {
             state = TryOnUiState(
                 loading = false,
                 models = listOf(model("m1", "我", "thumbs/look1.jpg", default = true)),
-                garments = listOf(WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP)),
-                selection = mapOf(TryOnSlot.TOP to listOf("7")),
+                garments = listOf(
+                    WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP),
+                    WearableGarment("8", "驼色双排扣大衣", "thumbs/coat.jpg", TryOnSlot.OUTER),
+                ),
+                selection = mapOf(TryOnSlot.TOP to listOf("7"), TryOnSlot.OUTER to listOf("8")),
                 poses = PosePresets.all,
                 look = LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET),
             ),

@@ -51,7 +51,7 @@ import javax.imageio.ImageWriteParam
  * 结果写到仓库根目录的 build/sheet-experiment/<时间>/（git 忽略），密钥不写入任何输出。
  * WARDROBE_MODEL_DIR=<上次的结果目录>：沿用那次切出的 model_*.png，不再生成设定图（只调整试穿提示词时省一次生图）。
  * 报告里记下每张图背景两角的色调（R-G、R-B），用来检查试穿有没有把背景调色。
- * 与应用相同，先试穿正面，侧面、背面附带正面结果对齐穿法；WARDROBE_OUTFIT_REF=0 时三个视角各自独立生成（对照）。
+ * 与应用相同，三个视角各自独立、并行生成；WARDROBE_TOGETHER=1 时改为并排画在一张图里一起生成（1 次生图），在本机切开。
  * WARDROBE_GARMENTS=coat：只试穿一件外套，参考图是穿在人身上的照片（里面是酒红连衣裙），检查别的视角会不会把照片里的内搭穿上；
  * WARDROBE_VARIANTS=0：不生成两组外观的正面；WARDROBE_POSE=<内置动作 id>：按动作试穿（只发送文字说明，不画骨骼图）。
  * v1.0.12 与旧链路的对比结论见 docs/architecture.md 的“AI 试穿 → 流程”。
@@ -129,23 +129,43 @@ class SheetExperiment {
         // WARDROBE_FRONT_ONLY=1：只试穿正面（调整妆容、表情时省几次生图）
         val views = if (System.getenv("WARDROBE_FRONT_ONLY") == "1") listOf(TryOnView.FRONT) else TryOnView.entries
         val pose = PosePresets.get(System.getenv("WARDROBE_POSE"))?.let { TryOnAiService.PoseInput(null, it.description, it.descriptionEn, TryOnView.FRONT) }
-        suspend fun tryOn(view: TryOnView, outfit: ImagePayload?): ByteArray? = runCatching {
-            timed("试穿${view.label}${if (outfit != null) "（参考正面）" else ""}") {
-                service.tryOn(
-                    config, view, bases.getValue(view), view, refs,
-                    pose = pose,
-                    look = TryOnAiService.LookInput(profile.look, profile.gender),
-                    outfit = outfit,
-                    identity = head.takeIf { view != TryOnView.BACK },
-                ).bytes
-            }.also { save(it, out, "tryon_${view.name.lowercase()}") }
-        }.onFailure { note("试穿${view.label} 失败：$it") }.getOrNull()
-        // 与 TryOnGenerator 相同：先生成正面，其余视角附带正面结果（WARDROBE_OUTFIT_REF=0 时各自独立）
-        val sequential = System.getenv("WARDROBE_OUTFIT_REF") != "0" && TryOnView.FRONT in views && views.size > 1
-        val front = if (sequential) tryOn(TryOnView.FRONT, outfit = null) else null
-        val outfit = front?.let { payload(decode(it)) }
+        val together = System.getenv("WARDROBE_TOGETHER") == "1" && views.size > 1
         coroutineScope {
-            val tryOns = views.filterNot { sequential && it == TryOnView.FRONT }.map { view -> async { tryOn(view, outfit) } }
+            val tryOns = if (together) {
+                // 与 TryOnGenerator 的“一张图同时生成”相同：各视角底图并排拼成一张，画好后切开
+                listOf(
+                    async {
+                        runCatching {
+                            val sheet = sideBySide(views.map { split.view(it) })
+                            writePng(sheet, File(out, "input_sheet.png"))
+                            val bytes = timed("一起生成 ${views.size} 个视角") {
+                                service.tryOnTogether(
+                                    config, ImagePrompts.Together.GRID, views, listOf(payload(sheet, maxSide = 4096)), refs,
+                                    pose = pose, look = TryOnAiService.LookInput(profile.look, profile.gender), identity = head,
+                                ).first().bytes
+                            }
+                            save(bytes, out, "tryon_sheet")
+                            val panels = ModelSheet.splitViews(decode(bytes), views.size) ?: error("切不开")
+                            views.zip(panels).forEach { (view, panel) -> writePng(panel, File(out, "tryon_${view.name.lowercase()}.png")) }
+                        }.onFailure { note("一起生成失败：$it") }
+                    },
+                )
+            } else {
+                views.map { view ->
+                    async {
+                        runCatching {
+                            timed("试穿${view.label}") {
+                                service.tryOn(
+                                    config, view, bases.getValue(view), view, refs,
+                                    pose = pose,
+                                    look = TryOnAiService.LookInput(profile.look, profile.gender),
+                                    identity = head.takeIf { view != TryOnView.BACK },
+                                ).bytes
+                            }.also { save(it, out, "tryon_${view.name.lowercase()}") }
+                        }.onFailure { note("试穿${view.label} 失败：$it") }
+                    }
+                }
+            }
             val looks = variants.filter { System.getenv("WARDROBE_VARIANTS") != "0" }.map { (name, override) ->
                 async {
                     runCatching {
@@ -164,6 +184,23 @@ class SheetExperiment {
         out.listFiles { f -> f.name.startsWith("model_") || f.name.startsWith("tryon_") }!!.sortedBy { it.name }.forEach {
             note("背景色调 ${it.nameWithoutExtension}：${backdropTone(toImage(ImageIO.read(it)))}")
         }
+    }
+
+    private fun ModelSheet.Split.view(view: TryOnView) = when (view) {
+        TryOnView.FRONT -> front
+        TryOnView.SIDE -> side
+        TryOnView.BACK -> back
+    }
+
+    /** 几张 3:4 的图按同样的高度并排（与 ImageStore.viewSheetForAi 相同） */
+    private fun sideBySide(images: List<ReferenceCleaner.Image>): ReferenceCleaner.Image {
+        val h = images.first().height
+        val w = h * 3 / 4
+        val scaled = images.map { if (it.width == w && it.height == h) it else ReferenceCleaner.resize(it, w, h) }
+        return ReferenceCleaner.Image(IntArray(w * images.size * h) { k ->
+            val x = k % (w * images.size)
+            scaled[x / w].pixels[(k / (w * images.size)) * w + x % w]
+        }, w * images.size, h)
     }
 
     /** 生成设定图并切开，切出的四张存为 model_*.png；切分失败时返回 null */

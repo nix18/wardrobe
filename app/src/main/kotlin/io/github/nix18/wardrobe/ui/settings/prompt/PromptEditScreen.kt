@@ -155,7 +155,6 @@ private fun PromptEditViewModel.previewImagePrompt(s: PromptEditUiState): String
             english = english,
             look = sample.look,
             gender = sample.gender,
-            outfit = true,
             identity = ImagePrompts.Identity.HEAD,
         )
         AiTask.MODEL_CLEANUP -> ImagePrompts.forModelCleanup(sample, "", english)

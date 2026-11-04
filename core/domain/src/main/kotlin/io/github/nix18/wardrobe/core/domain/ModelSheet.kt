@@ -19,6 +19,9 @@ import kotlin.math.roundToInt
  *    （模型画的人常偏在列的一侧，按列居中时正面人物偏左约 5%，试穿图随底图一起偏）。延伸只从人物外接框外侧留一点边开始：
  *    特写画得很宽时，浅灰 T 恤与背景太接近、不算前景，切线会落在 T 恤上，从列边缘延伸会把它拉成横条纹；
  *    头肩特写裁到人物范围（留边）后同样补成 3:4。
+ *
+ * 多视角试穿图（[splitViews]）用同样的办法切开：几个视角在同一张图里一起画出来，穿法、动作和光线天然一致，
+ * 每个视角仍只比模特形象多一代生成。
  */
 object ModelSheet {
 
@@ -27,36 +30,57 @@ object ModelSheet {
 
     /** 切分设定图；不像四列人物（列数不对、切线穿过人物、某一列没有完整的人）时返回 null */
     fun split(sheet: Image): Split? {
+        val columns = columns(sheet, PANELS) ?: return null
+        // 全身的三列人物要占到画面高度的一半以上
+        if (columns.boxes.drop(1).any { it.bottom - it.top < columns.smallHeight * MIN_FIGURE_HEIGHT }) return null
+        val bodies = columns.panels.drop(1).zip(columns.boxes.drop(1)).map { (cols, box) -> bodyPanel(sheet, cols, box, columns.scale) }
+        val head = headPanel(sheet, columns.panels[0], columns.boxes[0], columns.smallHeight.toFloat() / sheet.height, columns.scale)
+        return Split(head, bodies[0], bodies[1], bodies[2], columns.evenly)
+    }
+
+    /**
+     * 切开多视角试穿图：[count] 个等宽的列，每列一个全身人物，从左到右与请求的视角顺序一致。
+     * 每张补成 3:4、人物居中；切线穿过人物、某一列没有完整的人时返回 null
+     */
+    fun splitViews(sheet: Image, count: Int): List<Image>? {
+        require(count >= 2) { "count must be >= 2" }
+        val columns = columns(sheet, count) ?: return null
+        if (columns.boxes.any { it.bottom - it.top < columns.smallHeight * MIN_FIGURE_HEIGHT }) return null
+        return columns.panels.zip(columns.boxes).map { (cols, box) -> bodyPanel(sheet, cols, box, columns.scale) }
+    }
+
+    /** 各列在原图中的范围、列中人物在缩小图中的外接框，以及缩小图到原图的比例 */
+    private class Columns(val panels: List<IntRange>, val boxes: List<Box>, val scale: Float, val smallHeight: Int, val evenly: Boolean)
+
+    /** 把横版图切成 [count] 列：在等分线附近的空隙处切开，每一列都要有人物 */
+    private fun columns(sheet: Image, count: Int): Columns? {
         if (sheet.width < sheet.height) return null
         val bg = background(sheet)
         val small = ReferenceCleaner.resize(sheet, min(ANALYSIS_WIDTH, sheet.width), max(1, sheet.height * min(ANALYSIS_WIDTH, sheet.width) / sheet.width))
         val mask = foreground(small, bg)
         val profile = columnProfile(mask, small.width, small.height)
-        val cuts = findCuts(profile, small.width, small.height) ?: return null
-        val evenly = cuts.second
+        val cuts = findCuts(profile, small.width, small.height, count) ?: return null
         // 换算回原图坐标
         val scale = sheet.width.toFloat() / small.width
         val edges = listOf(0) + cuts.first.map { (it * scale).roundToInt().coerceIn(1, sheet.width - 1) } + listOf(sheet.width)
-        val panels = (0 until PANELS).map { i -> trimDividers(sheet, bg, edges[i] until edges[i + 1]) }
-        // 每一列都要有人物；全身的三列人物要占到画面高度的一半以上
+        val panels = (0 until count).map { i -> trimDividers(sheet, bg, edges[i] until edges[i + 1]) }
         val boxes = panels.map { cols -> bbox(mask, small.width, small.height, (cols.first / scale).toInt(), ((cols.last + 1) / scale).toInt()) ?: return null }
-        if (boxes.drop(1).any { it.bottom - it.top < small.height * MIN_FIGURE_HEIGHT }) return null
-        val bodies = panels.drop(1).zip(boxes.drop(1)).map { (cols, box) ->
-            // 列比 3:4 宽时以人物为中心取 3:4；窄时整列都取、左右延伸，延伸后人物在画面正中
-            val w = sheet.height * 3 / 4
-            val center = ((box.left + box.right) / 2f * scale).roundToInt().coerceIn(cols.first, cols.last + 1)
-            if (cols.count() > w) {
-                val x0 = (center - w / 2).coerceIn(cols.first, cols.last + 1 - w)
-                padToPortrait(sheet, x0, x0 + w, 0, sheet.height)
-            } else {
-                val margin = (sheet.height * BODY_MARGIN).roundToInt()
-                val x0 = max(cols.first, (box.left * scale).roundToInt() - margin)
-                val x1 = min(cols.last + 1, (box.right * scale).roundToInt() + margin)
-                padToPortrait(sheet, x0, x1, 0, sheet.height, center)
-            }
+        return Columns(panels, boxes, scale, small.height, cuts.second)
+    }
+
+    /** 全身视角：取整列高度补成 3:4。列比 3:4 宽时以人物为中心取 3:4；窄时整列都取、左右延伸，延伸后人物在画面正中 */
+    private fun bodyPanel(sheet: Image, cols: IntRange, box: Box, scale: Float): Image {
+        val w = sheet.height * 3 / 4
+        val center = ((box.left + box.right) / 2f * scale).roundToInt().coerceIn(cols.first, cols.last + 1)
+        return if (cols.count() > w) {
+            val x0 = (center - w / 2).coerceIn(cols.first, cols.last + 1 - w)
+            padToPortrait(sheet, x0, x0 + w, 0, sheet.height)
+        } else {
+            val margin = (sheet.height * BODY_MARGIN).roundToInt()
+            val x0 = max(cols.first, (box.left * scale).roundToInt() - margin)
+            val x1 = min(cols.last + 1, (box.right * scale).roundToInt() + margin)
+            padToPortrait(sheet, x0, x1, 0, sheet.height, center)
         }
-        val head = headPanel(sheet, panels[0], boxes[0], small.height.toFloat() / sheet.height, scale)
-        return Split(head, bodies[0], bodies[1], bodies[2], evenly)
     }
 
     /** 左右翻转（侧面画成面朝右时改成约定的面朝画面左侧） */
@@ -130,15 +154,15 @@ object ModelSheet {
     }
 
     /**
-     * 三条切线（缩小图坐标）：每条四等分线附近（±1/8 宽）找最宽的空隙，切在空隙中间。
-     * 找不到空隙时，四等分线本身是空白也可以；第二个值表示是否用了等分。都不行时返回 null。
+     * [count] - 1 条切线（缩小图坐标）：每条等分线附近（±1/8 宽）找最宽的空隙，切在空隙中间。
+     * 找不到空隙时，等分线本身是空白也可以；第二个值表示是否用了等分。都不行时返回 null。
      */
-    private fun findCuts(profile: IntArray, w: Int, h: Int): Pair<List<Int>, Boolean>? {
+    private fun findCuts(profile: IntArray, w: Int, h: Int, count: Int): Pair<List<Int>, Boolean>? {
         val empty = max(1, (h * EMPTY_COLUMN).roundToInt())
         val cuts = ArrayList<Int>()
         var evenly = false
-        for (i in 1 until PANELS) {
-            val expected = w * i / PANELS
+        for (i in 1 until count) {
+            val expected = w * i / count
             val range = (expected - w / 8).coerceAtLeast(1)..(expected + w / 8).coerceAtMost(w - 2)
             var best: IntRange? = null
             var x = range.first
