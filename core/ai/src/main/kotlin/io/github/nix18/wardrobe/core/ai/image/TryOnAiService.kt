@@ -12,7 +12,6 @@ import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.ModelLook
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.TryOnView
 import okhttp3.OkHttpClient
 
@@ -60,7 +59,6 @@ class TryOnAiService(
      * @param base 该视角的模特图；[baseView] 是它实际的视角（模特缺少该视角时用正面代替，由模型自行转身）
      * @param pose 动作要求；null 表示保持模特底图的姿势
      * @param identity 长相参考，放在最后；背面看不到脸，不必附带
-     * @param styling 穿法（外套、上衣下摆），各视角写同样的内容
      */
     suspend fun tryOn(
         config: AiProviderConfig,
@@ -72,7 +70,6 @@ class TryOnAiService(
         pose: PoseInput? = null,
         look: LookInput = LookInput(),
         identity: IdentityInput? = null,
-        styling: Styling = Styling(),
     ): GeneratedImage {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
         val english = ImagePrompts.isEnglish(config.effectiveFamily)
@@ -95,7 +92,6 @@ class TryOnAiService(
             gender = look.gender,
             lookChanged = look.changed,
             identity = identity?.kind,
-            styling = styling,
         )
         val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(identity?.image)
         logger.log("AI 试穿（${view.label}${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")
@@ -120,7 +116,6 @@ class TryOnAiService(
         pose: PoseInput? = null,
         look: LookInput = LookInput(),
         identity: IdentityInput? = null,
-        styling: Styling = Styling(),
     ): List<GeneratedImage> {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
         require(bases.size == if (together == ImagePrompts.Together.GRID) 1 else views.size) { "底图数量与生成方式不符" }
@@ -143,7 +138,6 @@ class TryOnAiService(
             gender = look.gender,
             lookChanged = look.changed,
             identity = identity?.kind,
-            styling = styling,
         )
         val images = bases + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(identity?.image)
         val how = if (together == ImagePrompts.Together.GRID) "并排画在一张图里" else "组图"

@@ -17,7 +17,6 @@ import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
@@ -66,8 +65,6 @@ data class TryOnJob(
     val title: String = "",
     /** 这次试穿对模特外观（妆容、表情等）的临时调整；重试时沿用 */
     val look: LookOverride = LookOverride(),
-    /** 穿法（外套、上衣下摆）；重试时沿用 */
-    val styling: Styling = Styling(),
     /** 几个视角并排画在一张图里一起生成（支持组图的服务总是一起生成，不看这一项）；重试时沿用 */
     val together: Boolean = false,
     /** 还在排队、没有开始 */
@@ -125,7 +122,6 @@ class TryOnGenerator @Inject constructor(
         poseId: String? = null,
         title: String = "",
         look: LookOverride = LookOverride(),
-        styling: Styling = Styling(),
         together: Boolean = false,
     ): String? {
         if (garmentIds.isEmpty() || views.isEmpty()) return null
@@ -138,7 +134,6 @@ class TryOnGenerator @Inject constructor(
             poseId = poseId,
             title = title,
             look = look,
-            styling = styling,
             together = together,
         )
         _jobs.update { it + job }
@@ -283,7 +278,6 @@ class TryOnGenerator @Inject constructor(
                             pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) },
                             look = lookInput,
                             identity = identity,
-                            styling = job.styling,
                         )
                         saver.attach(view, imageStore.saveGenerated(image.bytes))
                     }
@@ -341,7 +335,6 @@ class TryOnGenerator @Inject constructor(
                 pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn) },
                 look = look,
                 identity = identity,
-                styling = job.styling,
             )
             when (together) {
                 ImagePrompts.Together.GRID -> {

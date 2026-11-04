@@ -9,9 +9,6 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyGender
-import io.github.nix18.wardrobe.core.model.HemStyle
-import io.github.nix18.wardrobe.core.model.OuterStyle
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Expression
 import io.github.nix18.wardrobe.core.model.Makeup
@@ -151,15 +148,19 @@ class TryOnAiServiceTest {
             ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "衬衫"))),
             ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "牛仔裤"))),
         )
-        val tucked = ImagePrompts.stylingRule(setOf(TryOnSlot.TOP, TryOnSlot.BOTTOM), Styling(OuterStyle.CLOSED, HemStyle.TUCKED), english = false)
-        assertTrue(tucked.contains("上衣下摆塞进下装的腰头里"))
-        assertTrue(tucked.contains("保留模特底图中原来的鞋子不变"))
-        assertFalse(tucked.contains("外套敞开") || tucked.contains("外套扣好"), "没有选外套时不写外套怎么穿")
-        assertEquals(tucked, ImagePrompts.forTryOn(TryOnView.BACK, TryOnView.BACK, shirtAndJeans, "", false, styling = Styling(OuterStyle.CLOSED, HemStyle.TUCKED)).getValue(ImagePrompts.STYLING))
-        val dress = ImagePrompts.stylingRule(setOf(TryOnSlot.DRESS, TryOnSlot.TOP), Styling(), english = true)
-        assertFalse(dress.contains("hem hangs") || dress.contains("tucked"), "穿连衣裙时不写上衣下摆")
+        val shirt = ImagePrompts.stylingRule(setOf(TryOnSlot.TOP, TryOnSlot.BOTTOM), english = false)
+        assertTrue(shirt.contains("上衣下摆自然放在下装外面"))
+        assertTrue(shirt.contains("保留模特底图中原来的鞋子不变"))
+        assertFalse(shirt.contains("外套敞开"), "没有选外套时不写外套怎么穿")
+        assertFalse(shirt.contains("补充要求"), "没有补充要求时不提")
+        assertEquals(shirt, ImagePrompts.forTryOn(TryOnView.BACK, TryOnView.BACK, shirtAndJeans, "", false).getValue(ImagePrompts.STYLING))
+        // 想要别的穿法写在补充要求里：默认穿法让位给补充要求（补充要求在每个视角也一样）
+        val withNote = ImagePrompts.forTryOn(TryOnView.SIDE, TryOnView.SIDE, shirtAndJeans, "衬衫塞进裤子里", false).getValue(ImagePrompts.STYLING)
+        assertTrue(withNote.contains("上衣下摆自然放在下装外面（补充要求里写了怎么穿的，以补充要求为准）"))
+        val dress = ImagePrompts.stylingRule(setOf(TryOnSlot.DRESS, TryOnSlot.TOP), english = true)
+        assertFalse(dress.contains("hem hangs"), "穿连衣裙时不写上衣下摆")
         assertTrue(dress.contains("Keep the model's own shoes from the model base images unchanged."))
-        assertTrue(ImagePrompts.stylingRule(setOf(TryOnSlot.OUTER), Styling(), english = true).contains("the top under the outerwear is the model's own top"))
+        assertTrue(ImagePrompts.stylingRule(setOf(TryOnSlot.OUTER), english = true).contains("the top under the outerwear is the model's own top"))
 
         val zh = ImagePrompts.template(ModelFamily.DOUBAO, AiTask.TRY_ON).user
         assertTrue(zh.contains("参考图里的人身上穿的其他衣服、鞋子和配饰（例如外套照片里的内搭、裙子、裤子）不要穿到模特身上"))

@@ -5,10 +5,7 @@ import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.ModelLook
-import io.github.nix18.wardrobe.core.model.HemStyle
-import io.github.nix18.wardrobe.core.model.OuterStyle
 import io.github.nix18.wardrobe.core.model.PromptTemplate
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import java.util.Locale
@@ -138,7 +135,6 @@ object ImagePrompts {
      * @param pose 选择的动作；null 表示保持模特底图的姿势（默认）
      * @param look 这次试穿的外观；[lookChanged] 为 true 表示试穿时临时调整过，与模特形象不同
      * @param identity 最后附带的长相参考；null 表示不附带
-     * @param styling 穿法（外套、上衣下摆），只对选中的衣物生效
      */
     fun forTryOn(
         view: TryOnView,
@@ -151,7 +147,6 @@ object ImagePrompts {
         gender: BodyGender = BodyGender.FEMALE,
         lookChanged: Boolean = false,
         identity: Identity? = null,
-        styling: Styling = Styling(),
     ): Map<String, String> {
         val lines = mutableListOf(imageLine(1, baseRole(view, baseView, english, posed = pose != null), english))
         var index = 2
@@ -164,7 +159,7 @@ object ImagePrompts {
             VIEW to viewName(view, english),
             VIEW_RULE to tryOnViewRule(view, baseView, english, posed = pose != null, baseRef = imageRef(1, english)),
             POSE_RULE to poseRule(view, pose, poseIndex, english),
-        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = view != TryOnView.BACK, styling)
+        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = view != TryOnView.BACK)
     }
 
     /**
@@ -184,7 +179,6 @@ object ImagePrompts {
         gender: BodyGender = BodyGender.FEMALE,
         lookChanged: Boolean = false,
         identity: Identity? = null,
-        styling: Styling = Styling(),
     ): Map<String, String> {
         require(views.size >= 2) { "一起生成至少要两个视角" }
         val posed = pose != null
@@ -210,7 +204,7 @@ object ImagePrompts {
             VIEW to views.joinToString(if (english) ", " else "、") { viewName(it, english) },
             VIEW_RULE to viewRules.joinToString(if (english) " " else ""),
             POSE_RULE to poseRuleTogether(views, pose, poseIndex, english),
-        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = views.any { it != TryOnView.BACK }, styling)
+        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = views.any { it != TryOnView.BACK })
     }
 
     /** 各种生成方式共用的变量：参考图清单、光线、外观、穿法与补充要求 */
@@ -223,7 +217,6 @@ object ImagePrompts {
         gender: BodyGender,
         lookChanged: Boolean,
         faceVisible: Boolean,
-        styling: Styling,
     ): Map<String, String> {
         val lookText = LookPrompts.look(look, gender, english, faceVisible)
         return mapOf(
@@ -234,7 +227,7 @@ object ImagePrompts {
                 english -> "Restyle the makeup and expression as follows; the face itself stays the same person. $lookText"
                 else -> "妆容和表情按以下要求调整，长相仍是同一个人。$lookText"
             },
-            STYLING to stylingRule(garments.flatMap { it.items }.map { it.slot }.toSet(), styling, english),
+            STYLING to stylingRule(garments.flatMap { it.items }.map { it.slot }.toSet(), english, followNote = note.isNotBlank()),
             NOTE to noteLine(note, english),
         )
     }
@@ -299,9 +292,10 @@ object ImagePrompts {
     /**
      * 穿法：层次、外套和上衣下摆怎么穿、没有提供的部位保留模特原来的衣服。分别生成的各视角互相看不到，
      * 参考图没交代的地方会各画各的（v1.0.12 用户反馈：只选了外套，正面保留原来的 T 恤，侧面却换成了外套照片里那个人的蕾丝内搭），
-     * 所以在每个视角写同样的、明确的穿法
+     * 所以在每个视角写同样的、明确的穿法：外套默认敞开、上衣下摆默认放在外面；用户想要别的穿法写在补充要求里
+     * （[followNote]：有补充要求时说明以它为准，补充要求在每个视角也是一样的）
      */
-    fun stylingRule(slots: Set<TryOnSlot>, styling: Styling, english: Boolean): String {
+    fun stylingRule(slots: Set<TryOnSlot>, english: Boolean, followNote: Boolean = false): String {
         val kept = buildList {
             if (TryOnSlot.DRESS !in slots) {
                 if (TryOnSlot.TOP !in slots) add(TryOnSlot.TOP)
@@ -310,28 +304,17 @@ object ImagePrompts {
             if (TryOnSlot.SHOES !in slots) add(TryOnSlot.SHOES)
         }
         val innerIsOwn = TryOnSlot.OUTER in slots && TryOnSlot.TOP in kept
+        val outer = TryOnSlot.OUTER in slots
+        val hem = TryOnSlot.TOP in slots && TryOnSlot.DRESS !in slots
         return if (english) {
             buildString {
                 append(
                     "Styling, identical in every view: layer multiple items from the inside out (for items marked with layers, layer 1 is next to the body " +
                         "and each following layer goes over it, with the inner layers still visible at the collar, hem or cuffs), and outerwear goes outermost.",
                 )
-                if (Styling.appliesToOuter(slots)) {
-                    append(
-                        when (styling.outer) {
-                            OuterStyle.OPEN -> " The outerwear is worn open and unfastened, showing what is underneath."
-                            OuterStyle.CLOSED -> " The outerwear is fastened closed."
-                        },
-                    )
-                }
-                if (Styling.appliesToHem(slots)) {
-                    append(
-                        when (styling.hem) {
-                            HemStyle.OUT -> " The top's hem hangs loose outside the bottoms."
-                            HemStyle.TUCKED -> " The top is tucked into the waistband of the bottoms."
-                        },
-                    )
-                }
+                if (outer) append(" The outerwear is worn open and unfastened, showing what is underneath.")
+                if (hem) append(" The top's hem hangs loose outside the bottoms.")
+                if (followNote && (outer || hem)) append(" If the additional requirements say how something is worn, follow them instead.")
                 if (kept.isNotEmpty()) {
                     append(" Keep the model's own ${kept.joinToString(", ") { keptName(it, true) }} from the model base images unchanged")
                     if (innerIsOwn) append("; the top under the outerwear is the model's own top, not anything the person in a reference photo is wearing")
@@ -342,22 +325,9 @@ object ImagePrompts {
         } else {
             buildString {
                 append("穿法（每个视角都完全一样）：多件衣物层叠穿着，同一位置标了层次的按由内到外的顺序穿（第 1 层贴身，后面的依次套在外面，外层不要完全遮住内层，领口、下摆或袖口能看出层次），外套在最外层")
-                if (Styling.appliesToOuter(slots)) {
-                    append(
-                        when (styling.outer) {
-                            OuterStyle.OPEN -> "；外套敞开穿、前襟不扣，露出里面的衣服"
-                            OuterStyle.CLOSED -> "；外套扣好、前襟合上"
-                        },
-                    )
-                }
-                if (Styling.appliesToHem(slots)) {
-                    append(
-                        when (styling.hem) {
-                            HemStyle.OUT -> "；上衣下摆自然放在下装外面"
-                            HemStyle.TUCKED -> "；上衣下摆塞进下装的腰头里"
-                        },
-                    )
-                }
+                if (outer) append("；外套敞开穿、前襟不扣，露出里面的衣服")
+                if (hem) append("；上衣下摆自然放在下装外面")
+                if (followNote && (outer || hem)) append("（补充要求里写了怎么穿的，以补充要求为准）")
                 if (kept.isNotEmpty()) {
                     append("；保留模特底图中原来的${kept.joinToString("、") { keptName(it, false) }}不变")
                     if (innerIsOwn) append("，外套里面的内搭就是模特原来的上衣，不要换成参考图里那个人穿的衣服")

@@ -50,13 +50,10 @@ import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Expression
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Makeup
-import io.github.nix18.wardrobe.core.model.HemStyle
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
 import io.github.nix18.wardrobe.ui.tryon.HeadReferenceRow
 import io.github.nix18.wardrobe.ui.tryon.LookOverrideContent
-import io.github.nix18.wardrobe.ui.tryon.StylingContent
 import io.github.nix18.wardrobe.ui.tryon.ModelLookCard
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
@@ -485,7 +482,6 @@ class ScreenshotTest {
                 selection = mapOf(TryOnSlot.TOP to listOf("7"), TryOnSlot.OUTER to listOf("8")),
                 poses = PosePresets.all,
                 look = LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET),
-                styling = Styling(hem = HemStyle.TUCKED),
             ),
             snackbar = remember { SnackbarHostState() },
             actions = TryOnActions(),
@@ -510,25 +506,6 @@ class ScreenshotTest {
                         onChange = {},
                         onDone = {},
                     )
-                }
-            }
-        }
-    }
-
-    /** 试穿页的“穿法”弹层：选了外套和上装时两组都显示 */
-    @Test
-    fun stylingSheet() = shoot("styling-sheet", ThemeMode.LIGHT) {
-        Box(Modifier.fillMaxSize()) {
-            SampleForm()
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            ) {
-                Column {
-                    SheetTitle("穿法", onClose = {})
-                    StylingContent(Styling(hem = HemStyle.TUCKED), setOf(TryOnSlot.TOP, TryOnSlot.OUTER), onChange = {}, onDone = {})
                 }
             }
         }

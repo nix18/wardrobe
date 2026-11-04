@@ -18,7 +18,6 @@ import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseDetector
@@ -87,8 +86,6 @@ data class TryOnUiState(
     val note: String = "",
     /** 这次试穿对模特外观（妆容、表情等）的临时调整，不修改模特 */
     val look: LookOverride = LookOverride(),
-    /** 穿法（外套、上衣下摆），只对选中的衣物生效 */
-    val styling: Styling = Styling(),
     /** 几个视角并排画在一张图里一起生成（设置项） */
     val together: Boolean = false,
     /** 试穿用的图像服务支持组图：选了不止一个视角时总是一起生成 */
@@ -122,12 +119,6 @@ data class TryOnUiState(
     /** 按穿着层次排序（内层在前），也是参考图的顺序：先按位置，同一位置内按点选顺序 */
     val worn: List<WearableGarment>
         get() = SLOTS.flatMap { slot -> selection[slot].orEmpty().mapNotNull { id -> garments.firstOrNull { it.id == id } } }
-
-    /** 选中衣物的位置 */
-    val wornSlots: Set<TryOnSlot> get() = selection.filterValues { it.isNotEmpty() }.keys
-
-    /** 选中的衣物有可以选择的穿法（外套，或没有连衣裙时的上装） */
-    val stylingApplies: Boolean get() = Styling.appliesToOuter(wornSlots) || Styling.appliesToHem(wornSlots)
 
     /** 选中的几个视角会一起生成（组图，或并排画在一张图里） */
     val generatesTogether: Boolean get() = views.size >= 2 && (imageSets || together)
@@ -258,8 +249,6 @@ class TryOnViewModel @Inject constructor(
 
     fun setLook(look: LookOverride) = _state.update { it.copy(look = look) }
 
-    fun setStyling(styling: Styling) = _state.update { it.copy(styling = styling) }
-
     fun setTogether(enabled: Boolean) {
         _state.update { it.copy(together = enabled) }
         viewModelScope.launch { settings.setTryOnTogether(enabled) }
@@ -355,8 +344,7 @@ class TryOnViewModel @Inject constructor(
         // 连点或重复提交：相同的试穿还在排队或生成中
         val duplicate = s.jobs.any {
             (it.queued || it.running) && it.modelId == model.id && it.garmentIds == garmentIds &&
-                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look &&
-                it.styling == s.styling && it.together == s.together
+                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look && it.together == s.together
         }
         if (duplicate) {
             _messages.trySend(R.string.tryon_busy)
@@ -364,7 +352,7 @@ class TryOnViewModel @Inject constructor(
         }
         val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
         val title = s.worn.joinToString(" + ") { it.name }
-        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title, look, s.styling, s.together) ?: return
+        generator.start(model.id, garmentIds, s.views, note, s.pose?.id, title, look, s.together) ?: return
         if (busy) _messages.trySend(R.string.tryon_queued)
     }
 

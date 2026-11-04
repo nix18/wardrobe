@@ -67,7 +67,6 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
-import io.github.nix18.wardrobe.core.model.Styling
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.tryon.StepState
@@ -153,7 +152,6 @@ fun TryOnScreen(
             onToggleView = viewModel::toggleView,
             onNote = viewModel::setNote,
             onLook = viewModel::setLook,
-            onStyling = viewModel::setStyling,
             onTogether = viewModel::setTogether,
             onGenerate = { withPortraitConsent(viewModel::generate) },
             onCancelJob = viewModel::cancelJob,
@@ -184,7 +182,6 @@ internal class TryOnActions(
     val onToggleView: (TryOnView) -> Unit = {},
     val onNote: (String) -> Unit = {},
     val onLook: (LookOverride) -> Unit = {},
-    val onStyling: (Styling) -> Unit = {},
     val onTogether: (Boolean) -> Unit = {},
     val onGenerate: () -> Unit = {},
     val onCancelJob: (String) -> Unit = {},
@@ -206,10 +203,6 @@ internal fun TryOnContent(
     val lookBase = state.model?.look
     if (editingLook && lookBase != null) {
         LookOverrideSheet(base = lookBase, override = state.look, onChange = actions.onLook, onDismiss = { editingLook = false })
-    }
-    var editingStyling by rememberSaveable { mutableStateOf(false) }
-    if (editingStyling && state.stylingApplies) {
-        StylingSheet(styling = state.styling, slots = state.wornSlots, onChange = actions.onStyling, onDismiss = { editingStyling = false })
     }
     // 试穿记录在列表最后：表头之后是记录行（没有记录时是一行提示）
     val historyRows = if (state.history.isEmpty()) 1 else (state.history.size + HISTORY_COLUMNS - 1) / HISTORY_COLUMNS
@@ -340,9 +333,6 @@ internal fun TryOnContent(
                             onClick = { editingLook = true },
                             modifier = Modifier.padding(top = 4.dp),
                         )
-                    }
-                    if (state.stylingApplies) {
-                        StylingRow(styling = state.styling, slots = state.wornSlots, onClick = { editingStyling = true })
                     }
                     AppTextField(
                         value = state.note,
