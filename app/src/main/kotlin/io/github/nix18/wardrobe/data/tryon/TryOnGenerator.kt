@@ -284,7 +284,7 @@ class TryOnGenerator @Inject constructor(
                             baseView = baseView,
                             garments = refs,
                             note = job.note,
-                            pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn, skeletonView) },
+                            pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn, skeletonView) },
                             look = lookInput,
                             identity = identity,
                         )
@@ -341,7 +341,7 @@ class TryOnGenerator @Inject constructor(
                 bases = baseImages,
                 garments = refs,
                 note = job.note,
-                pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.description, it.descriptionEn) },
+                pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn) },
                 look = look,
                 identity = identity,
             )
@@ -394,7 +394,7 @@ class TryOnGenerator @Inject constructor(
      */
     private fun Garment.toTryOnItem(snapshot: TaxonomySnapshot, type: GarmentType?): Item? {
         val cover = coverImage ?: return null
-        val parts = TryOnResolver.resolveParts(tryOn, snapshot.garmentTypeOf(categoryIds), tags)
+        val parts = TryOnResolver.resolveParts(tryOn, snapshot.garmentTypesOf(categoryIds), tags)
         if (type != null) {
             val part = parts.firstOrNull { it.type == type } ?: TryOnPart(type)
             val name = part.name.ifBlank { "$displayName · ${type.label}" }

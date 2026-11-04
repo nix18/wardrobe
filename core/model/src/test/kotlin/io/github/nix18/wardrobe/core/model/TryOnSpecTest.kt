@@ -35,6 +35,18 @@ class TryOnSpecTest {
         assertEquals(detected, TryOnSpec(detected = detected).toggle(GarmentType.TOP).toggle(GarmentType.PANTS).detected)
     }
 
+    /** “自动”识别出几类时它们显示为已勾选：点选以它们为起点，取消一类即改为手动选择其余几类 */
+    @Test
+    fun togglingFromAutoTypes() {
+        val auto = listOf(GarmentType.TOP, GarmentType.PANTS, GarmentType.SHOES)
+        val spec = TryOnSpec()
+        assertEquals(TryOnSpec(type = GarmentType.TOP, parts = listOf(GarmentType.TOP, GarmentType.PANTS)), spec.toggle(GarmentType.SHOES, auto))
+        assertEquals(TryOnSpec(type = GarmentType.TOP, parts = auto + GarmentType.HAT), spec.toggle(GarmentType.HAT, auto))
+        assertEquals(TryOnSpec(type = GarmentType.PANTS), spec.toggle(GarmentType.TOP, auto.take(2)), "只剩一类时回到单一类别")
+        assertEquals(spec, spec.toggle(GarmentType.AUTO, auto), "点“自动”保持自动")
+        assertEquals(TryOnSpec(type = GarmentType.NONE), spec.toggle(GarmentType.NONE, auto))
+    }
+
     /** 试穿记录：只穿了照片中某几类的衣物按记录的类别展开，其余整件 */
     @Test
     fun outfitWornGarments() {

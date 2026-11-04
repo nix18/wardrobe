@@ -515,21 +515,25 @@ class ScreenshotTest {
         }
     }
 
-    /** 衣物编辑页的试穿类别：一张整套穿搭的照片选了上装和长裤，还识别到鞋 */
+    /**
+     * 衣物编辑页的试穿类别，一张整套穿搭的照片：上为“自动”识别出上装、长裤、鞋并自动勾选；
+     * 下为手动选了上装和长裤，提示还识别到鞋
+     */
     @Test
     fun tryOnTypes() = shoot("try-on-types", ThemeMode.LIGHT) {
+        val detected = listOf(
+            TryOnPart(GarmentType.TOP, name = "浅蓝牛津纺衬衫"),
+            TryOnPart(GarmentType.PANTS, name = "深蓝直筒牛仔裤"),
+            TryOnPart(GarmentType.SHOES, name = "黑色帆布鞋"),
+        )
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 12.dp)) {
-            FormCard(title = "试穿设置") {
+            FormCard(title = "试穿设置（自动）") {
+                TryOnTypeField(TryOnSpec(detected = detected), auto = detected.map { it.type }, onToggle = {})
+            }
+            FormCard(title = "试穿设置（手动）") {
                 TryOnTypeField(
-                    TryOnSpec(
-                        type = GarmentType.TOP,
-                        parts = listOf(GarmentType.TOP, GarmentType.PANTS),
-                        detected = listOf(
-                            TryOnPart(GarmentType.TOP, name = "浅蓝牛津纺衬衫"),
-                            TryOnPart(GarmentType.PANTS, name = "深蓝直筒牛仔裤"),
-                            TryOnPart(GarmentType.SHOES, name = "黑色帆布鞋"),
-                        ),
-                    ),
+                    TryOnSpec(type = GarmentType.TOP, parts = listOf(GarmentType.TOP, GarmentType.PANTS), detected = detected),
+                    auto = emptyList(),
                     onToggle = {},
                 )
             }

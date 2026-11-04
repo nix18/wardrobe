@@ -261,7 +261,7 @@ fun GarmentEditScreen(
                     )
                 }
                 ExpandableSection(stringResource(R.string.edit_try_on_settings)) {
-                    TryOnTypeField(state.draft.tryOn, viewModel::toggleTryOnType)
+                    TryOnTypeField(state.draft.tryOn, state.draft.autoTryOnTypes(state.taxonomy), viewModel::toggleTryOnType)
                 }
             }
         }
@@ -496,11 +496,11 @@ fun ChoiceChips(options: List<Pair<String, String>>, selected: Set<String>, onTo
 }
 
 /**
- * 试穿类别：“自动”“不参与试穿”单选，其余可以多选（照片里有几类衣物时）；
- * AI 在照片里识别到几类衣物、还没选上的，提示可以一并选上
+ * 试穿类别：“自动”“不参与试穿”单选，其余可以多选（照片里有几类衣物时）。
+ * [auto] 是“自动”识别出的几类：与“自动”一起显示为已勾选；手动选择时，AI 在照片里识别到、还没选上的类别提示可以一并选上
  */
 @Composable
-internal fun TryOnTypeField(tryOn: TryOnSpec, onToggle: (GarmentType) -> Unit) {
+internal fun TryOnTypeField(tryOn: TryOnSpec, auto: List<GarmentType>, onToggle: (GarmentType) -> Unit) {
     FormBlock(label = stringResource(R.string.edit_try_on_type)) {
         Text(
             stringResource(R.string.edit_try_on_hint),
@@ -510,11 +510,21 @@ internal fun TryOnTypeField(tryOn: TryOnSpec, onToggle: (GarmentType) -> Unit) {
         )
         ChoiceChips(
             options = GarmentType.entries.map { it.name to it.label },
-            selected = if (tryOn.multiPart) tryOn.parts.map { it.name }.toSet() else setOf(tryOn.type.name),
+            selected = when {
+                tryOn.multiPart -> tryOn.parts.map { it.name }.toSet()
+                else -> setOf(tryOn.type.name) + auto.map { it.name }
+            },
             onToggle = { onToggle(GarmentType.valueOf(it)) },
         )
         val others = tryOn.detected.map { it.type }.filter { it.wearable && it !in tryOn.chosenTypes }.distinct()
-        if (tryOn.detected.size >= 2 && others.isNotEmpty()) {
+        if (auto.isNotEmpty()) {
+            Text(
+                stringResource(R.string.edit_try_on_auto, auto.joinToString("、") { it.label }),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        } else if (tryOn.type != GarmentType.AUTO && tryOn.detected.size >= 2 && others.isNotEmpty()) {
             Text(
                 stringResource(R.string.edit_try_on_detected, others.joinToString("、") { it.label }),
                 style = MaterialTheme.typography.bodySmall,

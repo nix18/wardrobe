@@ -199,6 +199,44 @@ class TryOnAiServiceTest {
         assertFalse(prompt.contains("不要拼图"))
     }
 
+    /**
+     * 一起生成并选了动作：动作说明按视角各写一句，背面那一列画面左右与正面相反、侧面写远近；
+     * 不沿用底图里的站姿（v1.0.13 实测：只写一句说明时，背面把“画面右侧的手”照字面画在了画面右侧，换成了另一只手）
+     */
+    @Test
+    fun tryOnTogether_posedGridDescribesEveryColumn() = runTest {
+        server.enqueue(okImage())
+        TryOnAiService(OkHttpClient(), PromptResolver()).tryOnTogether(
+            config = config(),
+            together = ImagePrompts.Together.GRID,
+            views = TryOnView.entries,
+            bases = listOf(ImagePayload(byteArrayOf(1))),
+            garments = listOf(garment(TryOnSlot.OUTER, "驼色长款大衣")),
+            pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(7), "image/png"), "画面右侧那只手（人物的左手）抬起扶在头侧，画面左侧的手臂自然下垂"),
+        )
+        val prompt = takeBody()["prompt"]!!.jsonPrimitive.content
+        assertTrue(prompt.contains("大小、位置和地面线与图1相同（姿势按下面的动作要求，不沿用图1的站姿）"))
+        assertTrue(prompt.contains("动作改为图2中对应视角的骨骼所示的姿势，不要沿用模特底图中的站姿"))
+        assertTrue(prompt.contains("正面那一列：画面右侧那只手（人物的左手）抬起扶在头侧，画面左侧的手臂自然下垂"))
+        assertTrue(prompt.contains("侧面那一列：靠近镜头一侧那只手（人物的左手）抬起扶在头侧，远离镜头一侧的手臂自然下垂"))
+        assertTrue(prompt.contains("背面那一列：画面左侧那只手（人物的左手）抬起扶在头侧，画面右侧的手臂自然下垂"))
+    }
+
+    @Test
+    fun poseTextFollowsTheView() {
+        val en = "the hand on the left side of the image (the model's right hand) rests on the hip; weight on the leg on the right side of the image"
+        assertEquals(en, ImagePrompts.poseTextForView(en, TryOnView.FRONT, true))
+        assertEquals(
+            "the hand on the right side of the image (the model's right hand) rests on the hip; weight on the leg on the left side of the image",
+            ImagePrompts.poseTextForView(en, TryOnView.BACK, true),
+        )
+        assertEquals(
+            "the hand on the far side (away from the camera) (the model's right hand) rests on the hip; weight on the leg on the near side (towards the camera)",
+            ImagePrompts.poseTextForView(en, TryOnView.SIDE, true),
+        )
+        assertEquals("画面右侧的腿在前", ImagePrompts.poseTextForView("画面左侧的腿在前", TryOnView.BACK, false))
+    }
+
     /** Seedream 组图：图1～图N 是各视角底图，一次请求返回一组独立的竖版图，按顺序对应各视角 */
     @Test
     fun tryOnTogether_setUsesSeedreamImageSets() = runTest {
@@ -224,7 +262,8 @@ class TryOnAiServiceTest {
         assertTrue(prompt.contains("图1：模特底图（第 1 张的底图，侧面全身照，面朝画面左侧），保持此人的外貌、身材\n"))
         assertTrue(prompt.contains("图3：动作骨骼图（OpenPose 风格"))
         assertTrue(prompt.contains("从左到右依次是侧面、背面"))
-        assertTrue(prompt.contains("动作改为图3中对应视角的骨骼所示的姿势（单手扶头）"))
+        assertTrue(prompt.contains("动作改为图3中对应视角的骨骼所示的姿势，不要沿用模特底图中的站姿"))
+        assertTrue(prompt.contains("各视角的动作说明（“画面左侧/右侧”以该视角的画面为准）：第 1 张（侧面）：单手扶头；第 2 张（背面）：单手扶头。"))
         assertTrue(prompt.contains("背面是正面转身 180 度后的样子"))
         assertTrue(prompt.contains("图5：同一位模特的头肩特写"))
     }
@@ -337,7 +376,7 @@ class TryOnAiServiceTest {
         assertTrue(prompt.contains("图4：同一位模特的头肩特写"))
         assertTrue(prompt.contains("动作改为图2骨骼所示的姿势（右手叉腰）"))
         assertTrue(prompt.contains("左右以画面位置为准、不要镜像"), "正面要求按骨骼在画面中的位置摆放")
-        assertTrue(prompt.contains("动作说明里的“左、右”指人物自身的左右"))
+        assertTrue(prompt.contains("动作说明里的“画面左侧/右侧”以这个视角的画面为准，只写“左、右”时指人物自身的左右"))
         assertFalse(prompt.contains("姿势与图1保持一致"))
         assertFalse(prompt.contains("保持此人的外貌、身材与姿势"), "选择了动作时不能再要求保持原姿势")
     }
@@ -409,7 +448,7 @@ class TryOnAiServiceTest {
         val appended = prompt.substringAfter("换装：").substringAfter("\n")
         assertTrue(appended.contains("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景，也与脸部的样子和光线无关。"))
         // 穿法也追加在后面
-        assertTrue(appended.contains("动作说明里的“左、右”指人物自身的左右。\n穿法（每个视角都完全一样）："))
+        assertTrue(appended.contains("只写“左、右”时指人物自身的左右。\n穿法（每个视角都完全一样）："))
         assertTrue(appended.contains("与模特底图一致。\n妆容：甜美的写真妆"))
         assertTrue(prompt.trimEnd().endsWith("眼睛有神。"))
 
