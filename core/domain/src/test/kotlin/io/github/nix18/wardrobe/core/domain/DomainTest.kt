@@ -132,23 +132,55 @@ class DomainTest {
             TryOnPart(GarmentType.PANTS, pantsBox, "蓝色直筒牛仔裤"),
             TryOnPart(GarmentType.SHOES, null, "白色运动鞋"),
         )
-        // 只有一类：识别到的同类衣物位置优先，没有时用整件衣物的位置
-        val single = TryOnResolver.resolveParts(TryOnSpec(bbox = main, detected = detected), null, tags)
+        // 自动、类别只有上衣：只有一类，识别到的同类衣物位置优先，没有时用整件衣物的位置
+        val single = TryOnResolver.resolveParts(TryOnSpec(bbox = main, detected = detected), listOf(GarmentType.TOP), tags)
         assertEquals(listOf(TryOnPart(GarmentType.TOP, main, "白色圆领T恤")), single)
-        assertEquals(listOf(TryOnPart(GarmentType.TOP, main)), TryOnResolver.resolveParts(TryOnSpec(bbox = main), null, tags))
+        assertEquals(listOf(TryOnPart(GarmentType.TOP, main)), TryOnResolver.resolveParts(TryOnSpec(bbox = main), emptyList(), tags))
 
         // 选了上装和长裤：各自的位置和名称
         val spec = TryOnSpec(type = GarmentType.TOP, bbox = main, parts = listOf(GarmentType.TOP, GarmentType.PANTS), detected = detected)
         assertTrue(spec.multiPart)
         assertEquals(
             listOf(TryOnPart(GarmentType.TOP, main, "白色圆领T恤"), TryOnPart(GarmentType.PANTS, pantsBox, "蓝色直筒牛仔裤")),
-            TryOnResolver.resolveParts(spec, null, tags),
+            TryOnResolver.resolveParts(spec, emptyList(), tags),
         )
         // 没识别到的类别不裁剪；主要的那件用整件衣物的位置
-        val noDetection = TryOnResolver.resolveParts(spec.copy(detected = emptyList(), parts = listOf(GarmentType.PANTS, GarmentType.TOP)), null, tags)
+        val noDetection = TryOnResolver.resolveParts(spec.copy(detected = emptyList(), parts = listOf(GarmentType.PANTS, GarmentType.TOP)), emptyList(), tags)
         assertEquals(listOf(TryOnPart(GarmentType.PANTS, null), TryOnPart(GarmentType.TOP, main)), noDetection)
         // 不参与试穿的类别不算
-        assertEquals(emptyList(), TryOnResolver.resolveParts(TryOnSpec(type = GarmentType.NONE), null, tags))
+        assertEquals(emptyList(), TryOnResolver.resolveParts(TryOnSpec(type = GarmentType.NONE), emptyList(), tags))
+    }
+
+    /** “自动”：照片里识别到几类衣物、衣物类别也对得上，就按这几类试穿（主要的那件在前）；对不上或只识别到一类时是推断出的一类 */
+    @Test
+    fun tryOnResolver_autoFollowsDetectedCategories() {
+        val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("牛仔裤"))
+        val outfit = TryOnSpec(
+            detected = listOf(
+                TryOnPart(GarmentType.TOP, name = "白色圆领T恤"),
+                TryOnPart(GarmentType.PANTS, name = "蓝色直筒牛仔裤"),
+                TryOnPart(GarmentType.SHOES, name = "黑色帆布鞋"),
+            ),
+        )
+        // 类别是裤装、上衣、鞋履：三类都试穿，裤装（第一个类别）在前
+        val all = listOf(GarmentType.PANTS, GarmentType.TOP, GarmentType.SHOES)
+        assertEquals(all, TryOnResolver.resolveTypes(outfit, all, tags))
+        assertEquals(all, TryOnResolver.resolveParts(outfit, all, tags).map { it.type })
+        assertEquals("黑色帆布鞋", TryOnResolver.resolveParts(outfit, all, tags).last().name)
+        // 类别里没有鞋：只试穿上衣和裤子
+        assertEquals(listOf(GarmentType.TOP, GarmentType.PANTS), TryOnResolver.resolveTypes(outfit, listOf(GarmentType.TOP, GarmentType.PANTS), tags))
+        // 类别都没有对应的试穿类别：只看识别结果（主要的那件按标签推断为长裤，排在最前）
+        assertEquals(all, TryOnResolver.resolveTypes(outfit, emptyList(), tags))
+        // 类别只有上衣（只展示一件衣物）：只有一类
+        assertEquals(listOf(GarmentType.TOP), TryOnResolver.resolveTypes(outfit, listOf(GarmentType.TOP), tags))
+        // 旧版识别的衣物没有识别结果：“针织毛衣”“外套”两个类别不会拆成两件
+        val cardigan = TryOnSpec()
+        assertEquals(listOf(GarmentType.TOP), TryOnResolver.resolveTypes(cardigan, listOf(GarmentType.TOP, GarmentType.OUTERWEAR), tags))
+        // 手动指定的优先
+        assertEquals(listOf(GarmentType.PANTS), TryOnResolver.resolveTypes(outfit.copy(type = GarmentType.PANTS), all, tags))
+        assertEquals(emptyList(), TryOnResolver.resolveTypes(outfit.copy(type = GarmentType.NONE), all, tags))
+        val chosen = outfit.copy(type = GarmentType.SHOES, parts = listOf(GarmentType.SHOES, GarmentType.TOP))
+        assertEquals(listOf(GarmentType.SHOES, GarmentType.TOP), TryOnResolver.resolveTypes(chosen, all, tags))
     }
 
     @Test

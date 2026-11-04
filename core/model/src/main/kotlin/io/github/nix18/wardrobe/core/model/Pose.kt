@@ -160,6 +160,8 @@ data class PoseTemplate(
 /**
  * 试穿时使用的动作：内置预设或用户模板。
  * [descriptionEn] 用于英文提示词（GPT / Gemini 等），用户模板没有英文说明时为空。
+ * [promptText]、[promptTextEn] 是发给图像模型的说明：内置动作就是 [description]、[descriptionEn]；
+ * 用户模板在用户写的说明之外，补上按骨骼写出的说明（见 core:domain 的 PoseDescriber）。
  */
 data class PoseGuide(
     val id: String,
@@ -168,4 +170,6 @@ data class PoseGuide(
     val descriptionEn: String,
     val skeleton: PoseSkeleton,
     val isPreset: Boolean,
+    val promptText: String = description,
+    val promptTextEn: String = descriptionEn,
 )

@@ -82,7 +82,8 @@ data class NormalizedRect(val left: Float, val top: Float, val right: Float, val
  *
  * 一张照片里可以有几类衣物（整套穿搭、上下装套装等）：[parts] 是用户选的几个试穿类别（不少于两个时生效，
  * 第一个也写在 [type] 里，旧版本仍能当作一件衣物来用），试穿时这张照片分别出现在这几个位置，每次选其中一类穿上。
- * [detected] 是 AI 在照片里识别到的各件衣物（类别、位置、名称），只用来给选中的类别找到裁剪位置和名称。
+ * [detected] 是 AI 在照片里识别到的各件衣物（类别、位置、名称）：给选中的类别找到裁剪位置和名称；
+ * 类别为“自动”时，识别到几类衣物、衣物类别也对得上，就按这几类试穿（见 TryOnResolver.resolveTypes）。
  */
 @Serializable
 data class TryOnSpec(
@@ -99,13 +100,14 @@ data class TryOnSpec(
 
     /**
      * 点选一个试穿类别：“自动”“不参与试穿”单选；其余可以多选（一张照片里有几类衣物，如整套穿搭），
-     * 选了不止一个时记在 [parts]，第一个同时写在 [type]
+     * 选了不止一个时记在 [parts]，第一个同时写在 [type]。
+     * [current] 是当前勾选的类别：“自动”识别出照片里有几类衣物时这几类显示为已勾选，点选以它们为起点
      */
-    fun toggle(choice: GarmentType): TryOnSpec {
+    fun toggle(choice: GarmentType, current: List<GarmentType> = chosenTypes): TryOnSpec {
         val next = when {
             !choice.wearable -> emptyList()
-            choice in chosenTypes -> chosenTypes - choice
-            else -> chosenTypes + choice
+            choice in current -> current - choice
+            else -> current + choice
         }
         return when {
             choice == GarmentType.NONE -> copy(type = GarmentType.NONE, parts = emptyList())

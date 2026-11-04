@@ -34,6 +34,10 @@ data class TaxonomySnapshot(val items: List<TaxonomyItem>) {
     fun garmentTypeOf(categoryIds: List<String>): GarmentType? =
         categoryIds.mapNotNull { item(it)?.garmentType }.firstOrNull { it != GarmentType.NONE }
 
+    /** 各类别对应的试穿类别（按类别顺序、去重，不含“不参与试穿”）；一张照片里有几类衣物时有多个 */
+    fun garmentTypesOf(categoryIds: List<String>): List<GarmentType> =
+        categoryIds.mapNotNull { item(it)?.garmentType }.filter { it != GarmentType.NONE }.distinct()
+
     val categories: List<TaxonomyItem> get() = of(TaxonomyKind.CATEGORY)
     val styles: List<TaxonomyItem> get() = of(TaxonomyKind.STYLE)
     val locations: List<TaxonomyItem> get() = of(TaxonomyKind.LOCATION)

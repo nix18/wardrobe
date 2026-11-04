@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.experiment
 
+import android.app.Application
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
@@ -7,7 +8,9 @@ import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
 import io.github.nix18.wardrobe.core.domain.ModelPresets
 import io.github.nix18.wardrobe.core.domain.ModelSheet
 import io.github.nix18.wardrobe.core.domain.PosePresets
+import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
+import io.github.nix18.wardrobe.core.domain.toGuide
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyProfile
@@ -15,17 +18,15 @@ import io.github.nix18.wardrobe.core.model.Expression
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Makeup
 import io.github.nix18.wardrobe.core.model.PhotoStyle
+import io.github.nix18.wardrobe.core.model.PoseGuide
+import io.github.nix18.wardrobe.core.model.PoseJoint
+import io.github.nix18.wardrobe.core.model.PosePoint
+import io.github.nix18.wardrobe.core.model.PoseSkeleton
+import io.github.nix18.wardrobe.core.model.PoseTemplate
 import io.github.nix18.wardrobe.core.model.Retouch
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import io.github.nix18.wardrobe.data.pose.PoseRenderer
 import java.awt.Color
 import java.awt.Font
 import java.awt.RenderingHints
@@ -40,6 +41,18 @@ import java.util.concurrent.TimeUnit
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * 出图链路实验（会真实调用图像接口并产生费用，约 6 次生图）：生成一张模特设定图并切开，用切出的视角试穿正面、侧面、背面，
@@ -54,9 +67,13 @@ import javax.imageio.ImageWriteParam
  * 与应用相同，三个视角各自独立、并行生成；WARDROBE_TOGETHER=1 时改为并排画在一张图里一起生成（1 次生图），在本机切开。
  * WARDROBE_GARMENTS=coat：只试穿一件外套，参考图是穿在人身上的照片（里面是酒红连衣裙），检查别的视角会不会把照片里的内搭穿上；
  * WARDROBE_GARMENTS=outfit-pants：参考图是一整套穿搭的照片，只穿其中的长裤，检查会不会把照片里的上衣也穿上；
- * WARDROBE_VARIANTS=0：不生成两组外观的正面；WARDROBE_POSE=<内置动作 id>：按动作试穿（只发送文字说明，不画骨骼图）。
+ * WARDROBE_VARIANTS=0：不生成两组外观的正面；WARDROBE_POSE=<内置动作 id>：按动作试穿（与应用相同，发送各视角的骨骼图和文字说明）。
+ * WARDROBE_POSE_PHOTO=old|new：把该内置动作当作照片识别的结果（ML Kit 式深度、没有说明），old 为修复前直接投影，new 为现在的处理。
  * v1.0.12 与旧链路的对比结论见 docs/architecture.md 的“AI 试穿 → 流程”。
  */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = Application::class)
 class SheetExperiment {
 
     private val envFile = File(System.getProperty("user.home"), ".wardrobe-poc.env")
@@ -132,7 +149,30 @@ class SheetExperiment {
         )
         // WARDROBE_FRONT_ONLY=1：只试穿正面（调整妆容、表情时省几次生图）
         val views = if (System.getenv("WARDROBE_FRONT_ONLY") == "1") listOf(TryOnView.FRONT) else TryOnView.entries
-        val pose = PosePresets.get(System.getenv("WARDROBE_POSE"))?.let { TryOnAiService.PoseInput(null, it.description, it.descriptionEn, TryOnView.FRONT) }
+        // 动作：与 TryOnGenerator 相同，各视角的骨骼由带深度的正面骨骼推算，画成骨骼图发送
+        // WARDROBE_POSE_PHOTO=old|new：把内置动作当作照片识别的结果（深度改成 ML Kit 那样：幅度偏大、带噪声、脸部没有深度，没有文字说明），
+        // old 按 v1.0.13 之前直接投影，new 按现在的 toGuide（重建深度、补上按骨骼写出的说明）
+        val preset = PosePresets.get(System.getenv("WARDROBE_POSE"))
+        val guide = when (val photo = System.getenv("WARDROBE_POSE_PHOTO")) {
+            null -> preset
+            else -> preset?.let { p ->
+                val face = setOf(PoseJoint.NOSE, PoseJoint.RIGHT_EYE, PoseJoint.LEFT_EYE, PoseJoint.RIGHT_EAR, PoseJoint.LEFT_EAR)
+                val raw = PoseSkeleton(PoseJoint.entries.mapIndexed { i, j ->
+                    p.skeleton[j]?.let { q -> PosePoint(q.x, q.y, if (j in face) 0f else (q.z ?: 0f) * 4f + if (i % 2 == 0) 0.012f else -0.012f) }
+                })
+                val template = PoseTemplate("photo", "照片动作", "", raw, 0, 0)
+                if (photo == "old") PoseGuide(template.id, template.name, "", "", raw, isPreset = false) else template.toGuide()
+            }
+        }
+        guide?.let { note("动作说明：${it.promptText}｜${it.promptTextEn}") }
+        val projections = guide?.let { g ->
+            TryOnView.entries.mapNotNull { v -> PoseViews.project(g.skeleton, v)?.let { v to (it to PoseViews.farJoints(v)) } }.toMap()
+        }.orEmpty()
+        val skeletons = projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) }
+        fun poseFor(view: TryOnView) = guide?.let { g ->
+            val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
+            TryOnAiService.PoseInput(skeletons[skeletonView], g.promptText, g.promptTextEn, skeletonView)
+        }
         val together = System.getenv("WARDROBE_TOGETHER") == "1" && views.size > 1
         coroutineScope {
             val tryOns = if (together) {
@@ -143,6 +183,11 @@ class SheetExperiment {
                             val sheet = sideBySide(views.map { split.view(it) })
                             writePng(sheet, File(out, "input_sheet.png"))
                             val bytes = timed("一起生成 ${views.size} 个视角") {
+                                val pose = guide?.let { g ->
+                                    val sheetSkeleton = if (views.all { it in projections }) PoseRenderer.renderSheetForAi(views.map { projections.getValue(it) }) else null
+                                    sheetSkeleton?.let { File(out, "input_skeleton.png").writeBytes(it.bytes) }
+                                    TryOnAiService.PoseInput(sheetSkeleton, g.promptText, g.promptTextEn)
+                                }
                                 service.tryOnTogether(
                                     config, ImagePrompts.Together.GRID, views, listOf(payload(sheet, maxSide = 4096)), refs,
                                     pose = pose, look = TryOnAiService.LookInput(profile.look, profile.gender), identity = head,
@@ -161,7 +206,7 @@ class SheetExperiment {
                             timed("试穿${view.label}") {
                                 service.tryOn(
                                     config, view, bases.getValue(view), view, refs,
-                                    pose = pose,
+                                    pose = poseFor(view),
                                     look = TryOnAiService.LookInput(profile.look, profile.gender),
                                     identity = head.takeIf { view != TryOnView.BACK },
                                 ).bytes

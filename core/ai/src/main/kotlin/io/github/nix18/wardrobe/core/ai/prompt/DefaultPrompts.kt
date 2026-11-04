@@ -52,7 +52,8 @@ object DefaultPrompts {
     private const val ZH_ANALYZE_SYSTEM = """你是一名资深服装买手兼衣橱整理师，擅长从照片中准确识别衣物的品类、颜色、材质、版型和细节。
 你的输出会被程序直接解析：只输出一个合法的 json 对象（JSON），不要输出解释、Markdown 代码块或任何多余文字。"""
 
-    private const val ZH_ANALYZE_USER = """请识别图片中的主要衣物（如有多件，只分析最显眼、占画面面积最大的一件），并按要求输出 JSON。
+    private const val ZH_ANALYZE_USER = """请识别图片中的衣物，并按要求输出 JSON：name、garment_type、tags、description、styles、bbox 描述主要的那件
+（如有多件，取最显眼、占画面面积最大的一件）；照片展示的是几件衣物时，categories 和 parts 涵盖其中每一件（见第 8 条）。
 
 【用户的衣物类别】{{categories}}
 【用户的风格列表】{{styles}}
@@ -62,7 +63,8 @@ object DefaultPrompts {
 
 字段要求：
 1. name：10~20 字的简短名称，包含颜色、材质或显著特征与品类，例如“藏青色羊毛双排扣大衣”。
-2. categories：从【用户的衣物类别】中选出所有适用的项并原样输出（数组）。一件衣物可以同时属于大类和细类，例如既是“上衣”又是“衬衫”；通常 1~2 项，都不合适时输出 []。
+2. categories：从【用户的衣物类别】中选出所有适用的项并原样输出（数组）。一件衣物可以同时属于大类和细类，例如既是“上衣”又是“衬衫”，每件通常 1~2 项；
+   照片展示的是几件衣物时，每一件的类别都要选上，例如“上衣”“裤装”“鞋履”；都不合适时输出 []。
 3. garment_type：从【试穿类别可选值】中选一个英文值。
 4. tags：多维标签对象，键为下列英文维度名，值为字符串数组；优先使用列出的常用词；看不出来的维度输出空数组 []；不要臆测品牌：
 {{dimensions}}
@@ -72,8 +74,9 @@ object DefaultPrompts {
 6. styles：从【用户的风格列表】中挑出与 tags.style 一致（同一个词或同义）的项并原样输出，最多 3 项；
    只选明确符合的，没有就输出 []，不要为了凑数选不贴切的风格。
 7. bbox：衣物在图中的位置 [x_min, y_min, x_max, y_max]，取 0~1 之间的小数（相对图片宽、高）。
-8. parts：图中每一件能看清、可以单独穿上的衣物（包括上面分析的那件，例如整套穿搭里的上衣、裤子、鞋），每项包含 garment_type（同第 3 条）、
-   name（同第 1 条的写法）和 bbox（同第 7 条）；同一类只列一件；图中只有一件衣物时也列出这一件。
+8. parts：照片要展示的每一件衣物（包括上面分析的那件），每项包含 garment_type（同第 3 条）、name（同第 1 条的写法）和 bbox（同第 7 条），同一类只列一件。
+   整套穿搭、套装、几件衣服放在一起拍时，列出每一件能单独穿上的衣物（例如上衣、裤子、鞋）；
+   照片只是展示一件衣物、其他衣服只是陪衬（例如商品图里模特身上搭配的衣服）时，只列这一件，categories 也只选这一件的。
 {{hint}}
 输出示例（仅示意格式，请根据图片填写真实内容）：
 {{json_example}}"""
@@ -81,7 +84,8 @@ object DefaultPrompts {
     private const val EN_ANALYZE_SYSTEM = """You are a senior fashion merchandiser and wardrobe organizer who identifies garments in photos precisely (category, colour, material, fit and details).
 Your reply is parsed by a program: output exactly one valid JSON object, with no explanation, no Markdown code fence and no extra text."""
 
-    private const val EN_ANALYZE_USER = """Identify the main garment in the image (if several are visible, analyze only the most prominent one) and return JSON.
+    private const val EN_ANALYZE_USER = """Identify the garments in the image and return JSON. name, garment_type, tags, description, styles and bbox describe the main garment
+(the most prominent one if several are visible); when the photo presents several garments, categories and parts cover every one of them (see 8).
 
 User categories: {{categories}}
 User styles: {{styles}}
@@ -91,7 +95,7 @@ Style guide (Chinese style terms and what they mean):
 
 Field requirements:
 1. name: a short name in Simplified Chinese (10-20 characters) combining colour, material/feature and garment kind, e.g. "藏青色羊毛双排扣大衣".
-2. categories: an array of every item from "User categories" that applies, copied exactly. A garment can belong to both a broad and a specific category (e.g. both "上衣" and "衬衫"); usually 1-2 items, [] if none fits.
+2. categories: an array of every item from "User categories" that applies, copied exactly. A garment can belong to both a broad and a specific category (e.g. both "上衣" and "衬衫"), usually 1-2 items per garment; when the photo presents several garments, include the categories of every one (e.g. "上衣", "裤装", "鞋履"); [] if none fits.
 3. garment_type: one English value from "Try-on garment types".
 4. tags: an object whose keys are the dimension keys below and whose values are arrays of short Simplified Chinese terms. Prefer the listed vocabulary, use [] when a dimension cannot be determined, and never guess a brand:
 {{dimensions}}
@@ -99,7 +103,9 @@ Field requirements:
 5. description: one Simplified Chinese sentence with the details that distinguish this item from similar ones (shade, print content and position, logo, number of buttons, special craftsmanship...).
 6. styles: copy at most 3 items from "User styles" that agree with tags.style (same term or a synonym). Only include clear matches; output [] if none fits rather than picking a loosely related style.
 7. bbox: the garment's bounding box [x_min, y_min, x_max, y_max] as decimals between 0 and 1, relative to image width and height.
-8. parts: every clearly visible garment in the image that can be worn on its own (including the one analyzed above, e.g. the top, trousers and shoes of a full outfit), each with garment_type (as in 3), name (as in 1) and bbox (as in 7); at most one per garment type; list the single garment when there is only one.
+8. parts: every garment the photo presents (including the one analyzed above), each with garment_type (as in 3), name (as in 1) and bbox (as in 7); at most one per garment type.
+   For a full outfit, a set, or several garments photographed together, list each garment that can be worn on its own (e.g. the top, trousers and shoes).
+   When the photo shows off one garment and the other clothes are only styling (e.g. what the model wears in a product shot), list only that garment and choose only its categories.
 {{hint}}
 Format example (fill in real values from the image):
 {{json_example}}"""
@@ -108,7 +114,7 @@ Format example (fill in real values from the image):
 Respond with exactly one JSON object and nothing else: no preamble, no Markdown fences."""
 
     private const val XML_ANALYZE_USER = """<task>
-Identify the main garment in the image (only the most prominent one if several are visible) and describe it as one JSON object.
+Identify the garments in the image and describe them as one JSON object. name, garment_type, tags, description, styles and bbox describe the main garment (the most prominent one if several are visible); when the photo presents several garments, categories and parts cover every one of them.
 </task>
 
 <user_categories>{{categories}}</user_categories>
@@ -126,13 +132,13 @@ Identify the main garment in the image (only the most prominent one if several a
 <rules>
 - Write every text value in Simplified Chinese; garment_type stays in English.
 - name: 10-20 characters, colour + material/feature + kind, e.g. "藏青色羊毛双排扣大衣".
-- categories: an array of every entry from user_categories that applies, copied exactly; a garment can be in both a broad and a specific category (e.g. "上衣" and "衬衫"); usually 1-2, [] if none fits.
+- categories: an array of every entry from user_categories that applies, copied exactly; a garment can be in both a broad and a specific category (e.g. "上衣" and "衬衫"), usually 1-2 per garment; when the photo presents several garments, include the categories of every one (e.g. "上衣", "裤装", "鞋履"); [] if none fits.
 - tags: an object keyed by the dimension keys above; each value is an array of short terms that prefers the listed vocabulary; [] when unknown; never guess a brand.
 - tags.style: judge only from visible design features (cut and silhouette, construction, print, details, fabric) against style_guide; 1-3 best-fitting terms. Never decide from dark colours, a photo filter or the background. If no listed term fits, use another precise style term.
 - description: one sentence with the details that distinguish this item from similar ones.
 - styles: at most 3 entries copied from user_styles that agree with tags.style (same term or a synonym). Only clear matches; [] if none fits rather than a loosely related style.
 - bbox: [x_min, y_min, x_max, y_max] as decimals in 0-1 relative to the image size.
-- parts: every clearly visible garment that can be worn on its own (including the main one, e.g. the top, trousers and shoes of a full outfit), each with garment_type, name and bbox as above; at most one per garment type; list the single garment when there is only one.
+- parts: every garment the photo presents (including the main one), each with garment_type, name and bbox as above; at most one per garment type. For a full outfit, a set, or several garments photographed together, list each garment that can be worn on its own (e.g. the top, trousers and shoes); when the photo shows off one garment and the other clothes are only styling (e.g. what the model wears in a product shot), list only that garment and choose only its categories.
 </rules>
 {{hint}}
 <example_output>
@@ -142,9 +148,9 @@ Identify the main garment in the image (only the most prominent one if several a
     private const val SIMPLE_SYSTEM = """你是衣物识别助手。只输出 JSON 对象，不要输出任何其他文字。"""
 
     private const val SIMPLE_ANALYZE_USER = """看图识别最主要的那件衣物，输出 json。
-可选类别（categories 是数组，选出所有适用的，如既是“上衣”又是“衬衫”就都选，通常 1~2 个）：{{categories}}
+可选类别（categories 是数组，选出所有适用的，如既是“上衣”又是“衬衫”就都选；照片展示的是整套穿搭或几件衣物时，每一件的类别都选上）：{{categories}}
 可选版型（garment_type 选一个）：{{garment_types}}
-parts 列出图中每一件能单独穿上的衣物（每项 garment_type、name、bbox，同一类只列一件）
+parts 列出照片要展示的每一件衣物（每项 garment_type、name、bbox，同一类只列一件）：整套穿搭、几件衣服一起拍时列出每一件；只展示一件、其他衣服只是陪衬时只列这一件
 tags 的每个维度都是字符串数组，不确定就写 []：
 {{dimensions}}
 风格说明（tags.style 只看款式设计判断，不看颜色深浅和滤镜）：

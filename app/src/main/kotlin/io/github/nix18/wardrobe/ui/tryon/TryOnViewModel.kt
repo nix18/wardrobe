@@ -410,8 +410,8 @@ class TryOnViewModel @Inject constructor(
     /** 一件衣物在试穿页里的样子：照片里有几类衣物时每一类各一件，名称用 AI 识别到的这一件的名称 */
     private fun Garment.toWearables(taxonomy: TaxonomySnapshot): List<WearableGarment> {
         val cover = coverImage ?: return emptyList()
-        val parts = TryOnResolver.resolveParts(tryOn, taxonomy.garmentTypeOf(categoryIds), tags)
-        if (!tryOn.multiPart || parts.size < 2) {
+        val parts = TryOnResolver.resolveParts(tryOn, taxonomy.garmentTypesOf(categoryIds), tags)
+        if (parts.size < 2) {
             return parts.take(1).map { WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = it.type.slot) }
         }
         return parts.map { part ->

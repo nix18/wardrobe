@@ -200,10 +200,10 @@ object ImagePrompts {
             tryOnViewRule(view, view, english, posed, baseRef)
         }
         return mapOf(
-            OUTPUT to outputTogether(together, views, english),
+            OUTPUT to outputTogether(together, views, english, posed),
             VIEW to views.joinToString(if (english) ", " else "、") { viewName(it, english) },
             VIEW_RULE to viewRules.joinToString(if (english) " " else ""),
-            POSE_RULE to poseRuleTogether(views, pose, poseIndex, english),
+            POSE_RULE to poseRuleTogether(together, views, pose, poseIndex, english),
         ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = views.any { it != TryOnView.BACK })
     }
 
@@ -262,19 +262,21 @@ object ImagePrompts {
      * 几个视角一起生成。并排时写明画面比例：有些接口不理会请求的尺寸、按提示词决定比例（CLIProxyAPI 转发的 ChatGPT 后端）；
      * 应用按列切开，所以要求排版与图1一致、列间留空白、不要分隔线和文字
      */
-    private fun outputTogether(together: Together, views: List<TryOnView>, english: Boolean): String {
+    private fun outputTogether(together: Together, views: List<TryOnView>, english: Boolean, posed: Boolean = false): String {
         val n = views.size
         val names = views.joinToString(if (english) ", " else "、") { viewName(it, english) }
         val ratio = if (n == 2) "3:2" else "9:4"
         return when (together) {
             Together.GRID -> if (english) {
                 "Produce ONE landscape multi-view try-on image about $ratio wide: $n equal-width columns side by side, from left to right $names, " +
-                    "laid out exactly like Image 1. Each column shows one whole person from head to feet at the same size, position and floor line as in Image 1, " +
+                    "laid out exactly like Image 1. Each column shows one whole person from head to feet at the same size, position and floor line as in Image 1" +
+                    (if (posed) " (in the pose required below, not the standing pose of Image 1), " else ", ") +
                     "with plain empty background between the columns and no dividing lines, frames or labels. The columns are the same person in the same outfit " +
                     "at the same moment, seen from different camera positions."
             } else {
                 "生成一张横版的多视角试穿图，宽高比约 $ratio：画面从左到右分成 $n 个等宽的列，依次是$names，排版与图1完全一致；" +
-                    "每列一个完整的全身人物，大小、位置和地面线与图1相同；列与列之间留出纯色的空白背景，不要分隔线、边框和标签。" +
+                    "每列一个完整的全身人物，大小、位置和地面线与图1相同" + (if (posed) "（姿势按下面的动作要求，不沿用图1的站姿）" else "") +
+                    "；列与列之间留出纯色的空白背景，不要分隔线、边框和标签。" +
                     "各列是同一时刻从不同机位拍下的同一个人、同一身穿搭。"
             }
             Together.SET -> if (english) {
@@ -369,36 +371,68 @@ object ImagePrompts {
             "从左到右依次是${views.joinToString("、") { it.label }}；侧面骨骼中颜色较暗、较细的线条是远离镜头一侧（人物右侧）的手臂和腿，背面骨骼没有画五官；只用来确定姿势"
     }
 
-    /** 一起生成时的动作要求：每个视角是同一个动作 */
-    private fun poseRuleTogether(views: List<TryOnView>, pose: PoseHint?, poseIndex: Int?, english: Boolean): String {
+    /**
+     * 一起生成时的动作要求：每个视角是同一个动作。动作说明按视角各写一句（[poseTextForView]）：
+     * 只写一句的话，背面那一列会把“画面右侧的手”照字面画在画面右侧，与背面骨骼相反，等于换了一只手（实测）
+     */
+    private fun poseRuleTogether(together: Together, views: List<TryOnView>, pose: PoseHint?, poseIndex: Int?, english: Boolean): String {
         if (pose == null) {
             return if (english) "In every view keep the pose of that view's model base image and only change the clothes." else "每个视角的姿势与对应的模特底图保持一致，只更换衣物。"
         }
         val description = pose.description.trim()
         val sides = views.map { sideRule(it, hasSkeleton = poseIndex != null, english = english) }.filter { it.isNotEmpty() }.joinToString(if (english) " " else "")
+        val perView = views.mapIndexed { i, view ->
+            val where = when (together) {
+                Together.GRID -> if (english) "${viewName(view, true).replaceFirstChar { it.uppercase() }} column" else "${view.label}那一列"
+                Together.SET -> if (english) "image ${i + 1} of the set (${viewName(view, true)})" else "第 ${i + 1} 张（${view.label}）"
+            }
+            where + (if (english) ": " else "：") + poseTextForView(description, view, english)
+        }.joinToString(if (english) "; " else "；", postfix = if (english) "." else "。")
         val descNote = when {
             description.isEmpty() -> ""
-            english -> " \"Left\" and \"right\" in the description mean the model's own left and right."
-            else -> "动作说明里的“左、右”指人物自身的左右。"
+            english -> " The pose in each view, with \"left/right side of the image\" as seen in that view: $perView \"Left\" and \"right\" alone mean the model's own left and right."
+            else -> "各视角的动作说明（“画面左侧/右侧”以该视角的画面为准）：${perView}只写“左、右”时指人物自身的左右。"
         }
         val rule = if (english) {
-            val desc = if (description.isNotEmpty()) " ($description)" else ""
             if (poseIndex != null) {
-                "Pose: in every view, the pose shown by that view's skeleton in Image $poseIndex$desc; match the position and direction of the head, arms, hands and legs " +
-                    "as closely as possible. The skeletons are only a guide: no skeleton lines, coloured dots or black background may appear in the image."
+                "Pose: in every view, the pose shown by that view's skeleton in Image $poseIndex, instead of the standing pose in the model base images; " +
+                    "match the position and direction of the head, arms, hands and legs as closely as possible. " +
+                    "The skeletons are only a guide: no skeleton lines, coloured dots or black background may appear in the image."
             } else {
-                "Pose: $description; it is the same pose with the same hand and leg in every view."
+                "Pose: the same pose with the same hand and leg in every view, instead of the standing pose in the model base images."
             }
         } else {
-            val desc = if (description.isNotEmpty()) "（$description）" else ""
             if (poseIndex != null) {
-                "动作改为图${poseIndex}中对应视角的骨骼所示的姿势$desc：头部、手臂、手和腿的位置与朝向尽量与骨骼一致。骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"
+                "动作改为图${poseIndex}中对应视角的骨骼所示的姿势，不要沿用模特底图中的站姿：头部、手臂、手和腿的位置与朝向尽量与骨骼一致。" +
+                    "骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景。"
             } else {
-                "动作：$description，每个视角都是同一个动作、同一只手和同一条腿。"
+                "动作：每个视角都是同一个动作、同一只手和同一条腿，不要沿用模特底图中的站姿。"
             }
         }
         return rule + (if (english && sides.isNotEmpty()) " " else "") + sides + descNote
     }
+
+    /**
+     * 按视角改写动作说明。说明以正面视角写“画面左侧/右侧”（只写“右手”时图像模型常按观看者的左右理解，动作就会左右颠倒）：
+     * 背面是转身 180 度，画面左右与正面相反；侧面人物面朝画面左侧，正面的画面左侧（人物右侧）是远离镜头的一侧，
+     * 画面右侧（人物左侧）是靠近镜头的一侧
+     */
+    fun poseTextForView(text: String, view: TryOnView, english: Boolean): String = when (view) {
+        TryOnView.FRONT -> text
+        TryOnView.BACK -> if (english) {
+            text.replace("left side of the image", SWAP).replace("right side of the image", "left side of the image").replace(SWAP, "right side of the image")
+        } else {
+            text.replace("画面左侧", SWAP).replace("画面右侧", "画面左侧").replace(SWAP, "画面右侧")
+        }
+        TryOnView.SIDE -> if (english) {
+            text.replace(Regex("(the )?left side of the image"), "the far side (away from the camera)")
+                .replace(Regex("(the )?right side of the image"), "the near side (towards the camera)")
+        } else {
+            text.replace("画面左侧", "远离镜头一侧").replace("画面右侧", "靠近镜头一侧")
+        }
+    }
+
+    private const val SWAP = "\u0000"
 
     private fun identityRole(identity: Identity, english: Boolean): String = when (identity) {
         Identity.HEAD -> if (english) {
@@ -435,14 +469,14 @@ object ImagePrompts {
     /** 动作要求；未选择动作时保持模特底图的姿势、只更换衣物 */
     fun poseRule(view: TryOnView, pose: PoseHint?, poseIndex: Int?, english: Boolean): String {
         if (pose == null) return if (english) "Keep the pose of Image 1 and only change the clothes." else "姿势与图1保持一致，只更换衣物。"
-        val description = pose.description.trim()
+        val description = poseTextForView(pose.description.trim(), view, english)
         val skeletonView = pose.imageView
         // 图像模型很容易把动作左右做反：说明里明确左右以画面位置还是以人物自身为准
         val sides = sideRule(view, hasSkeleton = poseIndex != null, english = english)
         val descNote = when {
             description.isEmpty() -> ""
-            english -> " \"Left\" and \"right\" in the description mean the model's own left and right."
-            else -> "动作说明里的“左、右”指人物自身的左右。"
+            english -> " In the description, \"left/right side of the image\" is as seen in this view; \"left\" and \"right\" alone mean the model's own left and right."
+            else -> "动作说明里的“画面左侧/右侧”以这个视角的画面为准，只写“左、右”时指人物自身的左右。"
         }
         val rule = if (english) {
             val desc = if (description.isNotEmpty()) " ($description)" else ""
