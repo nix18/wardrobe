@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.core.model.ModelLook
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -55,6 +57,31 @@ class MigrationTest {
             assertEquals("images/side.jpg", body.sideImage)
             // 删除的两个任务的自定义提示词随迁移删除，否则 Room 读到不认识的枚举名会抛异常
             assertEquals(listOf(AiTask.TRY_ON), room.promptOverrideDao().getAllIncludingDeleted().map { it.task })
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun migrates7To8() = runTest {
+        val name = "migration-7.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 7)
+            db.execSQL(
+                "INSERT INTO outfits (id, name, bodyProfileId, garmentIds, note, frontImage, sideImage, backImage, generatedBy, poseId, createdAt, updatedAt, deletedAt) " +
+                    "VALUES ('o1', '白T + 牛仔裤', 'm1', '[\"g1\",\"g2\"]', '', 'images/a.jpg', NULL, NULL, '', NULL, 1, 2, NULL)",
+            )
+        }
+
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val outfit = room.outfitDao().get("o1")!!.toDomain()
+            assertEquals(emptyMap(), outfit.garmentParts, "旧记录的衣物都是整件穿上")
+            assertEquals(listOf(WornGarment("g1"), WornGarment("g2")), outfit.worn)
+            // 新记录：g1 这张照片只穿了长裤
+            room.outfitDao().upsert(outfit.copy(id = "o2", garmentParts = mapOf("g1" to listOf(GarmentType.PANTS))).toEntity())
+            assertEquals(listOf(WornGarment("g1", GarmentType.PANTS), WornGarment("g2")), room.outfitDao().get("o2")!!.toDomain().worn)
         } finally {
             room.close()
         }

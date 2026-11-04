@@ -41,7 +41,8 @@
     <string name="edit_size">尺码</string>
     <string name="edit_price">价格</string>
     <string name="edit_try_on_settings">试穿设置</string>
-    <string name="edit_try_on_hint">决定 AI 试穿时这件衣物穿在哪个位置（同一位置可以叠穿多件）。“自动”会根据类别和 AI 标签推断，识别不准时可以手动指定。</string>
+    <string name="edit_try_on_hint">决定 AI 试穿时这件衣物穿在哪个位置（同一位置可以叠穿多件）。“自动”会根据类别和 AI 标签推断，识别不准时可以手动指定。照片里有几类衣物（如整套穿搭）时可以多选，试穿时这张照片会分别出现在这几个位置，选哪一类就只穿上哪一类。</string>
+    <string name="edit_try_on_detected">照片里还识别到：%1$s，可以一并选上</string>
     <string name="edit_try_on_type">试穿类别</string>
     <string name="edit_cover">封面</string>
     <string name="edit_add_photo">添加照片</string>

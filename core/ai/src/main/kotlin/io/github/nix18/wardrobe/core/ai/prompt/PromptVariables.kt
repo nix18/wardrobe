@@ -119,7 +119,10 @@ object PromptVariables {
           },
           "description": "纯白色短袖圆领T恤，胸前无图案，下摆平直，领口为罗纹包边。",
           "styles": ["休闲", "简约"],
-          "bbox": [0.12, 0.08, 0.88, 0.95]
+          "bbox": [0.12, 0.08, 0.88, 0.95],
+          "parts": [
+            {"garment_type": "TOP", "name": "白色纯棉圆领短袖T恤", "bbox": [0.12, 0.08, 0.88, 0.95]}
+          ]
         }
     """.trimIndent()
 }

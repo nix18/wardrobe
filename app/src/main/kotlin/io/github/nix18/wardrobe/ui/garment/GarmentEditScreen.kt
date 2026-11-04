@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -260,19 +261,7 @@ fun GarmentEditScreen(
                     )
                 }
                 ExpandableSection(stringResource(R.string.edit_try_on_settings)) {
-                    FormBlock(label = stringResource(R.string.edit_try_on_type)) {
-                        Text(
-                            stringResource(R.string.edit_try_on_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 10.dp),
-                        )
-                        ChoiceChips(
-                            options = GarmentType.entries.map { it.name to it.label },
-                            selected = setOf(state.draft.tryOn.type.name),
-                            onToggle = { viewModel.setTryOnType(GarmentType.valueOf(it)) },
-                        )
-                    }
+                    TryOnTypeField(state.draft.tryOn, viewModel::toggleTryOnType)
                 }
             }
         }
@@ -502,6 +491,36 @@ fun ChoiceChips(options: List<Pair<String, String>>, selected: Set<String>, onTo
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, label) ->
             TagPill(label, selected = id in selected, onClick = { onToggle(id) })
+        }
+    }
+}
+
+/**
+ * 试穿类别：“自动”“不参与试穿”单选，其余可以多选（照片里有几类衣物时）；
+ * AI 在照片里识别到几类衣物、还没选上的，提示可以一并选上
+ */
+@Composable
+internal fun TryOnTypeField(tryOn: TryOnSpec, onToggle: (GarmentType) -> Unit) {
+    FormBlock(label = stringResource(R.string.edit_try_on_type)) {
+        Text(
+            stringResource(R.string.edit_try_on_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        ChoiceChips(
+            options = GarmentType.entries.map { it.name to it.label },
+            selected = if (tryOn.multiPart) tryOn.parts.map { it.name }.toSet() else setOf(tryOn.type.name),
+            onToggle = { onToggle(GarmentType.valueOf(it)) },
+        )
+        val others = tryOn.detected.map { it.type }.filter { it.wearable && it !in tryOn.chosenTypes }.distinct()
+        if (tryOn.detected.size >= 2 && others.isNotEmpty()) {
+            Text(
+                stringResource(R.string.edit_try_on_detected, others.joinToString("、") { it.label }),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
     }
 }

@@ -50,10 +50,14 @@ import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Expression
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Makeup
+import io.github.nix18.wardrobe.core.model.TryOnSpec
+import io.github.nix18.wardrobe.core.model.TryOnPart
+import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
 import io.github.nix18.wardrobe.ui.tryon.HeadReferenceRow
 import io.github.nix18.wardrobe.ui.tryon.LookOverrideContent
+import io.github.nix18.wardrobe.ui.garment.TryOnTypeField
 import io.github.nix18.wardrobe.ui.tryon.ModelLookCard
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
@@ -507,6 +511,27 @@ class ScreenshotTest {
                         onDone = {},
                     )
                 }
+            }
+        }
+    }
+
+    /** 衣物编辑页的试穿类别：一张整套穿搭的照片选了上装和长裤，还识别到鞋 */
+    @Test
+    fun tryOnTypes() = shoot("try-on-types", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 12.dp)) {
+            FormCard(title = "试穿设置") {
+                TryOnTypeField(
+                    TryOnSpec(
+                        type = GarmentType.TOP,
+                        parts = listOf(GarmentType.TOP, GarmentType.PANTS),
+                        detected = listOf(
+                            TryOnPart(GarmentType.TOP, name = "浅蓝牛津纺衬衫"),
+                            TryOnPart(GarmentType.PANTS, name = "深蓝直筒牛仔裤"),
+                            TryOnPart(GarmentType.SHOES, name = "黑色帆布鞋"),
+                        ),
+                    ),
+                    onToggle = {},
+                )
             }
         }
     }

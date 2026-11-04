@@ -10,10 +10,10 @@ import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.model.BodyGender
-import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelFamily
+import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 
@@ -175,6 +175,8 @@ data class OutfitEntity(
     val generatedBy: String,
     /** 数据库版本 6 加入 */
     val poseId: String?,
+    /** 只穿了照片中某几类的衣物：衣物 id → 试穿类别（数据库版本 8 加入） */
+    val garmentParts: Map<String, List<GarmentType>>,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,

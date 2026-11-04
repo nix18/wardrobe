@@ -103,7 +103,8 @@ object AnalysisMerger {
                 // 不覆盖时只补充用户没有的维度
                 GarmentTags(analysis.tags.values.filterKeys { it !in draft.tags.values }, analysis.tags.description),
             ),
-            tryOn = draft.tryOn.copy(bbox = analysis.bbox ?: draft.tryOn.bbox),
+            // 照片里识别到的各件衣物是推导出来的，每次识别都更新；选哪几类试穿仍由用户决定
+            tryOn = draft.tryOn.copy(bbox = analysis.bbox ?: draft.tryOn.bbox, detected = analysis.parts.ifEmpty { draft.tryOn.detected }),
             aiStatus = AnalysisStatus.DONE,
             analyzedBy = analysis.model,
             analyzedAt = System.currentTimeMillis(),

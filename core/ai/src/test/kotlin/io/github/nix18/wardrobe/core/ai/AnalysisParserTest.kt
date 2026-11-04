@@ -32,6 +32,27 @@ class AnalysisParserTest {
         assertEquals(0.9f, analysis.bbox!!.right)
     }
 
+    /** 照片里的各件衣物：认不出类别、不参与试穿的去掉，同一类只取第一件，坐标与主体一样兼容 0~1000 */
+    @Test
+    fun partsOfAnOutfitPhoto() {
+        val analysis = AnalysisParser.parseAnalysis(
+            obj(
+                """{"name":"白T","garment_type":"TOP","bbox":[0.2,0.1,0.8,0.5],"parts":[
+                {"garment_type":"TOP","name":"白色圆领T恤","bbox":[0.2,0.1,0.8,0.5]},
+                {"garment_type":"PANTS","name":"蓝色直筒牛仔裤","bbox":[250,450,750,950]},
+                {"garment_type":"jeans","name":"重复的裤子"},
+                {"garment_type":"NONE","name":"背景里的椅子"},
+                {"garment_type":"???"},
+                {"type":"SHOES","name":"白色运动鞋"}]}""",
+            ),
+        )
+        assertEquals(listOf(GarmentType.TOP, GarmentType.PANTS, GarmentType.SHOES), analysis.parts.map { it.type })
+        assertEquals("蓝色直筒牛仔裤", analysis.parts[1].name)
+        assertEquals(0.45f, analysis.parts[1].bbox!!.top)
+        assertNull(analysis.parts[2].bbox)
+        assertTrue(AnalysisParser.parseAnalysis(obj("""{"name":"白T"}""")).parts.isEmpty(), "旧模板没有 parts")
+    }
+
     @Test
     fun multipleCategories() {
         val analysis = AnalysisParser.parseAnalysis(obj("""{"categories":["上衣","衬衫","上衣",null],"category":"外套"}"""))

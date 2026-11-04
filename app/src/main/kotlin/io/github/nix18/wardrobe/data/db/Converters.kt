@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.data.db
 
 import androidx.room.TypeConverter
 import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.AppJson
@@ -14,6 +15,7 @@ class Converters {
 
     private val stringList = ListSerializer(String.serializer())
     private val stringMap = MapSerializer(String.serializer(), String.serializer())
+    private val stringListMap = MapSerializer(String.serializer(), ListSerializer(String.serializer()))
 
     @TypeConverter
     fun fromStringList(value: List<String>): String = AppJson.encodeToString(stringList, value)
@@ -28,6 +30,17 @@ class Converters {
     @TypeConverter
     fun toStringMap(value: String): Map<String, String> =
         runCatching { AppJson.decodeFromString(stringMap, value) }.getOrDefault(emptyMap())
+
+    @TypeConverter
+    fun fromGarmentParts(value: Map<String, List<GarmentType>>): String =
+        AppJson.encodeToString(stringListMap, value.mapValues { (_, types) -> types.map { it.name } })
+
+    /** 不认识的试穿类别（新版本加的）跳过 */
+    @TypeConverter
+    fun toGarmentParts(value: String): Map<String, List<GarmentType>> =
+        runCatching { AppJson.decodeFromString(stringListMap, value) }.getOrDefault(emptyMap())
+            .mapValues { (_, names) -> names.mapNotNull { name -> GarmentType.entries.firstOrNull { it.name == name } } }
+            .filterValues { it.isNotEmpty() }
 
     @TypeConverter
     fun fromTags(value: GarmentTags): String = AppJson.encodeToString(GarmentTags.serializer(), value)

@@ -72,6 +72,8 @@ object DefaultPrompts {
 6. styles：从【用户的风格列表】中挑出与 tags.style 一致（同一个词或同义）的项并原样输出，最多 3 项；
    只选明确符合的，没有就输出 []，不要为了凑数选不贴切的风格。
 7. bbox：衣物在图中的位置 [x_min, y_min, x_max, y_max]，取 0~1 之间的小数（相对图片宽、高）。
+8. parts：图中每一件能看清、可以单独穿上的衣物（包括上面分析的那件，例如整套穿搭里的上衣、裤子、鞋），每项包含 garment_type（同第 3 条）、
+   name（同第 1 条的写法）和 bbox（同第 7 条）；同一类只列一件；图中只有一件衣物时也列出这一件。
 {{hint}}
 输出示例（仅示意格式，请根据图片填写真实内容）：
 {{json_example}}"""
@@ -97,6 +99,7 @@ Field requirements:
 5. description: one Simplified Chinese sentence with the details that distinguish this item from similar ones (shade, print content and position, logo, number of buttons, special craftsmanship...).
 6. styles: copy at most 3 items from "User styles" that agree with tags.style (same term or a synonym). Only include clear matches; output [] if none fits rather than picking a loosely related style.
 7. bbox: the garment's bounding box [x_min, y_min, x_max, y_max] as decimals between 0 and 1, relative to image width and height.
+8. parts: every clearly visible garment in the image that can be worn on its own (including the one analyzed above, e.g. the top, trousers and shoes of a full outfit), each with garment_type (as in 3), name (as in 1) and bbox (as in 7); at most one per garment type; list the single garment when there is only one.
 {{hint}}
 Format example (fill in real values from the image):
 {{json_example}}"""
@@ -129,6 +132,7 @@ Identify the main garment in the image (only the most prominent one if several a
 - description: one sentence with the details that distinguish this item from similar ones.
 - styles: at most 3 entries copied from user_styles that agree with tags.style (same term or a synonym). Only clear matches; [] if none fits rather than a loosely related style.
 - bbox: [x_min, y_min, x_max, y_max] as decimals in 0-1 relative to the image size.
+- parts: every clearly visible garment that can be worn on its own (including the main one, e.g. the top, trousers and shoes of a full outfit), each with garment_type, name and bbox as above; at most one per garment type; list the single garment when there is only one.
 </rules>
 {{hint}}
 <example_output>
@@ -140,6 +144,7 @@ Identify the main garment in the image (only the most prominent one if several a
     private const val SIMPLE_ANALYZE_USER = """看图识别最主要的那件衣物，输出 json。
 可选类别（categories 是数组，选出所有适用的，如既是“上衣”又是“衬衫”就都选，通常 1~2 个）：{{categories}}
 可选版型（garment_type 选一个）：{{garment_types}}
+parts 列出图中每一件能单独穿上的衣物（每项 garment_type、name、bbox，同一类只列一件）
 tags 的每个维度都是字符串数组，不确定就写 []：
 {{dimensions}}
 风格说明（tags.style 只看款式设计判断，不看颜色深浅和滤镜）：

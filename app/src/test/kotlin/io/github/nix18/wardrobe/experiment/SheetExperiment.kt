@@ -53,6 +53,7 @@ import javax.imageio.ImageWriteParam
  * 报告里记下每张图背景两角的色调（R-G、R-B），用来检查试穿有没有把背景调色。
  * 与应用相同，三个视角各自独立、并行生成；WARDROBE_TOGETHER=1 时改为并排画在一张图里一起生成（1 次生图），在本机切开。
  * WARDROBE_GARMENTS=coat：只试穿一件外套，参考图是穿在人身上的照片（里面是酒红连衣裙），检查别的视角会不会把照片里的内搭穿上；
+ * WARDROBE_GARMENTS=outfit-pants：参考图是一整套穿搭的照片，只穿其中的长裤，检查会不会把照片里的上衣也穿上；
  * WARDROBE_VARIANTS=0：不生成两组外观的正面；WARDROBE_POSE=<内置动作 id>：按动作试穿（只发送文字说明，不画骨骼图）。
  * v1.0.12 与旧链路的对比结论见 docs/architecture.md 的“AI 试穿 → 流程”。
  */
@@ -84,6 +85,9 @@ class SheetExperiment {
         val profile = ModelPresets.toProfile(ModelPresets.all.first())
         val garments = if (System.getenv("WARDROBE_GARMENTS") == "coat") {
             listOf(garment("look2.jpg", TryOnSlot.OUTER, "camel double-breasted long wool coat, notch lapels, worn open"))
+        } else if (System.getenv("WARDROBE_GARMENTS") == "outfit-pants") {
+            // 一张照片里有几类衣物、只穿其中的长裤（与 TryOnGenerator 写法相同，不裁剪，整张照片发送）
+            listOf(garment("look1.jpg", TryOnSlot.BOTTOM, "蓝色直筒牛仔裤（这张照片里有多件衣物，只取其中的长裤）"))
         } else {
             listOf(
                 garment("shirt.jpg", TryOnSlot.TOP, "light blue oxford button-down shirt, long sleeves, chest pocket, cotton"),
