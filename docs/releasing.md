@@ -34,7 +34,8 @@ git add src/content/releases && git commit -m "发布 v1.0.14" && git push
 ```
 
 脚本从应用 Release 下载 APK，验证来源 SHA-256，先上传公开草稿并核对大小与 SHA，再发布和写站点元数据。
-同版本替换不同 APK 必须显式 `--replace`；正常新版本不重写旧标签。站点 main 推送自动检查、构建、部署，Pages 来源设为 GitHub Actions。
-不再本地构建后强推 gh-pages。`npm run deploy` 只用于手动重试远端部署。
+同版本替换不同 APK 必须显式 `--replace`；正常新版本不重写旧标签。站点 `main` 仅保存源码，推送后在远端检查、构建，把同一份验证后的产物增量提交到 `gh-pages`。
+Pages 来源保持 Deploy from a branch → gh-pages → /。工作流使用内置 GITHUB_TOKEN 显式请求并验证 Pages 构建；不需要个人令牌，不本地重复构建，也不强推分支。
+`npm run deploy` 只用于手动触发远端流程；发布作业失败时可单独重试，复用已验证的构建产物。
 
 发布完成必须验证：版本号/证书、公开下载 APK 的 SHA、在线下载页哈希和更新说明一致，不能只把 CI 绿色当作网站已经更新。
