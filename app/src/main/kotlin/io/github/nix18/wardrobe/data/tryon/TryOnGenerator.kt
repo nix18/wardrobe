@@ -224,7 +224,7 @@ class TryOnGenerator @Inject constructor(
 
         val limit = TryOnAiService.maxInputImages(provider)
         if (limit < 2) throw IllegalStateException("“${provider.model}”只支持一张参考图，无法用于试穿，请换用支持多图参考的模型")
-        // 动作：各视角的骨骼（侧面、背面需要骨骼带深度才能推算，否则退回正面骨骼）；放不下时只发送文字说明
+        // 照片动作使用原图；内置/旧动作使用投影骨骼。输入名额不足时明确失败，不丢弃用户选择。
         val background = job.backgroundId?.let { id ->
             val template = backgrounds.get(id) ?: error("所选背景已删除，请重新选择背景")
             val image = if (template.isPreset) BackgroundRenderer.forAi(template) else {
@@ -315,7 +315,7 @@ class TryOnGenerator @Inject constructor(
     }
 
     /**
-     * 几个视角一次生成，结果写入试穿记录。参考图放不下时依次舍弃骨骼图、头肩特写；连衣物也放不下时返回 false，
+     * 几个视角一次生成，结果写入试穿记录。保留动作与场景，衣物按预算拼图，特写有空位时附带；最低输入数放不下时返回 false，
      * 由调用方改为分别生成。接口少返回了几张、拼图切不开时，对应的视角记为失败（可以重试）
      */
     private suspend fun generateTogether(
@@ -336,7 +336,7 @@ class TryOnGenerator @Inject constructor(
     ): Boolean {
         val limit = TryOnAiService.maxTogetherInputs(provider, together, views.size)
         val bases = if (together == ImagePrompts.Together.GRID) 1 else views.size
-        // 各视角都推算得出骨骼时才发送骨骼图（并排一张），否则只发送文字说明
+        // 组图需要动作原图或完整的各视角骨骼；旧二维模板退回独立生成以保留正面骨骼。
         val withSkeleton = pose != null && (posePhoto != null || views.all { it in projections })
         if (pose != null && !withSkeleton) return false
         val plan = ReferenceBudget.plan(limit, bases, withSkeleton, background != null, items.size, headPayload != null) ?: return false
