@@ -100,11 +100,11 @@
     <string name="pose_name">名称</string>
     <string name="pose_name_hint">例如：街拍回头</string>
     <string name="pose_description">动作说明（可选）</string>
-    <string name="pose_description_hint">例如：右手插兜，左手拎包，身体微侧。模型参考图不够时只发送这段文字</string>
+    <string name="pose_description_hint">例如：右手比耶，左膝抬高。可补充照片中不易看清的动作</string>
     <string name="pose_delete_confirm">删除这个动作模板？已生成的试穿记录不受影响。</string>
     <string name="pose_create_title">从照片生成动作</string>
     <string name="pose_detecting">正在识别照片中的人体动作…（在本机离线完成）</string>
-    <string name="pose_create_hint">上面是在照片上识别出的关节与生成的动作模板，下面是由关节深度推算的三个视角。手臂或腿被遮挡时对应的骨骼会缺失，模型会自行补全。</string>
+    <string name="pose_create_hint">关节识别在本机完成。保存后，试穿时会把这张照片发给你配置的 AI 服务作为动作参考，以保留屈膝、手势和透视关系；长相和衣物仍使用选定的模特与衣物。</string>
     <string name="pose_save">保存模板</string>
     <string name="pose_mirror">左右翻转</string>
     <string name="pose_mirror_hint">镜子自拍或前置摄像头拍的照片左右可能是反的，可以翻转后再保存</string>
@@ -163,4 +163,7 @@
     <string name="outfit_try_again">用这套衣物重新试穿</string>
     <string name="outfit_not_found">试穿记录不存在或已删除</string>
     <string name="outfit_model_deleted">（已删除）</string>
+    <string name="pose_source_photo">动作来源照片</string>
+    <string name="pose_photo_reference_hint">试穿时参考这张照片的动作；长相和衣物使用选定的模特与衣物。</string>
+    <string name="pose_legacy_hint">旧动作仅保存了关节，侧面和背面为估算。若与原图不符，请从原照片重新创建，保留手势和屈膝细节。</string>
 </resources>

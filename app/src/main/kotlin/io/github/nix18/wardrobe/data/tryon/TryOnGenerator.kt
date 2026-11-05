@@ -219,7 +219,11 @@ class TryOnGenerator @Inject constructor(
         if (limit < 2) throw IllegalStateException("“${provider.model}”只支持一张参考图，无法用于试穿，请换用支持多图参考的模型")
         // 动作：各视角的骨骼（侧面、背面需要骨骼带深度才能推算，否则退回正面骨骼）；放不下时只发送文字说明
         val pose = poses.guide(job.poseId)
-        val projections: Map<TryOnView, Pair<PoseSkeleton, Set<PoseJoint>>> = if (pose != null) {
+        val posePhoto = pose?.sourceImage?.let { source ->
+            check(imageStore.exists(source)) { "动作原图尚未下载或已丢失，请完成同步或从原照片重新创建动作" }
+            imageStore.readPoseForAi(source, pose.sourceMirrored)
+        }
+        val projections: Map<TryOnView, Pair<PoseSkeleton, Set<PoseJoint>>> = if (pose != null && posePhoto == null) {
             withContext(Dispatchers.Default) {
                 TryOnView.entries.mapNotNull { view -> PoseViews.project(pose.skeleton, view)?.let { view to (it to PoseViews.farJoints(view)) } }.toMap()
             }
@@ -248,12 +252,13 @@ class TryOnGenerator @Inject constructor(
         }
         if (together != null) {
             val done = generateTogether(
-                job, together, ordered, own.mapValues { it.value!! }, provider, service, items, pose, projections, lookInput, headPayload, saver,
+                job, together, ordered, own.mapValues { it.value!! }, provider, service, items, pose, posePhoto, projections, lookInput, headPayload, saver,
             )
             if (done) return
         }
 
         val skeletonFits = limit - 2 >= 1
+        check(posePhoto == null || skeletonFits) { "当前模型的参考图名额不足以保留动作原图，请换用支持至少三张参考图的模型" }
         val refsAlone = references(items, limit - 1)
         val refsWithSkeleton = if (skeletonFits) references(items, limit - 2) else refsAlone
         val skeletons = if (skeletonFits) projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) } else emptyMap()
@@ -267,8 +272,8 @@ class TryOnGenerator @Inject constructor(
                         val base = if (ownImage == null && frontPayload != null) frontPayload else imageStore.readForAi(ownImage ?: frontBase, BASE_SIDE)
                         val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
                         val skeleton = skeletons[skeletonView]
-                        val refs = if (skeleton != null) refsWithSkeleton else refsAlone
-                        val used = 1 + (if (skeleton != null) 1 else 0) + refs.size
+                        val refs = if (posePhoto != null || skeleton != null) refsWithSkeleton else refsAlone
+                        val used = 1 + (if (posePhoto != null || skeleton != null) 1 else 0) + refs.size
                         val identity = when {
                             view == TryOnView.BACK || used >= limit -> null
                             headPayload != null -> TryOnAiService.IdentityInput(headPayload, ImagePrompts.Identity.HEAD)
@@ -284,7 +289,7 @@ class TryOnGenerator @Inject constructor(
                             baseView = baseView,
                             garments = refs,
                             note = job.note,
-                            pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn, skeletonView) },
+                            pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn, skeletonView, photo = posePhoto) },
                             look = lookInput,
                             identity = identity,
                         )
@@ -308,6 +313,7 @@ class TryOnGenerator @Inject constructor(
         service: TryOnAiService,
         items: List<Item>,
         pose: PoseGuide?,
+        posePhoto: ImagePayload?,
         projections: Map<TryOnView, Pair<PoseSkeleton, Set<PoseJoint>>>,
         look: TryOnAiService.LookInput,
         headPayload: ImagePayload?,
@@ -316,7 +322,8 @@ class TryOnGenerator @Inject constructor(
         val limit = TryOnAiService.maxTogetherInputs(provider, together, views.size)
         val bases = if (together == ImagePrompts.Together.GRID) 1 else views.size
         // 各视角都推算得出骨骼时才发送骨骼图（并排一张），否则只发送文字说明
-        val withSkeleton = pose != null && views.all { it in projections } && limit - bases - 1 >= 1
+        val withSkeleton = pose != null && (posePhoto != null || views.all { it in projections }) && limit - bases - 1 >= 1
+        if (posePhoto != null && !withSkeleton) return false
         val budget = limit - bases - (if (withSkeleton) 1 else 0)
         if (budget < 1) return false
         views.forEach { setState(job.id, it, StepState.Running) }
@@ -326,12 +333,12 @@ class TryOnGenerator @Inject constructor(
                 ImagePrompts.Together.SET -> views.map { imageStore.readForAi(own.getValue(it), BASE_SIDE) }
             }
             val refs = references(items, budget)
-            val skeleton = if (withSkeleton) {
+            val skeleton = if (withSkeleton && posePhoto == null) {
                 withContext(Dispatchers.Default) { PoseRenderer.renderSheetForAi(views.map { projections.getValue(it) }) }
             } else {
                 null
             }
-            val used = bases + (if (skeleton != null) 1 else 0) + refs.size
+            val used = bases + (if (posePhoto != null || skeleton != null) 1 else 0) + refs.size
             val identity = headPayload?.takeIf { views.any { it != TryOnView.BACK } && used < limit }
                 ?.let { TryOnAiService.IdentityInput(it, ImagePrompts.Identity.HEAD) }
             val images = service.tryOnTogether(
@@ -341,7 +348,7 @@ class TryOnGenerator @Inject constructor(
                 bases = baseImages,
                 garments = refs,
                 note = job.note,
-                pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn) },
+                pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn, photo = posePhoto) },
                 look = look,
                 identity = identity,
             )

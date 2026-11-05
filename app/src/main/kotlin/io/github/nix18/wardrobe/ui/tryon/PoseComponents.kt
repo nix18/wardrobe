@@ -37,6 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import coil3.compose.AsyncImage
+import java.io.File
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -193,7 +197,18 @@ fun PosePreviewDialog(
         onDismiss = { if (canDelete) confirmDelete = true else onDismiss() },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PoseViewsPreview(pose.skeleton)
+            if (pose.sourceImage != null) {
+                AsyncImage(
+                    model = File(LocalContext.current.filesDir, requireNotNull(pose.sourceImage)),
+                    contentDescription = stringResource(R.string.pose_source_photo),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().height(220.dp).graphicsLayer { scaleX = if (pose.sourceMirrored) -1f else 1f },
+                )
+                Text(stringResource(R.string.pose_photo_reference_hint), style = MaterialTheme.typography.bodySmall)
+            } else {
+                PoseViewsPreview(pose.skeleton)
+                if (!pose.isPreset) Text(stringResource(R.string.pose_legacy_hint), style = MaterialTheme.typography.bodySmall)
+            }
             if (!pose.isPreset) MirrorRow(onMirror)
             if (pose.isPreset) {
                 Text(pose.description, style = MaterialTheme.typography.bodyMedium)
@@ -261,15 +276,14 @@ fun PoseCreateDialog(
                             .aspectRatio(creation.photo.width.toFloat() / creation.photo.height)
                             .clip(MaterialTheme.shapes.small),
                     ) {
-                        Image(photo, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
-                        PoseSkeletonView(creation.onPhoto, Modifier.fillMaxSize(), background = Color.Transparent)
+                        Image(photo, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = if (creation.mirrored) -1f else 1f })
+                        PoseSkeletonView(if (creation.mirrored) creation.onPhoto.mirrored() else creation.onPhoto, Modifier.fillMaxSize(), background = Color.Transparent)
                     }
                     PoseSkeletonView(
                         creation.skeleton,
                         Modifier.weight(1f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small),
                     )
                 }
-                if (creation.skeleton.hasDepth) PoseViewsPreview(creation.skeleton)
                 MirrorRow(onMirror)
                 Text(
                     stringResource(R.string.pose_create_hint),

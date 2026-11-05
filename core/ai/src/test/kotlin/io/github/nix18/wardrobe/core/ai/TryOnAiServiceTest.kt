@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.util.Base64
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -53,6 +54,41 @@ class TryOnAiServiceTest {
     @After
     fun tearDown() {
         server.close()
+    }
+
+    @Test
+    fun photoPoseUsesOneReferenceAndDoesNotSendEstimatedSkeleton() = runTest {
+        for (together in listOf<ImagePrompts.Together?>(null, ImagePrompts.Together.GRID, ImagePrompts.Together.SET)) {
+            server.enqueue(okImage())
+            val service = TryOnAiService(OkHttpClient(), PromptResolver())
+            val pose = TryOnAiService.PoseInput(ImagePayload(byteArrayOf(2)), "", photo = ImagePayload(byteArrayOf(7)))
+            if (together == null) {
+                service.tryOn(config(), TryOnView.FRONT, ImagePayload(byteArrayOf(1)), TryOnView.FRONT,
+                    listOf(garment(TryOnSlot.TOP, "shirt")), pose = pose)
+            } else {
+                val bases = List(if (together == ImagePrompts.Together.GRID) 1 else 3) { ImagePayload(byteArrayOf(1)) }
+                service.tryOnTogether(config(), together, TryOnView.entries, bases, listOf(garment(TryOnSlot.TOP, "shirt")), pose = pose)
+            }
+            val body = takeBody()
+            val images = body.getValue("image").jsonArray.map { it.jsonPrimitive.content }
+            assertEquals(if (together == ImagePrompts.Together.SET) 5 else 3, images.size)
+            assertTrue(images.any { it.endsWith("Bw==") })
+            assertFalse(images.any { it.endsWith("Ag==") })
+            val prompt = body.getValue("prompt").jsonPrimitive.content
+            assertContains(prompt, "动作来源照片")
+            assertContains(prompt, "每条腿各自的屈膝程度")
+            assertFalse(prompt.contains("动作改为图2骨骼"))
+        }
+    }
+
+    @Test
+    fun englishPhotoPoseRoleSeparatesIdentityAndClothes() {
+        for (view in TryOnView.entries) {
+            val vars = tryOnVars(view = view, pose = ImagePrompts.PoseHint(TryOnView.FRONT, "", photo = true))
+            assertContains(vars.getValue(ImagePrompts.IMAGES), "pose source photo")
+            assertContains(vars.getValue(ImagePrompts.POSE_RULE), "finger gestures")
+            assertContains(vars.getValue(ImagePrompts.POSE_RULE), "Ignore the source person's identity")
+        }
     }
 
     private fun config(model: String = "doubao-seedream-4-5-251128") = AiProviderConfig(

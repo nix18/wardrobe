@@ -155,7 +155,20 @@ data class PoseTemplate(
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
-) : SyncEntity
+    /** 动作来源照片；试穿时只参考姿势，不作为长相或衣物来源。旧模板为 null。 */
+    val sourceImage: String? = null,
+    val sourceMirrored: Boolean = false,
+) : SyncEntity {
+    fun mirrored(): PoseTemplate = copy(skeleton = skeleton.mirrored(), sourceMirrored = !sourceMirrored)
+
+    /** 旧设备改名或翻转后同步回来时，不丢弃它不认识的动作原图字段。 */
+    fun fromLegacyDevice(local: PoseTemplate?): PoseTemplate = when {
+        local == null || local.sourceImage == null -> this
+        skeleton == local.skeleton -> copy(sourceImage = local.sourceImage, sourceMirrored = local.sourceMirrored)
+        skeleton == local.skeleton.mirrored() -> copy(sourceImage = local.sourceImage, sourceMirrored = !local.sourceMirrored)
+        else -> this
+    }
+}
 
 /**
  * 试穿时使用的动作：内置预设或用户模板。
@@ -172,4 +185,6 @@ data class PoseGuide(
     val isPreset: Boolean,
     val promptText: String = description,
     val promptTextEn: String = descriptionEn,
+    val sourceImage: String? = null,
+    val sourceMirrored: Boolean = false,
 )

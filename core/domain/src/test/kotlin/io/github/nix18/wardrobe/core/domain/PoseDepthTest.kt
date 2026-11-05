@@ -130,13 +130,13 @@ class PoseDepthTest {
         val template = PoseTemplate("t", "我的动作", "", mlKitLike(walk), 0, 0)
         val guide = template.toGuide()
         assertEquals("", guide.description)
-        assertTrue("画面左侧的腿（人物的右腿）在前" in guide.promptText, guide.promptText)
-        assertTrue("the leg on the left side of the image (the model's right leg) is forward" in guide.promptTextEn, guide.promptTextEn)
+        assertTrue("可见关节的位置以正面骨骼为准" in guide.promptText, guide.promptText)
+        assertTrue("visible joint positions follow the front skeleton" in guide.promptTextEn, guide.promptTextEn)
         assertTrue(sideError(guide.skeleton, walk) < 0.02f)
 
         val noted = template.copy(description = "边走边回头").toGuide()
         assertEquals("边走边回头", noted.description)
-        assertTrue(noted.promptText.startsWith("边走边回头；"), noted.promptText)
-        assertTrue(noted.promptTextEn.endsWith("(the user's note: 边走边回头)"), noted.promptTextEn)
+        assertEquals("边走边回头", noted.promptText)
+        assertEquals("", noted.promptTextEn)
     }
 }

@@ -52,6 +52,37 @@ object PoseDescriber {
         return Description(zh.joinToString("，"), en.joinToString("; "))
     }
 
+    /** 照片模板只描述可见的二维位置，不把透视缩短或实验性深度推断成坐、走、插兜等语义。 */
+    fun describePhoto(skeleton: PoseSkeleton): Description? {
+        val p = Points(skeleton)
+        val torso = p.torso() ?: return null
+        val zh = mutableListOf<String>()
+        val en = mutableListOf<String>()
+        Side.entries.forEach { side ->
+            val right = side == Side.RIGHT
+            val shoulder = p[if (right) PoseJoint.RIGHT_SHOULDER else PoseJoint.LEFT_SHOULDER]
+            val wrist = p[if (right) PoseJoint.RIGHT_WRIST else PoseJoint.LEFT_WRIST]
+            if (shoulder != null && wrist != null) {
+                val height = (wrist.y - shoulder.y) / torso
+                val z = when { height < -0.15f -> "高于肩部"; height < 0.25f -> "接近肩部高度"; else -> "低于肩部" }
+                val e = when { height < -0.15f -> "above the shoulder"; height < 0.25f -> "near shoulder height"; else -> "below the shoulder" }
+                zh += "${side.zhHand}的手腕$z，手肘弯曲方向以骨骼为准"
+                en += "${side.enHand} has its wrist $e; follow the skeleton for the elbow bend"
+            }
+        }
+        val rk = p[PoseJoint.RIGHT_KNEE]
+        val lk = p[PoseJoint.LEFT_KNEE]
+        if (rk != null && lk != null && abs(rk.y - lk.y) > 0.12f * torso) {
+            val (higher, lower) = if (rk.y < lk.y) Side.RIGHT to Side.LEFT else Side.LEFT to Side.RIGHT
+            zh += "${higher.zhLeg}的膝盖高于${lower.zhLeg.substringBefore("（")}，保持两腿的不对称姿态"
+            en += "the knee of ${higher.enLeg} is higher than the other knee; preserve the asymmetric legs"
+        }
+        if (zh.isEmpty()) return null
+        zh += "可见关节的位置以正面骨骼为准，缺失关节与深度不能确定坐姿、站姿或支撑物"
+        en += "visible joint positions follow the front skeleton; missing joints and depth do not establish sitting, standing or a support object"
+        return Description(zh.joinToString("，"), en.joinToString("; "))
+    }
+
     private fun armClauses(arms: Map<Side, Arm?>, zh: MutableList<String>, en: MutableList<String>) {
         val r = arms[Side.RIGHT]
         val l = arms[Side.LEFT]
@@ -124,10 +155,15 @@ object PoseDescriber {
         }
 
         /** 两边大腿都接近水平（膝盖与髋差不多高） */
-        fun sitting(torso: Float): Boolean = listOf(PoseJoint.RIGHT_HIP to PoseJoint.RIGHT_KNEE, PoseJoint.LEFT_HIP to PoseJoint.LEFT_KNEE).all { (h, k) ->
-            val hip = get(h)
-            val knee = get(k)
-            hip != null && knee != null && knee.y - hip.y < 0.5f * torso
+        fun sitting(torso: Float): Boolean {
+            val hips = listOf(get(PoseJoint.RIGHT_HIP), get(PoseJoint.LEFT_HIP))
+            val knees = listOf(get(PoseJoint.RIGHT_KNEE), get(PoseJoint.LEFT_KNEE))
+            if (hips.any { it == null } || knees.any { it == null }) return false
+            // 屈膝朝向相机时，单腿也会在照片里缩短；不能只用“大腿短”判成坐姿。
+            if (abs(knees[0]!!.y - knees[1]!!.y) > 0.12f * torso) return false
+            return hips.zip(knees).all { (hip, knee) ->
+                knee!!.y - hip!!.y in (0.15f * torso)..(0.5f * torso)
+            }
         }
 
         fun arm(side: Side, torso: Float, sitting: Boolean): Arm? {

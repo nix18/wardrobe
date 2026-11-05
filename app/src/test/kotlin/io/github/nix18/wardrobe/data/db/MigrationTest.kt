@@ -87,6 +87,25 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrates8To9AndPreservesLegacyPose() = runTest {
+        val name = "migration-8.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 8)
+            db.execSQL("INSERT INTO pose_templates VALUES ('p', '我的动作', '', '{\"points\":[]}', 1, 2, NULL)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val pose = room.poseTemplateDao().get("p")!!.toDomain()!!
+            assertNull(pose.sourceImage)
+            assertEquals(false, pose.sourceMirrored)
+            val updated = pose.copy(sourceImage = "images/source.jpg", sourceMirrored = true)
+            room.poseTemplateDao().upsert(updated.toEntity())
+            assertEquals(updated, room.poseTemplateDao().get("p")!!.toDomain())
+        } finally { room.close() }
+    }
+
     /** 按导出的 schema 建表，并把版本号与 Room 的校验哈希写成该版本 */
     private fun create(db: SQLiteDatabase, version: Int) {
         val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.java.name}/$version.json").readText())
