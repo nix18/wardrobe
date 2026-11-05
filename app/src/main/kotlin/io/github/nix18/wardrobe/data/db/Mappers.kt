@@ -115,6 +115,7 @@ fun GarmentSummaryRow.toDomain() = GarmentSummary(
     createdAt = createdAt,
     updatedAt = updatedAt,
     coverAspect = aspectOf(coverWidth, coverHeight),
+    parts = tryOn.identifiedParts,
 )
 
 /** 宽高比（宽 / 高）；尺寸未知时为 null */
@@ -208,6 +209,7 @@ fun OutfitEntity.toDomain() = Outfit(
     poseId = poseId,
     backgroundId = backgroundId,
     garmentParts = garmentParts,
+    garmentSelection = garmentSelection,
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
@@ -226,6 +228,7 @@ fun Outfit.toEntity() = OutfitEntity(
     poseId = poseId,
     backgroundId = backgroundId,
     garmentParts = garmentParts,
+    garmentSelection = garmentSelection,
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,

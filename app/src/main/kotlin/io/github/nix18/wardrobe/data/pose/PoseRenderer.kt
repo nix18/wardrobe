@@ -1,6 +1,10 @@
 package io.github.nix18.wardrobe.data.pose
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
+import io.github.nix18.wardrobe.core.domain.PoseViews
+import io.github.nix18.wardrobe.core.model.TryOnView
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -62,6 +66,30 @@ object PoseRenderer {
                     canvas.drawCircle(left + p.x * width, top + p.y * height, r, jointPaint)
                 }
             }
+        }
+    }
+
+    /** 原照片 + 已转身的背面几何，共用一个参考图名额；不能把关节身份与画面镜像混为一谈。 */
+    fun photoGuideForAi(photo: ImagePayload, skeleton: PoseSkeleton): ImagePayload {
+        val source = requireNotNull(BitmapFactory.decodeByteArray(photo.bytes, 0, photo.bytes.size))
+        val sheet = Bitmap.createBitmap(AI_WIDTH * 2, AI_HEIGHT, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(sheet)
+            canvas.drawColor(Color.BLACK)
+            val scale = minOf(AI_WIDTH.toFloat() / source.width, AI_HEIGHT.toFloat() / source.height)
+            val w = source.width * scale
+            val h = source.height * scale
+            val x = (AI_WIDTH - w) / 2
+            val y = (AI_HEIGHT - h) / 2
+            canvas.drawBitmap(source, null, RectF(x, y, x + w, y + h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            val back = requireNotNull(PoseViews.project(skeleton, TryOnView.BACK))
+            draw(canvas, back, AI_WIDTH.toFloat(), 0f, AI_WIDTH.toFloat(), AI_HEIGHT.toFloat(), faceLines = false)
+            val bytes = ByteArrayOutputStream()
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+            return ImagePayload(bytes.toByteArray(), "image/png", sheet.width, sheet.height)
+        } finally {
+            source.recycle()
+            sheet.recycle()
         }
     }
 

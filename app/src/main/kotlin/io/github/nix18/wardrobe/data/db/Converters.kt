@@ -5,6 +5,7 @@ import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.TryOnSpec
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.AppJson
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -41,6 +42,14 @@ class Converters {
         runCatching { AppJson.decodeFromString(stringListMap, value) }.getOrDefault(emptyMap())
             .mapValues { (_, names) -> names.mapNotNull { name -> GarmentType.entries.firstOrNull { it.name == name } } }
             .filterValues { it.isNotEmpty() }
+
+    @TypeConverter
+    fun fromGarmentSelection(value: List<WornGarment>): String =
+        AppJson.encodeToString(ListSerializer(WornGarment.serializer()), value)
+
+    @TypeConverter
+    fun toGarmentSelection(value: String): List<WornGarment> =
+        runCatching { AppJson.decodeFromString(ListSerializer(WornGarment.serializer()), value) }.getOrDefault(emptyList())
 
     @TypeConverter
     fun fromTags(value: GarmentTags): String = AppJson.encodeToString(GarmentTags.serializer(), value)

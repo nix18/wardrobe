@@ -32,7 +32,7 @@ class TryOnAiService(
     fun client(config: AiProviderConfig): ImageGenClient = ImageGenClient(config, httpClient, logger)
 
     /** 一张衣物参考图：单件，或按阅读顺序排列的多件拼图 */
-    class GarmentReference(val image: ImagePayload, val items: List<ImagePrompts.GarmentInfo>)
+    class GarmentReference(val image: ImagePayload, val items: List<ImagePrompts.GarmentInfo>, val sharedPhoto: Boolean = false)
 
     data class TestResult(val image: GeneratedImage, val latencyMs: Long, val text: String?)
 
@@ -47,6 +47,7 @@ class TryOnAiService(
         val skeletonView: TryOnView = TryOnView.FRONT,
         /** 照片动作优先使用原图，占用同一个动作参考图名额。 */
         val photo: ImagePayload? = null,
+        val backGuide: Boolean = false,
     ) {
         fun text(english: Boolean): String = if (english) descriptionEn.ifBlank { description } else description
     }
@@ -90,10 +91,10 @@ class TryOnAiService(
         val vars = ImagePrompts.forTryOn(
             view = view,
             baseView = baseView,
-            garments = garments.map { ImagePrompts.GarmentImage(it.items) },
+            garments = garments.map { ImagePrompts.GarmentImage(it.items, it.sharedPhoto) },
             note = note,
             english = english,
-            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = it.skeletonView.takeIf { poseImage != null }, description = it.text(english), photo = it.photo != null) },
+            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = it.skeletonView.takeIf { poseImage != null }, description = it.text(english), photo = it.photo != null, backGuide = it.backGuide) },
             look = look.look,
             gender = look.gender,
             lookChanged = look.changed,
@@ -138,10 +139,10 @@ class TryOnAiService(
         val vars = ImagePrompts.forTryOnTogether(
             together = together,
             views = views,
-            garments = garments.map { ImagePrompts.GarmentImage(it.items) },
+            garments = garments.map { ImagePrompts.GarmentImage(it.items, it.sharedPhoto) },
             note = note,
             english = english,
-            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = TryOnView.FRONT.takeIf { poseImage != null }, description = it.text(english), photo = it.photo != null) },
+            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = TryOnView.FRONT.takeIf { poseImage != null }, description = it.text(english), photo = it.photo != null, backGuide = it.backGuide) },
             look = look.look,
             gender = look.gender,
             lookChanged = look.changed,

@@ -15,6 +15,10 @@ import okhttp3.OkHttpClient
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import io.github.nix18.wardrobe.core.model.GarmentAnalysis
+import kotlinx.serialization.json.Json
+import javax.imageio.ImageIO
+import java.io.ByteArrayInputStream
 import java.util.concurrent.TimeUnit
 
 /**
@@ -54,14 +58,18 @@ class AnalyzeExperiment {
         val results = runBlocking {
             files.map { file ->
                 async {
-                    val bytes = javaClass.getResourceAsStream("/screens/$file")!!.use { it.readBytes() }
-                    file to runCatching { service.analyze(config, ImagePayload(bytes, "image/jpeg"), context) }
+                    val bytes = File(file).takeIf { it.isFile }?.readBytes() ?: javaClass.getResourceAsStream("/screens/$file")!!.use { it.readBytes() }
+                    val image = ImageIO.read(ByteArrayInputStream(bytes))
+                    file to runCatching { service.analyze(config, ImagePayload(bytes, "image/jpeg", image.width, image.height), context) }
                 }
             }.awaitAll()
         }
         check(results.all { it.second.isSuccess }) { "真实识别请求失败，详见输出" }
         results.forEach { (file, result) ->
             result.onSuccess { a ->
+                System.getenv("WARDROBE_ANALYSIS_OUTPUT")?.let { path ->
+                    File(path).apply { parentFile?.mkdirs() }.writeText(Json { prettyPrint = true; encodeDefaults = true }.encodeToString(GarmentAnalysis.serializer(), a))
+                }
                 println("$file：${a.name}｜类别 ${a.categories}｜试穿类别 ${a.garmentType}｜各件衣物 " +
                     a.parts.joinToString("、") { "${it.type.label}「${it.name}」" + if (it.bbox != null) "（有位置）" else "" })
             }.onFailure { println("$file：识别失败 ${it.message?.take(200)}") }

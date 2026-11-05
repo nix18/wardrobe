@@ -91,9 +91,23 @@ data class GarmentDraft(
  * [overwrite] 为 false 时只填充空字段（不覆盖用户已填写的内容）；为 true 时以识别结果为准（用户主动“重新识别”）。
  */
 object AnalysisMerger {
-    fun apply(draft: GarmentDraft, analysis: GarmentAnalysis, taxonomy: TaxonomySnapshot, overwrite: Boolean): GarmentDraft {
+    fun apply(
+        draft: GarmentDraft,
+        analysis: GarmentAnalysis,
+        taxonomy: TaxonomySnapshot,
+        overwrite: Boolean,
+        sourceImageId: String? = draft.images.firstOrNull()?.key,
+    ): GarmentDraft {
         val categories = analysis.categories.mapNotNull { taxonomy.findByName(TaxonomyKind.CATEGORY, it)?.id }.distinct()
         val styles = analysis.styles.mapNotNull { taxonomy.findByName(TaxonomyKind.STYLE, it)?.id }
+        val previous = draft.tryOn.identifiedParts
+        val unused = previous.toMutableList()
+        val recognized = analysis.parts.map { part ->
+            val match = unused.firstOrNull { it.type == part.type && it.name == part.name }
+            if (match != null) unused.remove(match)
+            part.copy(id = match?.id ?: part.id.ifBlank { Ids.newId() }, imageId = sourceImageId)
+        }
+        val keepParts = draft.tryOn.partsEdited && !overwrite
         return draft.copy(
             name = if (overwrite || draft.name.isBlank()) analysis.name.ifBlank { draft.name } else draft.name,
             categoryIds = if (overwrite || draft.categoryIds.isEmpty()) categories.ifEmpty { draft.categoryIds } else draft.categoryIds,
@@ -102,8 +116,11 @@ object AnalysisMerger {
                 // 不覆盖时只补充用户没有的维度
                 GarmentTags(analysis.tags.values.filterKeys { it !in draft.tags.values }, analysis.tags.description),
             ),
-            // 照片里识别到的各件衣物是推导出来的，每次识别都更新；选哪几类试穿仍由用户决定
-            tryOn = draft.tryOn.copy(bbox = analysis.bbox ?: draft.tryOn.bbox, detected = analysis.parts.ifEmpty { draft.tryOn.detected }),
+            tryOn = if (keepParts) draft.tryOn else draft.tryOn.copy(
+                bbox = analysis.bbox ?: draft.tryOn.bbox,
+                detected = recognized.ifEmpty { draft.tryOn.identifiedParts },
+                partsEdited = false,
+            ),
             aiStatus = AnalysisStatus.DONE,
             analyzedBy = analysis.model,
             analyzedAt = System.currentTimeMillis(),
@@ -212,9 +229,10 @@ class GarmentRepository @Inject constructor(
             )
         }
 
-    suspend fun applyAnalysis(id: String, analysis: GarmentAnalysis, overwrite: Boolean): Garment? {
+    suspend fun applyAnalysis(id: String, analysis: GarmentAnalysis, overwrite: Boolean, sourceImageId: String? = null): Garment? {
         val garment = get(id) ?: return null
-        val merged = AnalysisMerger.apply(GarmentDraft.from(garment), analysis, taxonomy.current(), overwrite)
+        check(sourceImageId == null || garment.images.any { it.id == sourceImageId }) { "识别来源照片已移除，请重新识别当前照片" }
+        val merged = AnalysisMerger.apply(GarmentDraft.from(garment), analysis, taxonomy.current(), overwrite, sourceImageId ?: garment.coverImage?.id)
         return save(merged)
     }
 
@@ -274,6 +292,7 @@ class GarmentRepository @Inject constructor(
             garment.notes,
             garment.brand,
             garment.size,
+            *garment.tryOn.identifiedParts.flatMap { listOf(it.name, it.type.label, it.description) }.toTypedArray(),
             *taxonomy.names(garment.categoryIds).toTypedArray(),
             taxonomy.name(garment.locationId),
             *taxonomy.names(garment.styleIds).toTypedArray(),

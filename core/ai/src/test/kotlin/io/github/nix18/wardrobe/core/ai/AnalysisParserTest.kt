@@ -32,7 +32,7 @@ class AnalysisParserTest {
         assertEquals(0.9f, analysis.bbox!!.right)
     }
 
-    /** 照片里的各件衣物：认不出类别、不参与试穿的去掉，同一类只取第一件，坐标与主体一样兼容 0~1000 */
+    /** 照片里的各件衣物：认不出类别、不参与试穿的去掉，同一类保留不同的衣物，坐标与主体一样兼容 0~1000 */
     @Test
     fun partsOfAnOutfitPhoto() {
         val analysis = AnalysisParser.parseAnalysis(
@@ -46,10 +46,12 @@ class AnalysisParserTest {
                 {"type":"SHOES","name":"白色运动鞋"}]}""",
             ),
         )
-        assertEquals(listOf(GarmentType.TOP, GarmentType.PANTS, GarmentType.SHOES), analysis.parts.map { it.type })
+        assertEquals(listOf(GarmentType.TOP, GarmentType.PANTS, GarmentType.PANTS, GarmentType.SHOES), analysis.parts.map { it.type })
         assertEquals("蓝色直筒牛仔裤", analysis.parts[1].name)
         assertEquals(0.45f, analysis.parts[1].bbox!!.top)
-        assertNull(analysis.parts[2].bbox)
+        assertNull(analysis.parts[3].bbox)
+        assertEquals(4, analysis.parts.map { it.id }.toSet().size)
+        assertTrue(analysis.parts.all { it.id.isNotBlank() })
         assertTrue(AnalysisParser.parseAnalysis(obj("""{"name":"白T"}""")).parts.isEmpty(), "旧模板没有 parts")
     }
 

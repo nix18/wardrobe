@@ -95,7 +95,8 @@ class VectorIndexManager @Inject constructor(
         name = garment.name,
         categories = taxonomy.names(garment.categoryIds),
         styles = taxonomy.names(garment.styleIds),
-        notes = garment.notes,
+        notes = (listOf(garment.notes) + garment.tryOn.identifiedParts.map { "${it.type.label} ${it.name} ${it.description}" })
+            .filter { it.isNotBlank() }.joinToString("；"),
     )
 
     /** 写入/更新一件衣物的向量；失败只记录日志，不影响保存 */

@@ -118,11 +118,14 @@ class PoseTest {
     }
 
     @Test
-    fun skeletonsWithoutDepthOnlyHaveAFrontView() {
+    fun flatSkeletonsHaveAnExactBackTurnWithoutGuessingDepth() {
         val flat = PoseSkeleton(PosePresets.get("pose-stand")!!.skeleton.points.map { it?.copy(z = null) })
         assertEquals(flat, PoseViews.project(flat, TryOnView.FRONT))
         assertNull(PoseViews.project(flat, TryOnView.SIDE))
-        assertNull(PoseViews.project(flat, TryOnView.BACK))
+        val back = assertNotNull(PoseViews.project(flat, TryOnView.BACK))
+        assertEquals(flat[PoseJoint.RIGHT_WRIST]!!.y, back[PoseJoint.RIGHT_WRIST]!!.y)
+        assertTrue(back[PoseJoint.RIGHT_WRIST]!!.x > back[PoseJoint.LEFT_WRIST]!!.x)
+        assertNull(back[PoseJoint.RIGHT_WRIST]!!.z)
     }
 
     @Test

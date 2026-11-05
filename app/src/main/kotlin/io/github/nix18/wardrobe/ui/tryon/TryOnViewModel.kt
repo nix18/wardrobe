@@ -14,6 +14,7 @@ import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.Outfit
@@ -83,8 +84,11 @@ data class WearableGarment(
     val slot: TryOnSlot,
     val garmentId: String = id,
     val type: GarmentType? = null,
+    val partId: String? = null,
+    val bbox: NormalizedRect? = null,
+    val sourceName: String = "",
 ) {
-    val worn: WornGarment get() = WornGarment(garmentId, type)
+    val worn: WornGarment get() = WornGarment(garmentId, type, partId)
 }
 
 data class TryOnUiState(
@@ -374,6 +378,16 @@ class TryOnViewModel @Inject constructor(
         }
     }
 
+    fun moveLayer(garment: WearableGarment, direction: Int) = _state.update { s ->
+        val list = s.selection[garment.slot].orEmpty().toMutableList()
+        val from = list.indexOf(garment.id)
+        val to = from + direction
+        if (from < 0 || to !in list.indices) s else {
+            list.add(to, list.removeAt(from))
+            s.copy(selection = s.selection + (garment.slot to list))
+        }
+    }
+
     fun takeOff(slot: TryOnSlot) = _state.update { it.copy(selection = it.selection - slot) }
 
     fun takeOffAll() = _state.update { it.copy(selection = emptyMap()) }
@@ -448,26 +462,27 @@ class TryOnViewModel @Inject constructor(
     private fun applyPendingGarments() {
         val s = _state.value
         if (s.loading || pendingGarments.isEmpty()) return
-        pendingGarments.flatMap { w -> s.garments.filter { it.garmentId == w.garmentId && (w.type == null || it.type == w.type) } }.forEach(::wear)
+        if (pendingGarments.any { w -> w.partId != null && s.garments.none { it.garmentId == w.garmentId && it.partId == w.partId } }) {
+            _messages.trySend(R.string.tryon_selection_changed)
+        }
+        pendingGarments.flatMap { w -> s.garments.filter { it.garmentId == w.garmentId && (if (w.partId != null) it.partId == w.partId else w.type == null || it.type == w.type) } }.forEach(::wear)
         pendingGarments = emptyList()
     }
 
-    /** 一件衣物在试穿页里的样子：照片里有几类衣物时每一类各一件，名称用 AI 识别到的这一件的名称 */
-    private fun Garment.toWearables(taxonomy: TaxonomySnapshot): List<WearableGarment> {
-        val cover = coverImage ?: return emptyList()
-        val parts = TryOnResolver.resolveParts(tryOn, taxonomy.garmentTypesOf(categoryIds), tags)
-        if (parts.size < 2) {
-            return parts.take(1).map { WearableGarment(id = id, name = displayName, thumbName = cover.thumbName, slot = it.type.slot) }
-        }
-        return parts.map { part ->
+    /** 同照片同类别的各件衣物也使用独立 key 与取图范围。 */
+    private fun Garment.toWearables(taxonomy: TaxonomySnapshot): List<WearableGarment> =
+        TryOnResolver.resolveParts(tryOn, taxonomy.garmentTypesOf(categoryIds), tags).mapNotNull { part ->
+            val source = imageFor(part) ?: return@mapNotNull null
             WearableGarment(
-                id = WornGarment(id, part.type).key,
-                name = part.name.ifBlank { "$displayName · ${part.type.label}" },
-                thumbName = cover.thumbName,
+                id = WornGarment(id, part.type, part.id).key,
+                name = part.name.ifBlank { displayName },
+                thumbName = source.fileName,
                 slot = part.type.slot,
                 garmentId = id,
                 type = part.type,
+                partId = part.id,
+                bbox = part.bbox,
+                sourceName = displayName,
             )
         }
-    }
 }

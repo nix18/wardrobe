@@ -66,7 +66,7 @@ fun GarmentCard(
             )
             val statusText = when (garment.aiStatus) {
                 AnalysisStatus.PENDING, AnalysisStatus.RUNNING, AnalysisStatus.FAILED -> garment.aiStatus.label
-                else -> badge
+                else -> badge ?: garment.parts.takeIf { it.size > 1 }?.let { "穿搭 · ${it.size} 件" }
             }
             if (statusText != null) {
                 ImageLabel(
@@ -89,7 +89,7 @@ fun GarmentCard(
             modifier = Modifier.padding(start = 10.dp, end = 2.dp, bottom = 2.dp),
         ) {
             Text(
-                subtitle.orEmpty(),
+                if (garment.parts.size > 1) garment.parts.map { it.type.label }.distinct().joinToString(" · ") else subtitle.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

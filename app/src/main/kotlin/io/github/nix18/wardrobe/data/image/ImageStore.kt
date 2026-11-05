@@ -330,11 +330,11 @@ class ImageStore @Inject constructor(
         val full = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
         val rect = bbox?.takeIf { it.isValid() } ?: return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
         // 外扩 6%，避免框得太紧切掉衣角
-        val margin = 0.06f
-        val left = ((rect.left - margin).coerceIn(0f, 1f) * full.width).roundToInt()
-        val top = ((rect.top - margin).coerceIn(0f, 1f) * full.height).roundToInt()
-        val right = ((rect.right + margin).coerceIn(0f, 1f) * full.width).roundToInt()
-        val bottom = ((rect.bottom + margin).coerceIn(0f, 1f) * full.height).roundToInt()
+        val padded = rect.padded()
+        val left = (padded.left * full.width).roundToInt()
+        val top = (padded.top * full.height).roundToInt()
+        val right = (padded.right * full.width).roundToInt()
+        val bottom = (padded.bottom * full.height).roundToInt()
         if (right - left < 16 || bottom - top < 16) return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
         val cropped = Bitmap.createBitmap(full, left, top, right - left, bottom - top)
         if (cropped !== full) full.recycle()

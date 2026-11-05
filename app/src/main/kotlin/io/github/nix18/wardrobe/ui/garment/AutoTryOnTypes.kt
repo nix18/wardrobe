@@ -13,3 +13,14 @@ internal fun GarmentDraft.autoTryOnTypes(taxonomy: TaxonomySnapshot): List<Garme
     if (tryOn.type != GarmentType.AUTO || tryOn.multiPart) return emptyList()
     return TryOnResolver.resolveTypes(tryOn, taxonomy.garmentTypesOf(categoryIds), tags).takeIf { it.size >= 2 }.orEmpty()
 }
+
+/** 清单展示包含停用单品；旧版的类别过滤在首次逐件编辑时转换为单品启用状态。 */
+internal fun GarmentDraft.partsForEditing(taxonomy: TaxonomySnapshot): List<io.github.nix18.wardrobe.core.model.TryOnPart> {
+    val active = TryOnResolver.resolveParts(tryOn, taxonomy.garmentTypesOf(categoryIds), tags)
+    val ids = active.map { it.id }.toSet()
+    return tryOn.identifiedParts.ifEmpty { active }.map { part ->
+        part.copy(enabled = part.id in ids, name = part.name.ifBlank { name }, description = part.description.ifBlank {
+            if (tryOn.detected.size <= 1) tags.description else ""
+        })
+    }
+}

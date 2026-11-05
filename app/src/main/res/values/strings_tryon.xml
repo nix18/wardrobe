@@ -164,6 +164,7 @@
     <string name="outfit_not_found">试穿记录不存在或已删除</string>
     <string name="outfit_model_deleted">（已删除）</string>
     <string name="pose_source_photo">动作来源照片</string>
-    <string name="pose_photo_reference_hint">试穿时参考这张照片的动作；长相和衣物使用选定的模特与衣物。</string>
+    <string name="pose_photo_reference_hint">试穿参考动作原图及本地计算的背面几何；长相和衣物使用选定的模特与单品。</string>
     <string name="pose_legacy_hint">旧动作仅保存了关节，侧面和背面为估算。若与原图不符，请从原照片重新创建，保留手势和屈膝细节。</string>
+    <string name="tryon_selection_changed">部分单品已修改、停用或移除，请核对所选衣物后再试穿</string>
 </resources>

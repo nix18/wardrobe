@@ -74,7 +74,7 @@ object DefaultPrompts {
 6. styles：从【用户的风格列表】中挑出与 tags.style 一致（同一个词或同义）的项并原样输出，最多 3 项；
    只选明确符合的，没有就输出 []，不要为了凑数选不贴切的风格。
 7. bbox：衣物在图中的位置 [x_min, y_min, x_max, y_max]，取 0~1 之间的小数（相对图片宽、高）。
-8. parts：照片要展示的每一件衣物（包括上面分析的那件），每项包含 garment_type（同第 3 条）、name（同第 1 条的写法）和 bbox（同第 7 条），同一类只列一件。
+8. parts：照片要展示的每一件衣物（包括上面分析的那件），每项包含 garment_type（同第 3 条）、name（同第 1 条的写法）、description（可见的结构细节、穿法和不对称位置）和 bbox（同第 7 条），同一类可以有多件，按由内到外的顺序逐件列出。
    整套穿搭、套装、几件衣服放在一起拍时，列出每一件能单独穿上的衣物（例如上衣、裤子、鞋）；
    照片只是展示一件衣物、其他衣服只是陪衬（例如商品图里模特身上搭配的衣服）时，只列这一件，categories 也只选这一件的。
 {{hint}}
@@ -103,7 +103,7 @@ Field requirements:
 5. description: one Simplified Chinese sentence with the details that distinguish this item from similar ones (shade, print content and position, logo, number of buttons, special craftsmanship...).
 6. styles: copy at most 3 items from "User styles" that agree with tags.style (same term or a synonym). Only include clear matches; output [] if none fits rather than picking a loosely related style.
 7. bbox: the garment's bounding box [x_min, y_min, x_max, y_max] as decimals between 0 and 1, relative to image width and height.
-8. parts: every garment the photo presents (including the one analyzed above), each with garment_type (as in 3), name (as in 1) and bbox (as in 7); at most one per garment type.
+8. parts: every garment the photo presents (including the one analyzed above), each with garment_type (as in 3), name (as in 1) description (visible construction, layering and asymmetric details), and bbox (as in 7); multiple items of the same garment type are allowed; list layers separately from inside to outside.
    For a full outfit, a set, or several garments photographed together, list each garment that can be worn on its own (e.g. the top, trousers and shoes).
    When the photo shows off one garment and the other clothes are only styling (e.g. what the model wears in a product shot), list only that garment and choose only its categories.
 {{hint}}
@@ -138,7 +138,7 @@ Identify the garments in the image and describe them as one JSON object. name, g
 - description: one sentence with the details that distinguish this item from similar ones.
 - styles: at most 3 entries copied from user_styles that agree with tags.style (same term or a synonym). Only clear matches; [] if none fits rather than a loosely related style.
 - bbox: [x_min, y_min, x_max, y_max] as decimals in 0-1 relative to the image size.
-- parts: every garment the photo presents (including the main one), each with garment_type, name and bbox as above; at most one per garment type. For a full outfit, a set, or several garments photographed together, list each garment that can be worn on its own (e.g. the top, trousers and shoes); when the photo shows off one garment and the other clothes are only styling (e.g. what the model wears in a product shot), list only that garment and choose only its categories.
+- parts: every garment the photo presents (including the main one), each with garment_type, name, description and bbox as above; multiple items of the same garment type are allowed; list layers separately from inside to outside. For a full outfit, a set, or several garments photographed together, list each garment that can be worn on its own (e.g. the top, trousers and shoes); when the photo shows off one garment and the other clothes are only styling (e.g. what the model wears in a product shot), list only that garment and choose only its categories.
 </rules>
 {{hint}}
 <example_output>
@@ -150,7 +150,7 @@ Identify the garments in the image and describe them as one JSON object. name, g
     private const val SIMPLE_ANALYZE_USER = """看图识别最主要的那件衣物，输出 json。
 可选类别（categories 是数组，选出所有适用的，如既是“上衣”又是“衬衫”就都选；照片展示的是整套穿搭或几件衣物时，每一件的类别都选上）：{{categories}}
 可选版型（garment_type 选一个）：{{garment_types}}
-parts 列出照片要展示的每一件衣物（每项 garment_type、name、bbox，同一类只列一件）：整套穿搭、几件衣服一起拍时列出每一件；只展示一件、其他衣服只是陪衬时只列这一件
+parts 列出照片要展示的每一件衣物（每项 garment_type、name、description、bbox，同一类可以有多件，按由内到外的顺序逐件列出）：整套穿搭、几件衣服一起拍时列出每一件；只展示一件、其他衣服只是陪衬时只列这一件
 tags 的每个维度都是字符串数组，不确定就写 []：
 {{dimensions}}
 风格说明（tags.style 只看款式设计判断，不看颜色深浅和滤镜）：

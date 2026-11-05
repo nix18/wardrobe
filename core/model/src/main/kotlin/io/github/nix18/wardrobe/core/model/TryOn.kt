@@ -35,7 +35,7 @@ enum class GarmentType(val label: String, val slot: TryOnSlot) {
             OUTERWEAR to listOf("外套", "夹克", "大衣", "风衣", "羽绒", "西装", "开衫", "coat", "jacket", "blazer", "outer", "cardigan", "parka"),
             SHOES to listOf("鞋", "靴", "shoe", "boot", "sneaker", "sandal", "heel"),
             HAT to listOf("帽", "hat", "cap", "beanie"),
-            ACCESSORY to listOf("包", "围巾", "腰带", "配饰", "首饰", "袜", "bag", "scarf", "belt", "accessory", "jewelry"),
+            ACCESSORY to listOf("包", "围巾", "腰带", "配饰", "首饰", "袜", "bag", "scarf", "belt", "accessory", "jewelry", "sock", "stocking", "leg warmer"),
             TOP to listOf("上衣", "上装", "t恤", "衬衫", "卫衣", "毛衣", "针织", "背心", "polo", "top", "shirt", "tee", "sweater", "hoodie", "blouse", "vest"),
         )
 
@@ -68,6 +68,12 @@ data class NormalizedRect(val left: Float, val top: Float, val right: Float, val
     val width: Float get() = right - left
     val height: Float get() = bottom - top
 
+    /** 与 AI 参考图相同的安全边距，避免裁掉衣角。 */
+    fun padded(margin: Float = 0.06f): NormalizedRect = NormalizedRect(
+        (left - margin).coerceAtLeast(0f), (top - margin).coerceAtLeast(0f),
+        (right + margin).coerceAtMost(1f), (bottom + margin).coerceAtMost(1f),
+    )
+
     fun isValid(): Boolean =
         left in 0f..1f && right in 0f..1f && top in 0f..1f && bottom in 0f..1f && width > 0.05f && height > 0.05f
 
@@ -77,13 +83,9 @@ data class NormalizedRect(val left: Float, val top: Float, val right: Float, val
 }
 
 /**
- * 试穿参数。全部可选：[type] 为 AUTO 时由类别、AI 标签推断；
- * [bbox] 是 AI 识别出的衣物在照片中的位置，试穿时据此裁出衣物作为参考图。
- *
- * 一张照片里可以有几类衣物（整套穿搭、上下装套装等）：[parts] 是用户选的几个试穿类别（不少于两个时生效，
- * 第一个也写在 [type] 里，旧版本仍能当作一件衣物来用），试穿时这张照片分别出现在这几个位置，每次选其中一类穿上。
- * [detected] 是 AI 在照片里识别到的各件衣物（类别、位置、名称）：给选中的类别找到裁剪位置和名称；
- * 类别为“自动”时，识别到几类衣物、衣物类别也对得上，就按这几类试穿（见 TryOnResolver.resolveTypes）。
+ * [detected] 是有序的独立单品清单，同类别允许多件；[parts] / [type] 兼容旧版手动类别筛选。
+ * 没有单品清单时，AUTO 仍可由类别或标签推断整件衣物；[partsEdited] 标明用户已逐件校正。
+ * [bbox] 是旧版主体范围，新单品使用自己的范围及来源照片。
  */
 @Serializable
 data class TryOnSpec(
@@ -91,7 +93,22 @@ data class TryOnSpec(
     val bbox: NormalizedRect? = null,
     val parts: List<GarmentType> = emptyList(),
     val detected: List<TryOnPart> = emptyList(),
+    /** 用户逐件校正后，后台补标签不覆盖这份清单。主动重新识别可替换。 */
+    val partsEdited: Boolean = false,
 ) {
+    /** 老数据没有逐件 id；生成可重复的兼容键，不随读取或重排而随机改变。 */
+    val identifiedParts: List<TryOnPart>
+        get() {
+            val used = mutableSetOf<String>()
+            return detected.mapIndexed { index, part ->
+                val candidate = part.id.ifBlank { "legacy-${part.type.name}-$index" }
+                var id = candidate
+                var suffix = index
+                while (!used.add(id)) id = "$candidate-${suffix++}"
+                part.copy(id = id)
+            }
+        }
+
     /** 是否选了多个试穿类别 */
     val multiPart: Boolean get() = parts.size >= 2
 
@@ -124,14 +141,21 @@ data class TryOnPart(
     val type: GarmentType,
     val bbox: NormalizedRect? = null,
     val name: String = "",
+    /** 同一照片内每件衣物的稳定标识，允许同类别多件。 */
+    val id: String = "",
+    val description: String = "",
+    val enabled: Boolean = true,
+    /** 来自哪张衣物照片；旧数据为空时使用封面。 */
+    val imageId: String? = null,
 )
 
-/**
- * 试穿时穿上的一件衣物：[type] 不为空时只穿这张照片里的这一类（照片里有几类衣物、选了多个试穿类别时），
- * 为空时就是这件衣物本身
- */
+/** 按 [partId] 选择具体单品；旧记录仅有 [type] 时按类别展开；两者为空时带入整套启用单品。 */
 @Serializable
-data class WornGarment(val garmentId: String, val type: GarmentType? = null) {
-    /** 试穿页选择用的键：同一张照片的不同类别各算一件 */
-    val key: String get() = if (type == null) garmentId else "$garmentId#${type.name}"
+data class WornGarment(val garmentId: String, val type: GarmentType? = null, val partId: String? = null) {
+    /** 新记录按件选择；旧的照片/类别选择仍可解码。 */
+    val key: String get() = when {
+        partId != null -> "$garmentId#part:$partId"
+        type != null -> "$garmentId#${type.name}"
+        else -> garmentId
+    }
 }

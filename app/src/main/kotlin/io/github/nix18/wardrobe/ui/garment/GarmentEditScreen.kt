@@ -117,7 +117,7 @@ fun GarmentEditScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(
-                title = stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
+                title = if (state.draft.tryOn.detected.size > 1) "编辑穿搭" else stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
                 onBack = handleBack,
                 actions = {
                     TextButton(onClick = viewModel::save, enabled = !state.saving && !state.loading) {
@@ -158,6 +158,20 @@ fun GarmentEditScreen(
                     onOpenAiSettings = onOpenAiSettings,
                 )
             }
+
+            GarmentPartsEditor(
+                parts = state.draft.partsForEditing(state.taxonomy),
+                sources = state.draft.images.mapIndexed { i, image ->
+                    val aspect = when (image) {
+                        is DraftImage.New -> image.stored.width.toFloat() / image.stored.height
+                        is DraftImage.Existing -> image.image.width.toFloat() / image.image.height
+                    }
+                    PartImageSource(image.key, image.fileName, aspect, "照片 ${i + 1}")
+                },
+                onSave = viewModel::savePart,
+                onRemove = viewModel::removePart,
+                onMove = viewModel::movePart,
+            )
 
             DuplicateCard(
                 hint = state.duplicate,
@@ -260,7 +274,7 @@ fun GarmentEditScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                ExpandableSection(stringResource(R.string.edit_try_on_settings)) {
+                if (state.draft.tryOn.detected.isEmpty() && !state.draft.tryOn.partsEdited) ExpandableSection(stringResource(R.string.edit_try_on_settings)) {
                     TryOnTypeField(state.draft.tryOn, state.draft.autoTryOnTypes(state.taxonomy), viewModel::toggleTryOnType)
                 }
             }

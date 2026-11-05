@@ -121,66 +121,46 @@ class DomainTest {
         assertEquals(TryOnSlot.ACCESSORY, TryOnResolver.resolveType(TryOnSpec(), null, bag).slot)
     }
 
-    /** 一张照片里有几类衣物：选了多个试穿类别时每类一部分，位置与名称取 AI 识别到的同类衣物 */
     @Test
-    fun tryOnResolver_partsOfAMultiGarmentPhoto() {
+    fun tryOnResolverKeepsEveryDetectedPieceRegardlessOfTaxonomy() {
         val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("T恤"))
-        val main = NormalizedRect(0.2f, 0.1f, 0.8f, 0.5f)
-        val pantsBox = NormalizedRect(0.25f, 0.45f, 0.75f, 0.95f)
         val detected = listOf(
-            TryOnPart(GarmentType.TOP, main, "白色圆领T恤"),
-            TryOnPart(GarmentType.PANTS, pantsBox, "蓝色直筒牛仔裤"),
-            TryOnPart(GarmentType.SHOES, null, "白色运动鞋"),
+            TryOnPart(GarmentType.TOP, NormalizedRect(0.2f, 0.1f, 0.8f, 0.5f), "奶油色内搭", id = "inner"),
+            TryOnPart(GarmentType.TOP, NormalizedRect(0.1f, 0.1f, 0.9f, 0.6f), "薄荷绿针织外搭", id = "outer"),
+            TryOnPart(GarmentType.SKIRT, name = "棕色短裙，奶油色花边", id = "skirt"),
+            TryOnPart(GarmentType.ACCESSORY, name = "棕色袜子", id = "socks"),
+            TryOnPart(GarmentType.ACCESSORY, name = "薄荷绿手提包", id = "bag"),
         )
-        // 自动、类别只有上衣：只有一类，识别到的同类衣物位置优先，没有时用整件衣物的位置
-        val single = TryOnResolver.resolveParts(TryOnSpec(bbox = main, detected = detected), listOf(GarmentType.TOP), tags)
-        assertEquals(listOf(TryOnPart(GarmentType.TOP, main, "白色圆领T恤")), single)
-        assertEquals(listOf(TryOnPart(GarmentType.TOP, main)), TryOnResolver.resolveParts(TryOnSpec(bbox = main), emptyList(), tags))
-
-        // 选了上装和长裤：各自的位置和名称
-        val spec = TryOnSpec(type = GarmentType.TOP, bbox = main, parts = listOf(GarmentType.TOP, GarmentType.PANTS), detected = detected)
-        assertTrue(spec.multiPart)
-        assertEquals(
-            listOf(TryOnPart(GarmentType.TOP, main, "白色圆领T恤"), TryOnPart(GarmentType.PANTS, pantsBox, "蓝色直筒牛仔裤")),
-            TryOnResolver.resolveParts(spec, emptyList(), tags),
-        )
-        // 没识别到的类别不裁剪；主要的那件用整件衣物的位置
-        val noDetection = TryOnResolver.resolveParts(spec.copy(detected = emptyList(), parts = listOf(GarmentType.PANTS, GarmentType.TOP)), emptyList(), tags)
-        assertEquals(listOf(TryOnPart(GarmentType.PANTS, null), TryOnPart(GarmentType.TOP, main)), noDetection)
-        // 不参与试穿的类别不算
-        assertEquals(emptyList(), TryOnResolver.resolveParts(TryOnSpec(type = GarmentType.NONE), emptyList(), tags))
+        val spec = TryOnSpec(detected = detected)
+        assertEquals(detected, TryOnResolver.resolveParts(spec, listOf(GarmentType.TOP), tags))
+        assertEquals(listOf(GarmentType.TOP, GarmentType.SKIRT, GarmentType.ACCESSORY), TryOnResolver.resolveTypes(spec, emptyList(), tags))
+        assertEquals(detected.take(2), TryOnResolver.resolveParts(spec.copy(type = GarmentType.TOP), emptyList(), tags))
+        assertEquals(emptyList(), TryOnResolver.resolveParts(spec.copy(type = GarmentType.NONE), emptyList(), tags))
+        assertEquals(listOf("inner", "outer"), TryOnResolver.selectedParts(detected, io.github.nix18.wardrobe.core.model.WornGarment("g", GarmentType.TOP)).map { it.id })
+        val onlyOuter = io.github.nix18.wardrobe.core.model.WornGarment("g", GarmentType.TOP, "outer")
+        assertEquals(listOf(detected[1]), TryOnResolver.selectedParts(detected, onlyOuter))
+        kotlin.test.assertFailsWith<IllegalStateException> { TryOnResolver.selectedParts(detected.drop(2), onlyOuter) }
     }
 
-    /** “自动”：照片里识别到几类衣物、衣物类别也对得上，就按这几类试穿（主要的那件在前）；对不上或只识别到一类时是推断出的一类 */
     @Test
-    fun tryOnResolver_autoFollowsDetectedCategories() {
-        val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("牛仔裤"))
-        val outfit = TryOnSpec(
-            detected = listOf(
-                TryOnPart(GarmentType.TOP, name = "白色圆领T恤"),
-                TryOnPart(GarmentType.PANTS, name = "蓝色直筒牛仔裤"),
-                TryOnPart(GarmentType.SHOES, name = "黑色帆布鞋"),
-            ),
-        )
-        // 类别是裤装、上衣、鞋履：三类都试穿，裤装（第一个类别）在前
-        val all = listOf(GarmentType.PANTS, GarmentType.TOP, GarmentType.SHOES)
-        assertEquals(all, TryOnResolver.resolveTypes(outfit, all, tags))
-        assertEquals(all, TryOnResolver.resolveParts(outfit, all, tags).map { it.type })
-        assertEquals("黑色帆布鞋", TryOnResolver.resolveParts(outfit, all, tags).last().name)
-        // 类别里没有鞋：只试穿上衣和裤子
-        assertEquals(listOf(GarmentType.TOP, GarmentType.PANTS), TryOnResolver.resolveTypes(outfit, listOf(GarmentType.TOP, GarmentType.PANTS), tags))
-        // 类别都没有对应的试穿类别：只看识别结果（主要的那件按标签推断为长裤，排在最前）
-        assertEquals(all, TryOnResolver.resolveTypes(outfit, emptyList(), tags))
-        // 类别只有上衣（只展示一件衣物）：只有一类
-        assertEquals(listOf(GarmentType.TOP), TryOnResolver.resolveTypes(outfit, listOf(GarmentType.TOP), tags))
-        // 旧版识别的衣物没有识别结果：“针织毛衣”“外套”两个类别不会拆成两件
-        val cardigan = TryOnSpec()
-        assertEquals(listOf(GarmentType.TOP), TryOnResolver.resolveTypes(cardigan, listOf(GarmentType.TOP, GarmentType.OUTERWEAR), tags))
-        // 手动指定的优先
-        assertEquals(listOf(GarmentType.PANTS), TryOnResolver.resolveTypes(outfit.copy(type = GarmentType.PANTS), all, tags))
-        assertEquals(emptyList(), TryOnResolver.resolveTypes(outfit.copy(type = GarmentType.NONE), all, tags))
-        val chosen = outfit.copy(type = GarmentType.SHOES, parts = listOf(GarmentType.SHOES, GarmentType.TOP))
-        assertEquals(listOf(GarmentType.SHOES, GarmentType.TOP), TryOnResolver.resolveTypes(chosen, all, tags))
+    fun legacyTypeAndBoxFallbackRemainCompatibleWithoutInventingExtraPieces() {
+        val tags = GarmentTags.of(TagDimension.CATEGORY to listOf("针织毛衣"))
+        val box = NormalizedRect(0.2f, 0.1f, 0.8f, 0.6f)
+        val legacy = TryOnSpec(bbox = box)
+        val resolved = TryOnResolver.resolveParts(legacy, listOf(GarmentType.TOP, GarmentType.OUTERWEAR), tags)
+        assertEquals(1, resolved.size)
+        assertEquals(GarmentType.TOP, resolved.single().type)
+        assertEquals(box, resolved.single().bbox)
+        assertEquals(listOf(GarmentType.TOP), TryOnResolver.resolveTypes(legacy, emptyList(), tags))
+        val both = legacy.copy(type = GarmentType.TOP, parts = listOf(GarmentType.PANTS, GarmentType.TOP))
+        assertEquals(listOf(null, box), TryOnResolver.resolveParts(both, emptyList(), tags).map { it.bbox })
+    }
+
+    @Test
+    fun disabledAndRemovedPiecesStayDisabledEvenWhenTaxonomySuggestsThem() {
+        val spec = TryOnSpec(type = GarmentType.TOP, detected = listOf(TryOnPart(GarmentType.TOP, id = "a", enabled = false)))
+        assertTrue(TryOnResolver.resolveParts(spec, listOf(GarmentType.TOP), GarmentTags()).isEmpty())
+        assertTrue(TryOnResolver.resolveParts(TryOnSpec(partsEdited = true), listOf(GarmentType.TOP), GarmentTags()).isEmpty())
     }
 
     @Test

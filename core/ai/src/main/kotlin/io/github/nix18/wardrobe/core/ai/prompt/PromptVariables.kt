@@ -121,7 +121,7 @@ object PromptVariables {
           "styles": ["休闲", "简约"],
           "bbox": [0.12, 0.08, 0.88, 0.95],
           "parts": [
-            {"garment_type": "TOP", "name": "白色纯棉圆领短袖T恤", "bbox": [0.12, 0.08, 0.88, 0.95]}
+            {"garment_type": "TOP", "name": "白色纯棉圆领短袖T恤", "description": "纯白短袖、无印花、罗纹圆领、平直下摆", "bbox": [0.12, 0.08, 0.88, 0.95]}
           ]
         }
     """.trimIndent()

@@ -5,6 +5,7 @@ import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.ModelLook
+import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.PromptTemplate
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
@@ -38,6 +39,7 @@ object ImagePrompts {
     const val OUTPUT = "output"
     const val STYLING = "styling"
     const val SCENE = "scene"
+    const val WARDROBE = "wardrobe"
 
     val documentation: Map<AiTask, List<Pair<String, String>>> = mapOf(
         AiTask.TRY_ON to listOf(
@@ -46,6 +48,7 @@ object ImagePrompts {
             VIEW_RULE to "各视角的具体要求",
             POSE_RULE to "动作要求（未选择动作时为“姿势与模特底图保持一致，只更换衣物”）",
             SCENE to "背景与相机：未选择时保持模特底图，选择时各视角使用同一场景、固定相机，只让人物转身",
+            WARDROBE to "逐件衣物清单与跨视角结构约束：不合并、不漏件，保持层次与不对称细节",
             STYLING to "穿法：层次、外套敞开还是扣上、上衣下摆、没有提供的部位保留模特原来的衣服，每个视角都一样",
             IMAGES to "参考图清单（先是模特底图，选择了动作时其后为动作骨骼，再后为衣物，最后可能有模特的头肩特写）",
             LIGHTING to "光线与色调（按画面风格）",
@@ -75,7 +78,7 @@ object ImagePrompts {
      * （例如旧版的生成模特模板没有排版，模型只会画一张全身照，切不出四个视角）。光线不追加，旧模板自带光线描述。
      */
     val appendIfMissing: Map<AiTask, List<String>> = mapOf(
-        AiTask.TRY_ON to listOf(POSE_RULE, SCENE, STYLING, LOOK),
+        AiTask.TRY_ON to listOf(POSE_RULE, SCENE, STYLING, LOOK, WARDROBE),
         AiTask.MODEL_CREATE to listOf(LAYOUT, LOOK),
         AiTask.MODEL_CLEANUP to listOf(LAYOUT, LOOK),
     )
@@ -103,19 +106,19 @@ object ImagePrompts {
     // ---------------------------------------------------------------- 变量
 
     /** 一张衣物参考图；[items] 多于一件时是拼图，按从左到右、从上到下的顺序排列 */
-    class GarmentImage(val items: List<GarmentInfo>)
+    class GarmentImage(val items: List<GarmentInfo>, val sharedPhoto: Boolean = false)
 
     /**
      * 一件衣物：[slot] 为位置，[description] 为描述。同一位置叠穿多件时，[layer] 为由内到外的层次（1 起），
      * [layers] 为该位置的总件数；只有一件时不标层次。
      */
-    class GarmentInfo(val slot: TryOnSlot, val description: String, val layer: Int = 1, val layers: Int = 1)
+    class GarmentInfo(val slot: TryOnSlot, val description: String, val layer: Int = 1, val layers: Int = 1, val sourceBox: NormalizedRect? = null)
 
     /**
      * 试穿动作。[imageView] 非空时动作骨骼图紧跟在图1之后发送，值为骨骼所画的视角
      * （正面骨骼，或由带深度的骨骼推算出的侧面/背面骨骼）；参考图数量不够时只用文字说明 [description]。
      */
-    class PoseHint(val imageView: TryOnView?, val description: String, val photo: Boolean = false) {
+    class PoseHint(val imageView: TryOnView?, val description: String, val photo: Boolean = false, val backGuide: Boolean = false) {
         val hasImage: Boolean get() = imageView != null
     }
 
@@ -154,7 +157,7 @@ object ImagePrompts {
         val lines = mutableListOf(imageLine(1, baseRole(view, baseView, english, posed = pose != null), english))
         var index = 2
         val poseIndex = if (pose?.imageView != null) index++ else null
-        if (poseIndex != null) lines += imageLine(poseIndex, if (pose!!.photo) photoPoseRole(english) else skeletonRole(pose.imageView!!, english), english)
+        if (poseIndex != null) lines += imageLine(poseIndex, if (pose!!.photo) photoPoseRole(english, pose.backGuide) else skeletonRole(pose.imageView!!, english), english)
         val sceneIndex = if (scene != null) index++ else null
         if (sceneIndex != null) lines += imageLine(sceneIndex, ScenePrompts.role(english), english)
         index = garmentLines(lines, garments, index, english)
@@ -165,7 +168,7 @@ object ImagePrompts {
             VIEW_RULE to tryOnViewRule(view, baseView, english, posed = pose != null, baseRef = imageRef(1, english)),
             POSE_RULE to poseRule(view, pose, poseIndex, english),
             SCENE to ScenePrompts.rule(sceneIndex, scene.orEmpty(), english),
-        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = view != TryOnView.BACK, scene = scene != null)
+        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = view != TryOnView.BACK, scene = scene != null, views = listOf(view))
     }
 
     /**
@@ -196,7 +199,7 @@ object ImagePrompts {
             Together.SET -> views.forEachIndexed { i, view -> lines += imageLine(index++, setBaseRole(view, i + 1, english, posed), english) }
         }
         val poseIndex = if (pose?.imageView != null) index++ else null
-        if (poseIndex != null) lines += imageLine(poseIndex, if (pose!!.photo) photoPoseRole(english) else skeletonSheetRole(views, english), english)
+        if (poseIndex != null) lines += imageLine(poseIndex, if (pose!!.photo) photoPoseRole(english, pose.backGuide) else skeletonSheetRole(views, english), english)
         val sceneIndex = if (scene != null) index++ else null
         if (sceneIndex != null) lines += imageLine(sceneIndex, ScenePrompts.role(english), english)
         index = garmentLines(lines, garments, index, english)
@@ -214,7 +217,7 @@ object ImagePrompts {
             VIEW_RULE to viewRules.joinToString(if (english) " " else ""),
             POSE_RULE to poseRuleTogether(together, views, pose, poseIndex, english),
             SCENE to ScenePrompts.rule(sceneIndex, scene.orEmpty(), english),
-        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = views.any { it != TryOnView.BACK }, scene = scene != null)
+        ) + shared(lines, garments, note, english, look, gender, lookChanged, faceVisible = views.any { it != TryOnView.BACK }, scene = scene != null, views = views)
     }
 
     /** 各种生成方式共用的变量：参考图清单、光线、外观、穿法与补充要求 */
@@ -228,10 +231,12 @@ object ImagePrompts {
         lookChanged: Boolean,
         faceVisible: Boolean,
         scene: Boolean = false,
+        views: List<TryOnView> = TryOnView.entries,
     ): Map<String, String> {
         val lookText = LookPrompts.look(look, gender, english, faceVisible)
         return mapOf(
             IMAGES to lines.joinToString("\n"),
+            WARDROBE to wardrobeRule(garments.flatMap { it.items }, views, english),
             LIGHTING to LookPrompts.lighting(look.style, english, scene),
             LOOK to when {
                 !lookChanged -> lookText
@@ -241,6 +246,53 @@ object ImagePrompts {
             STYLING to stylingRule(garments.flatMap { it.items }.map { it.slot }.toSet(), english, followNote = note.isNotBlank()),
             NOTE to noteLine(note, english),
         )
+    }
+
+    private fun wardrobeRule(items: List<GarmentInfo>, views: List<TryOnView>, english: Boolean): String {
+        val list = items.mapIndexed { i, item -> "${i + 1}. ${garmentLine(item, english)}" }.joinToString("\n")
+        return if (english) {
+            "Selected wardrobe: exactly ${items.size} separate items, all mandatory in EVERY requested view:\n$list\n" +
+                "Use this SAME inventory and inside-to-outside order for all views. Do not merge same-slot items, substitute one for another, or drop a cardigan, inner top, underskirt, sock/leg warmer or bag. " +
+                "Overlapping crops can show other selected garments; each crop supplies ONLY its named item. Treat these as separate layers, never as alternative outfit options. " +
+                "Preserve the reference construction and styling: skirt tier count and contrasting ruffle/underskirt hem, openings/ties, sleeve/cuff length, sock height and boot colour blocks. " +
+                "A layer can be occluded but must not disappear or change construction between views. Image directions in an item description refer to its SOURCE photo, not the output view. Preserve asymmetric features on the SAME anatomical side when turning; front image-left becomes back image-right. " +
+                "Front openings, front ties and their bows, and front ornaments remain on the FRONT of the body; do not copy or move them onto the back to make them visible. " +
+                "Infer only unseen surfaces conservatively; no new tiers, bows or decorations.\n" + garmentPlacements(items, views, english)
+        } else {
+            "本次选定共 ${items.size} 件独立衣物，每个视角都必须穿齐：\n$list\n" +
+                "所有视角沿用同一份清单和由内到外的层次。同部位的多件不是备选，不能合并、互相替换或漏掉外搭、内搭、衬裙、袜子/腿套和包。" +
+                "裁剪图可能含有重叠衣物，每张只提供标注的那件。保留原图的裙摆层数及异色花边/衬裙边、开合与系带、袖口长度、袜高和靴子的拼色。" +
+                "遮挡可随视角改变，但衣物结构不变。各单品描述中的画面方向均指来源照片，不是当前输出画面。不对称特征固定在人物同一身体侧，正面画面左转到背面画面右；仅保守补全看不到的表面，不添加层数、蝴蝶结或装饰。" +
+                "前襟开口、前系带与蝴蝶结、正面装饰始终在身体前面，不能为了可见而复制或移到背后。\n" + garmentPlacements(items, views, english)
+        }
+    }
+
+    /** 将识别说明中以来源照片为准的位置，转换为当前输出视角的明确位置，不再让独立请求自行猜镜像。 */
+    private fun garmentPlacements(items: List<GarmentInfo>, views: List<TryOnView>, english: Boolean): String {
+        val clauses = items.flatMap { item ->
+            item.description.split(Regex("[，,。；;]"))
+                .filter { it.contains("画面左侧") || it.contains("画面右侧") || it.contains("image-left", true) || it.contains("image-right", true) || it.contains("left side of the image", true) || it.contains("right side of the image", true) }
+        }.distinct()
+        if (clauses.isEmpty()) return ""
+        val directions = views.joinToString("\n") { view ->
+            val left = when (view) {
+                TryOnView.FRONT -> "画面左侧（人物右侧）"
+                TryOnView.SIDE -> "远侧（人物右侧）"
+                TryOnView.BACK -> "画面右侧（人物右侧）"
+            }
+            val right = when (view) {
+                TryOnView.FRONT -> "画面右侧（人物左侧）"
+                TryOnView.SIDE -> "近侧（人物左侧）"
+                TryOnView.BACK -> "画面左侧（人物左侧）"
+            }
+            val projected = clauses.map { clause ->
+                clause.replace(Regex("(?i)(?:the )?left side of the image|image-left|画面左侧|左侧"), "\u0001")
+                    .replace(Regex("(?i)(?:the )?right side of the image|image-right|画面右侧|右侧"), "\u0002")
+                    .replace("\u0001", left).replace("\u0002", right)
+            }
+            "${viewName(view, english)}: ${projected.joinToString("；")}."
+        }
+        return (if (english) "Mandatory positions as seen in each OUTPUT view (already converted from the source; do not mirror again):\n" else "当前输出视角的位置要求（已从原照片换算，不能再次镜像）：\n") + directions
     }
 
     private fun imageRef(n: Int, english: Boolean) = if (english) "Image $n" else "图$n"
@@ -254,12 +306,23 @@ object ImagePrompts {
             lines += if (image.items.size == 1) {
                 imageLine(index, garmentLine(image.items.single(), english), english)
             } else {
-                val intro = if (english) "a collage of ${image.items.size} items, left to right, top to bottom" else "拼图，共 ${image.items.size} 件，按从左到右、从上到下的顺序"
-                imageLine(index, intro, english) + "\n" + image.items.mapIndexed { i, item -> "   ${i + 1}. " + garmentLine(item, english) }.joinToString("\n")
+                val intro = when {
+                    image.sharedPhoto && english -> "one ORIGINAL outfit photo containing ${image.items.size} selected items; keep their real overlap and construction, not a collage or alternative options"
+                    image.sharedPhoto -> "同一张原始穿搭照片，共选中 ${image.items.size} 件，保留真实的重叠关系和结构；不是拼图或备选款式"
+                    english -> "a collage of ${image.items.size} items, left to right, top to bottom"
+                    else -> "拼图，共 ${image.items.size} 件，按从左到右、从上到下的顺序"
+                }
+                imageLine(index, intro, english) + "\n" + image.items.mapIndexed { i, item -> "   ${i + 1}. " + garmentLine(item, english) + if (image.sharedPhoto) sourceRegion(item.sourceBox, english) else "" }.joinToString("\n")
             }
             index++
         }
         return index
+    }
+
+    private fun sourceRegion(box: NormalizedRect?, english: Boolean): String {
+        if (box == null) return ""
+        val coordinates = listOf(box.left, box.top, box.right, box.bottom).joinToString(", ") { String.format(Locale.US, "%.3f", it) }
+        return if (english) " [source photo normalized box: $coordinates]" else "【原图归一化范围：$coordinates】"
     }
 
     /** 一个视角：竖版全身照 */
@@ -325,8 +388,8 @@ object ImagePrompts {
                     "Styling, identical in every view: layer multiple items from the inside out (for items marked with layers, layer 1 is next to the body " +
                         "and each following layer goes over it, with the inner layers still visible at the collar, hem or cuffs), and outerwear goes outermost.",
                 )
-                if (outer) append(" The outerwear is worn open and unfastened, showing what is underneath.")
-                if (hem) append(" The top's hem hangs loose outside the bottoms.")
+                if (outer) append(" Keep the outerwear opening, buttons, ties and visible underlayers as shown in its reference and description.")
+                if (hem) append(" Keep each top's hem length and tucked or untucked state as shown in its reference and description.")
                 if (followNote && (outer || hem)) append(" If the additional requirements say how something is worn, follow them instead.")
                 if (kept.isNotEmpty()) {
                     append(" Keep the model's own ${kept.joinToString(", ") { keptName(it, true) }} from the model base images unchanged")
@@ -338,8 +401,8 @@ object ImagePrompts {
         } else {
             buildString {
                 append("穿法（每个视角都完全一样）：多件衣物层叠穿着，同一位置标了层次的按由内到外的顺序穿（第 1 层贴身，后面的依次套在外面，外层不要完全遮住内层，领口、下摆或袖口能看出层次），外套在最外层")
-                if (outer) append("；外套敞开穿、前襟不扣，露出里面的衣服")
-                if (hem) append("；上衣下摆自然放在下装外面")
+                if (outer) append("；外套的开合、纽扣、系带与露出的内层遵循原图和逐件说明")
+                if (hem) append("；上衣长度与下摆塞入或放出的穿法遵循原图和逐件说明")
                 if (followNote && (outer || hem)) append("（补充要求里写了怎么穿的，以补充要求为准）")
                 if (kept.isNotEmpty()) {
                     append("；保留模特底图中原来的${kept.joinToString("、") { keptName(it, false) }}不变")
@@ -518,7 +581,10 @@ object ImagePrompts {
         return rule + (if (english && sides.isNotEmpty()) " " else "") + sides + descNote
     }
 
-    private fun photoPoseRole(english: Boolean): String = if (english) {
+    private fun photoPoseRole(english: Boolean, guided: Boolean): String = (if (guided) {
+        if (english) "Two-panel pose reference: LEFT is the source photo; RIGHT is its already-rotated BACK geometry guide (joint identities are unchanged). "
+        else "双栏动作参考：左栏是动作原图，右栏是已经转身的背面几何骨骼（关节身份不变）。"
+    } else "") + if (english) {
         "pose source photo. Use ONLY the body pose, hand gestures and perspective relationships. " +
             "This is NOT the model identity, clothing or background reference; those follow the model, garment and scene references."
     } else {
@@ -535,9 +601,9 @@ object ImagePrompts {
                 "Extend only body parts outside the source frame naturally; do not invent a chair or other support absent from the source. " +
                 "Keep the same anatomical hand and leg doing each movement across views. " +
                 (when (view) {
-                    TryOnView.FRONT -> "A limb on the source photo's image-left stays image-left; source image-right stays image-right. "
-                    TryOnView.SIDE -> "The model's LEFT side faces the camera and the face points image-left; the model's RIGHT arm and leg are on the FAR side. "
-                    TryOnView.BACK -> "Turn the WHOLE body 180 degrees, including arms and legs: the model's RIGHT hand/leg (image-left in the front source) must appear on IMAGE-RIGHT; the model's LEFT hand/leg appears on IMAGE-LEFT. "
+                    TryOnView.FRONT -> (if (pose.backGuide) "Use the LEFT PHOTO panel for the front view; the RIGHT panel is only for the back view. " else "") + "A limb on the source photo's image-left stays image-left; source image-right stays image-right. "
+                    TryOnView.SIDE -> (if (pose.backGuide) "Derive the side pose from the LEFT PHOTO panel. " else "") + "The model's LEFT side faces the camera and the face points image-left; the model's RIGHT arm and leg are on the FAR side. "
+                    TryOnView.BACK -> if (pose.backGuide) "Match the RIGHT panel BACK geometry AS IS: it has ALREADY been turned 180 degrees. Do NOT mirror it again or swap the left/right joint identities. Use the LEFT photo only for hand gestures and body-relative occlusion. " else "Turn the WHOLE body 180 degrees, including arms and legs: the model's RIGHT hand/leg (image-left in the front source) must appear on IMAGE-RIGHT; the model's LEFT hand/leg appears on IMAGE-LEFT. "
                 }) +
                 "Respect occlusion: a hand held in front of the chest remains in front of the chest and can be hidden in the back view. " +
                 "Never move a hand behind the back just to show its gesture; never swap the raised knee or supporting leg. " +
@@ -551,9 +617,9 @@ object ImagePrompts {
                 "保留不对称姿态与透视缩短，不要把弓步、抬膝或蹲姿改成对称坐姿或站姿。" +
                 "仅自然补全原图画外的肢体，不凭空添加椅子或支撑物。" +
                 (when (view) {
-                    TryOnView.FRONT -> "正面保持原图的画面左右，不要镜像。"
-                    TryOnView.SIDE -> "侧面由人物左侧朝镜头、脸朝画面左侧，人物右手和右腿在远侧。"
-                    TryOnView.BACK -> "背面是整个身体连手脚一起转180度：正面画面左侧的右手/右腿在背面必须位于画面右侧，人物左手/左腿在画面左侧。"
+                    TryOnView.FRONT -> (if (pose.backGuide) "正面只参考左栏照片，右栏骨骼仅用于背面。" else "") + "正面保持原图的画面左右，不要镜像。"
+                    TryOnView.SIDE -> (if (pose.backGuide) "侧面从左栏原照片理解动作。" else "") + "侧面由人物左侧朝镜头、脸朝画面左侧，人物右手和右腿在远侧。"
+                    TryOnView.BACK -> if (pose.backGuide) "直接采用右栏背面几何，已转身180度，不能再次镜像或交换左右关节身份。左栏原图仅补充手指细节与身体前后的遮挡关系。" else "背面是整个身体连手脚一起转180度：正面画面左侧的右手/右腿在背面必须位于画面右侧，人物左手/左腿在画面左侧。"
                 }) +
                 "尊重遮挡：胸前的手转身后仍在胸前，可以被身体挡住，不能为了展示手势把手挪到背后；不能交换抬膝腿与支撑腿。" +
                 "长相、发型和身材取模特底图，衣服取衣物参考图，背景遵循场景要求，不采用动作照片中人物的外貌、穿搭或场景。" +
@@ -660,7 +726,7 @@ object ImagePrompts {
         val turned = view != baseView
         return if (english) {
             when (view) {
-                TryOnView.FRONT -> "Front view: the model faces the camera and the front of every garment is fully visible."
+                TryOnView.FRONT -> "Front view: the model faces the camera and the visible front surfaces of the selected garments retain the reference overlap."
                 TryOnView.SIDE -> when {
                     posed -> "Side view: the model's body is turned 90° to the right, facing the left of the image. "
                     turned -> "Side view: turn the model 90° to the right (facing the left of the image) into a standard profile stance. "
@@ -674,7 +740,7 @@ object ImagePrompts {
             }
         } else {
             when (view) {
-                TryOnView.FRONT -> "正面视角：模特面向镜头，完整展示每件衣物的正面。"
+                TryOnView.FRONT -> "正面视角：模特面向镜头，保留原图各件衣物的重叠与可见部分。"
                 TryOnView.SIDE -> when {
                     posed -> "侧面视角：模特身体向右转 90 度、面朝画面左侧，"
                     turned -> "侧面视角：把模特转为身体向右转 90 度（面朝画面左侧）的标准侧身站姿，"
@@ -766,8 +832,9 @@ object ImagePrompts {
 要求：
 1. 保持模特的长相、五官、发型（包括头发的长短）、肤色和身材比例不变（必须是同一个人）；{{scene}}
 2. {{pose_rule}}
-3. 衣物的款式、颜色（不随光线和画面风格偏色）、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化；
-4. 参考图中如果有人物、衣架、背景或其他物品，只提取标注的那件衣物本身；参考图里的人身上穿的其他衣服、鞋子和配饰（例如外套照片里的内搭、裙子、裤子）不要穿到模特身上；
+3. {{wardrobe}}
+衣物的款式、颜色（不随光线和画面风格偏色）、图案、文字、材质纹理、长度和版型要忠实于参考图，按真实尺码自然穿在身上，褶皱与明暗随身体姿态自然变化；
+4. 参考图中如果有人物、衣架、背景或其他物品，只提取清单标注的各件衣物本身；参考图里的人身上穿的其他衣服、鞋子和配饰（例如外套照片里的内搭、裙子、裤子）不要穿到模特身上；
 5. {{styling}}
 6. {{view_rule}}
 7. 人物从头顶到鞋底完整入画，${ZH_CAMERA}；不要添加文字、水印或边框。
@@ -783,8 +850,9 @@ object ImagePrompts {
 Requirements:
 1. Keep the model's face, facial features, hairstyle and hair length, skin tone and body proportions (it must clearly be the same person), {{scene}}
 2. {{pose_rule}}
-3. Reproduce each garment faithfully: style, colour (with no colour cast from the lighting or photo style), pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
-4. If a reference image contains a person, hanger, background or other objects, take only the labelled garment itself; do not put anything else the person in the reference is wearing (e.g. the top, skirt or trousers under a jacket, shoes, accessories) on the model.
+3. {{wardrobe}}
+Reproduce each garment faithfully: style, colour (with no colour cast from the lighting or photo style), pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
+4. If a reference image contains a person, hanger, background or other objects, take every selected labelled garment; do not put anything else the person in the reference is wearing (e.g. the top, skirt or trousers under a jacket, shoes, accessories) on the model.
 5. {{styling}}
 6. {{view_rule}}
 7. Show each person whole from head to feet, ${EN_CAMERA}. No text, watermark or border.

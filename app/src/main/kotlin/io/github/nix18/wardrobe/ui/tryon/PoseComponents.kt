@@ -204,6 +204,12 @@ fun PosePreviewDialog(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().height(220.dp).graphicsLayer { scaleX = if (pose.sourceMirrored) -1f else 1f },
                 )
+                val back = PoseViews.project(pose.skeleton, TryOnView.BACK)
+                if (back != null) {
+                    Text("背面转身参考", style = MaterialTheme.typography.labelMedium)
+                    PoseSkeletonView(back, Modifier.height(150.dp).aspectRatio(PoseSkeleton.ASPECT).align(Alignment.CenterHorizontally))
+                    Text("只改变观察方向，保持同一只手、同一条腿；背面图已转身，无需再翻转。单张照片看不到的深度仍需推断。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(stringResource(R.string.pose_photo_reference_hint), style = MaterialTheme.typography.bodySmall)
             } else {
                 PoseViewsPreview(pose.skeleton)
