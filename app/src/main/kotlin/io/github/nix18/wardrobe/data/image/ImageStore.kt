@@ -149,6 +149,17 @@ class ImageStore @Inject constructor(
         return result
     }
 
+    /** 只清理一小时前、无活动记录引用的文件；草稿与正在生成的文件保留。 */
+    suspend fun cleanupUnreferenced(originals: Collection<String>) = withContext(Dispatchers.IO) {
+        val referenced = originals.flatMap { listOf(it, thumbOf(it)) }.toSet()
+        val cutoff = System.currentTimeMillis() - 3_600_000L
+        for (directory in listOf(IMAGE_DIR, THUMB_DIR)) {
+            file(directory).listFiles().orEmpty()
+                .filter { it.isFile && it.lastModified() < cutoff && "$directory/${it.name}" !in referenced }
+                .forEach { it.delete() }
+        }
+    }
+
     /** 同步下载的原图写回后，补生成缩略图 */
     suspend fun ensureThumbnail(fileName: String, thumbName: String) = withContext(Dispatchers.IO) {
         if (exists(thumbName) || !exists(fileName)) return@withContext

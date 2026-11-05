@@ -8,6 +8,8 @@ import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.BackgroundTemplate
+import io.github.nix18.wardrobe.data.db.BackgroundDao
 import io.github.nix18.wardrobe.core.model.PoseTemplate
 import io.github.nix18.wardrobe.core.model.SyncEntity
 import io.github.nix18.wardrobe.core.model.TaxonomyItem
@@ -65,6 +67,7 @@ class RoomSyncSource @Inject constructor(
     private val providerDao: AiProviderDao,
     private val promptDao: PromptOverrideDao,
     private val poseDao: PoseTemplateDao,
+    private val backgroundDao: BackgroundDao,
     private val settings: SettingsRepository,
     private val fingerprint: LocalChangeFingerprint,
 ) : SyncLocalSource {
@@ -92,6 +95,7 @@ class RoomSyncSource @Inject constructor(
             add(SyncRecord(TYPE_PROMPT, "${e.family.name}:${e.task.name}", e.updatedAt, e.deletedAt, AppJson.encodeToJsonElement(PromptPayload.serializer(), payload)))
         }
         poseDao.getAllIncludingDeleted().mapNotNull { it.toDomain() }.forEach { add(record(TYPE_POSE, it, PoseTemplate.serializer())) }
+        backgroundDao.getAllIncludingDeleted().forEach { add(record(TYPE_BACKGROUND, it.toDomain(), BackgroundTemplate.serializer())) }
         settings.exportSyncedSettings().forEach { setting ->
             add(SyncRecord(TYPE_SETTING, setting.key, setting.updatedAt, null, buildJsonObject { put("value", setting.value) }))
         }
@@ -106,7 +110,11 @@ class RoomSyncSource @Inject constructor(
         val bodies = byType[TYPE_BODY].decodeAll(BodyProfile.serializer()).map { incoming ->
             if (incoming.id in legacyBodies) incoming.fromLegacyDevice(bodyDao.get(incoming.id)?.toDomain()) else incoming
         }
-        val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer())
+        val legacyOutfits = byType[TYPE_OUTFIT].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("backgroundId") == false }.mapTo(HashSet()) { it.id }
+        val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer()).map { incoming ->
+            if (incoming.id in legacyOutfits) incoming.copy(backgroundId = outfitDao.get(incoming.id)?.backgroundId) else incoming
+        }
+        val backgrounds = byType[TYPE_BACKGROUND].decodeAll(BackgroundTemplate.serializer())
         val legacyPoses = byType[TYPE_POSE].orEmpty()
             .filter { (it.payload as? JsonObject)?.containsKey("sourceImage") == false }.mapTo(HashSet()) { it.id }
         val poses = byType[TYPE_POSE].decodeAll(PoseTemplate.serializer()).map { incoming ->
@@ -127,7 +135,12 @@ class RoomSyncSource @Inject constructor(
             val local = poseDao.get(incoming.id)?.sourceImage
             local?.takeIf { incoming.deletedAt != null || incoming.sourceImage != it }
         }
+        val staleBackgroundFiles = backgrounds.flatMap { incoming ->
+            val local = backgroundDao.get(incoming.id)?.toDomain() ?: return@flatMap emptyList()
+            local.imageFiles - if (incoming.deletedAt == null) incoming.imageFiles.toSet() else emptySet()
+        }
         db.withTransaction {
+            if (backgrounds.isNotEmpty()) backgroundDao.upsertAll(backgrounds.map { it.toEntity() })
             if (poses.isNotEmpty()) poseDao.upsertAll(poses.map { it.toEntity() })
             if (taxonomyItems.isNotEmpty()) taxonomyDao.upsertAll(taxonomyItems.map { it.toEntity() })
             if (bodies.isNotEmpty()) bodyDao.upsertAll(bodies.map { it.toEntity() })
@@ -147,7 +160,7 @@ class RoomSyncSource @Inject constructor(
         imageStore.delete(images.filter { it.deletedAt != null }.flatMap { listOf(it.fileName, it.thumbName) })
         imageStore.deleteWithThumbs(staleFiles)
 
-        imageStore.deleteWithThumbs(stalePoseFiles)
+        imageStore.deleteWithThumbs(stalePoseFiles + staleBackgroundFiles)
         applyProviders(byType[TYPE_PROVIDER].orEmpty())
         applyPrompts(byType[TYPE_PROMPT].orEmpty())
         settings.applySyncedSettings(
@@ -263,6 +276,7 @@ class RoomSyncSource @Inject constructor(
                 TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage", "headImage")
                 TYPE_OUTFIT -> listOf("frontImage", "sideImage", "backImage")
                 TYPE_POSE -> listOf("sourceImage")
+                TYPE_BACKGROUND -> listOf("image", "sourceImage")
                 else -> emptyList()
             }
             val payload = record.payload as? JsonObject ?: return@flatMap emptyList()
@@ -283,7 +297,8 @@ class RoomSyncSource @Inject constructor(
         val generated = bodyDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles } +
             outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
         val posePhotos = poseDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.sourceImage }
-        (generated + posePhotos).forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }
+        val backgroundPhotos = backgroundDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
+        (generated + posePhotos + backgroundPhotos).forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }
     }
 
     private fun blobPath(name: String): String {
@@ -312,6 +327,7 @@ class RoomSyncSource @Inject constructor(
         const val TYPE_PROMPT = "prompt_override"
         const val TYPE_SETTING = "setting"
         const val TYPE_POSE = "pose_template"
+        const val TYPE_BACKGROUND = "background_template"
 
         /** 解析服务配置与提示词时不把未知的枚举值（更新版本的应用新增的）强制转成默认值，而是跳过该记录 */
         private val StrictJson = Json(AppJson) { coerceInputValues = false }

@@ -30,13 +30,14 @@
 
 ## 试穿
 
-选模特、挑衣服，正面、侧面、背面一起出图。模特的几个视角是一次画出来的，同一个人、同一身打扮；每张试穿图只比模特形象多改一次，脸不会越改越僵。
+选模特、挑衣服，正面、侧面、背面一起出图。模特的几个视角是一次画出来的，同一个人、同一身打扮；每张试穿图只在模特形象基础上生成一次，避免反复编辑放大脸部和身体缺陷。
 
 ![衣物加模特，生成正面、侧面、背面](docs/images/tryon.png)
 
 - 每个部位都能多选，一次最多 8 件，先选的穿在里面
 - 6 个预置模特，也可以用自己的照片；身高三围可以按国标号型推荐
-- 11 个内置动作，或者拿任意照片在本机识别出骨骼当动作
+- 11 个内置动作，或从照片创建动作，试穿直接参考原图的手势与透视
+- 可选背景：4 个内置影棚，或从照片提取空场景；背景与换装一次完成
 - 模特带一张头肩特写，试穿时当长相参考，脸清楚、像本人
 - 妆容、美颜、表情、画面风格可选，试穿时还能临时换个妆
 - 生成在后台排队，离开页面不会中断
@@ -95,9 +96,9 @@ CI 跑全部单元测试，产出调试包和流畅版。两者用仓库里的 `
 正式版包名 `io.github.nix18.wardrobe`，开 R8，用发布密钥签名，能和调试包装在同一台手机上。所有包都同时带 v1（JAR）和 v2 签名：只有 v2 时，部分手机的安装器会报“安装包内没有签名文件”，冒烟测试会检查这一点。
 
 1. 在仓库 Secrets 里配 `RELEASE_KEYSTORE_BASE64` 和 `RELEASE_KEYSTORE_PASSWORD`；别名默认 `wardrobe`，可以用变量 `RELEASE_KEY_ALIAS` 改。**密钥另外备份**，丢了之后新版本没法覆盖安装。
-2. 想先验一遍，就推一个说明里带 `[release-check]` 的提交，CI 会在模拟器上跑冒烟测试。
+2. PR CI 一次完成构建、测试与截图。需要提前验 R8 时手动触发 CI 并勾选 `release_check`。
 3. 写好 `docs/releases/v1.2.3.md`，推标签 `v1.2.3`。`release.yml` 构建、校验签名、跑冒烟测试，然后建 Release，附 R8 映射文件。
-4. 这个仓库是私有的，外人下不到这里的安装包。到 [wardrobe-website](https://github.com/nix18/wardrobe-website) 跑 `npm run release` 和 `npm run deploy`，安装包会传到公开仓库，网站跟着更新。
+4. 这个仓库是私有的，外人下不到这里的安装包。到 [wardrobe-website](https://github.com/nix18/wardrobe-website) 运行带 `--source-repo` 的 `npm run release`，提交并推送更新说明，网站自动检查、构建和部署。完整步骤见 [发布与验证](docs/releasing.md)。
 
 在本机打正式包：设好 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`（可选 `RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`），运行 `./gradlew :app:assembleRelease -PappVersion=1.2.3`。没设的话会退回调试签名，只能自己测。
 

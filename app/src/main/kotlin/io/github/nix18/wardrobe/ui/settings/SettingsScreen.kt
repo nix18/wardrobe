@@ -61,6 +61,7 @@ import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.settings.ThemeMode
 import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
+import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.ui.components.ActionSheet
@@ -132,22 +133,23 @@ class SettingsViewModel @Inject constructor(
     analysisTasks: AnalysisTaskRepository,
     tryOn: TryOnGenerator,
     models: ModelImageGenerator,
+    backgrounds: BackgroundGenerator,
     garments: GarmentRepository,
     outfits: OutfitRepository,
     private val wardrobeRequests: WardrobeRequests,
     private val tryOnRequests: TryOnRequests,
 ) : ViewModel() {
 
+    private val allImageCounts = combine(tryOn.jobs, models.jobs, backgrounds.jobs) { a, b, c -> a.size + b.size + c.size }
     private val extras = combine(
         analysisTasks.tasks,
-        tryOn.jobs,
-        models.jobs,
+        allImageCounts,
         garments.summaries,
         outfits.outfits,
-    ) { analysis, tryOnJobs, modelJobs, garmentList, outfitList ->
+    ) { analysis, imageCount, garmentList, outfitList ->
         Extras(
             analysisTasks = analysis.size,
-            imageTasks = tryOnJobs.size + modelJobs.size,
+            imageTasks = imageCount,
             garments = garmentList.size,
             favorites = garmentList.count { it.favorite },
             outfits = outfitList.size,

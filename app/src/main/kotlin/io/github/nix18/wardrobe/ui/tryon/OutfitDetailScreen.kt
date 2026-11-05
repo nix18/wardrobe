@@ -64,6 +64,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.image.ImageStore
+import io.github.nix18.wardrobe.data.background.BackgroundRepository
 import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
@@ -99,6 +100,7 @@ data class OutfitDetailUiState(
     val garments: List<OutfitGarment> = emptyList(),
     /** 生成时使用的动作名称；默认姿势或模板已删除时为 null */
     val poseName: String? = null,
+    val backgroundName: String? = null,
 )
 
 @HiltViewModel
@@ -109,6 +111,7 @@ class OutfitDetailViewModel @Inject constructor(
     private val garmentRepository: GarmentRepository,
     private val imageStore: ImageStore,
     private val poses: PoseRepository,
+    private val backgrounds: BackgroundRepository,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<OutfitDetailRoute>().id
     private val _state = MutableStateFlow(OutfitDetailUiState())
@@ -126,7 +129,7 @@ class OutfitDetailViewModel @Inject constructor(
                     }
                 }.orEmpty()
                 val poseName = poses.guide(outfit?.poseId)?.name
-                _state.update { OutfitDetailUiState(false, outfit, modelName, garments, poseName) }
+                _state.update { OutfitDetailUiState(false, outfit, modelName, garments, poseName, backgrounds.get(outfit?.backgroundId)?.name) }
             }
         }
     }
@@ -290,6 +293,7 @@ private fun OutfitInfo(state: OutfitDetailUiState, onOpenGarment: (String) -> Un
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         InfoRow(stringResource(R.string.outfit_model), state.modelName ?: stringResource(R.string.outfit_model_deleted))
         state.poseName?.let { InfoRow(stringResource(R.string.outfit_pose), it) }
+        if (outfit.backgroundId != null) InfoRow("背景", state.backgroundName ?: "背景模板已删除")
         if (outfit.note.isNotBlank()) InfoRow(stringResource(R.string.outfit_note), outfit.note)
         if (outfit.generatedBy.isNotBlank()) InfoRow(stringResource(R.string.outfit_generated_by), outfit.generatedBy)
         InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))

@@ -107,9 +107,23 @@ fun TryOnScreen(
     val posePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(viewModel::createPoseFrom)
     }
+    var backgroundPhoto by remember { mutableStateOf<android.net.Uri?>(null) }
+    val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { backgroundPhoto = it }
+    var editingBackgrounds by rememberSaveable { mutableStateOf(false) }
     var previewPoseId by rememberSaveable { mutableStateOf<String?>(null) }
     // 试穿会把模特图（可能是本人照片）发给 AI：第一次使用前单独征得同意
     val withPortraitConsent = rememberPortraitConsent()
+    if (editingBackgrounds) BackgroundPickerSheet(
+        templates = state.backgrounds, selectedId = state.backgroundId, jobs = state.backgroundJobs,
+        onSelect = { viewModel.selectBackground(it); editingBackgrounds = false },
+        onImport = { backgroundPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onRename = viewModel::renameBackground, onDelete = viewModel::deleteBackground,
+        onCancelJob = viewModel::cancelBackground, onRetryJob = viewModel::retryBackground,
+        onDismiss = { editingBackgrounds = false },
+    )
+    backgroundPhoto?.let { uri -> BackgroundImportDialog(uri,
+        onCreate = { name, extract -> withPortraitConsent { viewModel.createBackground(uri, name, extract); backgroundPhoto = null } },
+        onDismiss = { backgroundPhoto = null }) }
     state.poses.firstOrNull { it.id == previewPoseId }?.let { pose ->
         PosePreviewDialog(
             pose = pose,
@@ -147,6 +161,7 @@ fun TryOnScreen(
             onTakeOff = viewModel::takeOff,
             onTakeOffAll = viewModel::takeOffAll,
             onSelectPose = viewModel::selectPose,
+            onBackground = { editingBackgrounds = true },
             onPreviewPose = { previewPoseId = it.id },
             onCreatePose = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onToggleView = viewModel::toggleView,
@@ -177,6 +192,7 @@ internal class TryOnActions(
     val onTakeOff: (TryOnSlot) -> Unit = {},
     val onTakeOffAll: () -> Unit = {},
     val onSelectPose: (String?) -> Unit = {},
+    val onBackground: () -> Unit = {},
     val onPreviewPose: (PoseGuide) -> Unit = {},
     val onCreatePose: () -> Unit = {},
     val onToggleView: (TryOnView) -> Unit = {},
@@ -284,6 +300,9 @@ internal fun TryOnContent(
                 }
             }
 
+            item(key = "background") {
+                BackgroundSelectionRow(state.background, state.backgroundId != null, state.backgroundJobs.size, actions.onBackground)
+            }
             item(key = "pose") {
                 SectionCard(title = stringResource(R.string.pose_section)) {
                     PoseRow(
@@ -342,6 +361,9 @@ internal fun TryOnContent(
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     )
+                    state.referenceWarning?.let { warning ->
+                        NoticeCard(text = warning, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    }
                     Button(
                         onClick = actions.onGenerate,
                         enabled = state.canGenerate,

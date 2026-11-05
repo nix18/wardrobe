@@ -20,7 +20,6 @@ import io.github.nix18.wardrobe.data.image.StoredImage
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -266,24 +265,6 @@ class GarmentRepository @Inject constructor(
                 val text = searchTextOf(garment, snapshot)
                 if (text != row.garment.searchText) dao.upsert(row.garment.copy(searchText = text))
             }
-        }
-    }
-
-    /**
-     * 清理没有被任何记录引用的图片文件（例如编辑后放弃保存）。只清理 1 小时前的文件，避免误删正在编辑的草稿图片。
-     * @param otherImages 其他记录（模特底图、试穿图）引用的原图，其缩略图也会保留
-     */
-    suspend fun cleanupOrphanFiles(otherImages: Collection<String>) {
-        val referenced = dao.getAllImagesIncludingDeleted()
-            .filter { it.deletedAt == null }
-            .flatMap { listOf(it.fileName, it.thumbName) }
-            .toSet() + otherImages.flatMap { listOf(it, imageStore.thumbOf(it)) }
-        val cutoff = System.currentTimeMillis() - 3600_000L
-        listOf(ImageStore.IMAGE_DIR, ImageStore.THUMB_DIR).forEach { dir ->
-            val folder: File = imageStore.file(dir)
-            folder.listFiles().orEmpty()
-                .filter { it.isFile && it.lastModified() < cutoff && "$dir/${it.name}" !in referenced }
-                .forEach { it.delete() }
         }
     }
 

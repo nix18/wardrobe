@@ -17,6 +17,10 @@ import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.BackgroundTemplate
+import io.github.nix18.wardrobe.data.background.BackgroundRepository
+import io.github.nix18.wardrobe.data.background.BackgroundGenerator
+import io.github.nix18.wardrobe.data.background.BackgroundJob
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TryOnSlot
@@ -114,8 +118,13 @@ data class TryOnUiState(
     val poses: List<PoseGuide> = emptyList(),
     /** 选择的动作；null 为默认（保持模特底图的姿势） */
     val poseId: String? = null,
+    val backgroundId: String? = null,
+    val backgrounds: List<BackgroundTemplate> = emptyList(),
+    val backgroundJobs: List<BackgroundJob> = emptyList(),
+    val maxReferences: Int = 10,
     val poseCreation: PoseCreation? = null,
 ) {
+    val background: BackgroundTemplate? get() = backgrounds.firstOrNull { it.id == backgroundId }
     val pose: PoseGuide? get() = poses.firstOrNull { it.id == poseId }
 
     /** 页面数据都已读出：之后列表上方不会再因为数据陆续到达而插入卡片 */
@@ -145,10 +154,17 @@ data class TryOnUiState(
     val jobPosition: Int? get() = job?.let { j -> waiting.indexOf(j.id).takeIf { it >= 0 }?.plus(1) }
 
     /** 除 [job] 外的其他生图任务（试穿与模特形象，含失败的） */
-    val otherImageTasks: Int get() = jobs.count { it.id != job?.id } + modelJobs.size
+    val otherImageTasks: Int get() = jobs.count { it.id != job?.id } + modelJobs.size + backgroundJobs.size
+
+    val referenceWarning: String?
+        get() {
+            val required = 2 + (if (pose != null) 1 else 0) + (if (backgroundId != null) 1 else 0)
+            return if (hasImageProvider && maxReferences < required)
+                "当前服务最多支持 $maxReferences 张参考图，这次至少需要 $required 张。请取消动作或背景，或在 AI 服务里更换模型。" else null
+        }
 
     val canGenerate: Boolean
-        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty()
+        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty() && referenceWarning == null
 
     /** 将调用图像模型的次数：分别生成时每个视角一次，并排画在一张图里时一次；组图按张数计费，等同于每个视角一次 */
     val imageCalls: Int get() = if (generatesTogether && !imageSets) 1 else views.size
@@ -182,6 +198,8 @@ class TryOnViewModel @Inject constructor(
     private val generator: TryOnGenerator,
     modelGenerator: ModelImageGenerator,
     private val poseRepository: PoseRepository,
+    private val backgroundRepository: BackgroundRepository,
+    private val backgroundGenerator: BackgroundGenerator,
     private val poseDetector: PoseDetector,
     private val runner: ImageTaskRunner,
     private val requests: TryOnRequests,
@@ -205,6 +223,13 @@ class TryOnViewModel @Inject constructor(
     val messages = _messages.receiveAsFlow()
 
     init {
+        viewModelScope.launch { backgroundRepository.templates.collect { list ->
+            _state.update { it.copy(backgrounds = list) }
+        } }
+        viewModelScope.launch { backgroundGenerator.jobs.collect { list -> _state.update { it.copy(backgroundJobs = list) } } }
+        viewModelScope.launch { backgroundGenerator.created.collect { id ->
+            if (id != null) { _state.update { it.copy(backgroundId = id) }; backgroundGenerator.consumeCreated(id) }
+        } }
         viewModelScope.launch { bodies.profiles.collect { list -> _state.update { it.copy(models = list) } } }
         viewModelScope.launch { modelGenerator.jobs.collect { jobs -> _state.update { it.copy(modelJobs = jobs) } } }
         viewModelScope.launch { generator.jobs.collect { jobs -> _state.update { it.copy(jobs = jobs) } } }
@@ -225,8 +250,10 @@ class TryOnViewModel @Inject constructor(
         viewModelScope.launch {
             // 试穿用哪个服务取决于服务列表与“按任务指定服务”的设置
             combine(providers.providers, settings.settings) { _, s -> s }.collect { s ->
-                val imageSets = providers.resolveFor(AiTask.TRY_ON)?.let(TryOnAiService::supportsImageSets) ?: false
-                _state.update { it.copy(together = s.tryOnTogether, imageSets = imageSets) }
+                val provider = providers.resolveFor(AiTask.TRY_ON)
+                val imageSets = provider?.let(TryOnAiService::supportsImageSets) ?: false
+                _state.update { it.copy(together = s.tryOnTogether, imageSets = imageSets,
+                    maxReferences = provider?.let(TryOnAiService::maxInputImages) ?: 10) }
             }
         }
         viewModelScope.launch {
@@ -265,6 +292,16 @@ class TryOnViewModel @Inject constructor(
     }
 
     /** 选择动作；null 为默认 */
+    fun selectBackground(id: String?) = _state.update { it.copy(backgroundId = id) }
+    fun createBackground(uri: Uri, name: String, extract: Boolean) = backgroundGenerator.start(uri, name, extract)
+    fun renameBackground(id: String, name: String) { viewModelScope.launch { backgroundRepository.rename(id, name) } }
+    fun deleteBackground(id: String) { viewModelScope.launch {
+        backgroundRepository.delete(id)
+        _state.update { if (it.backgroundId == id) it.copy(backgroundId = null) else it }
+    } }
+    fun cancelBackground(id: String) = backgroundGenerator.cancel(id)
+    fun retryBackground(id: String) = backgroundGenerator.retry(id)
+
     fun selectPose(id: String?) = _state.update { it.copy(poseId = id) }
 
     /** 从照片识别动作（本机离线识别），识别完成后由用户命名保存 */
@@ -361,7 +398,7 @@ class TryOnViewModel @Inject constructor(
         // 连点或重复提交：相同的试穿还在排队或生成中
         val duplicate = s.jobs.any {
             (it.queued || it.running) && it.modelId == model.id && it.worn == worn &&
-                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.look == look && it.together == s.together
+                it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.backgroundId == s.backgroundId && it.look == look && it.together == s.together
         }
         if (duplicate) {
             _messages.trySend(R.string.tryon_busy)
@@ -369,7 +406,7 @@ class TryOnViewModel @Inject constructor(
         }
         val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
         val title = s.worn.joinToString(" + ") { it.name }
-        generator.start(model.id, worn, s.views, note, s.pose?.id, title, look, s.together) ?: return
+        generator.start(model.id, worn, s.views, note, s.pose?.id, title, look, s.together, s.backgroundId) ?: return
         if (busy) _messages.trySend(R.string.tryon_queued)
     }
 
@@ -403,7 +440,7 @@ class TryOnViewModel @Inject constructor(
     /** “重新试穿”：恢复记录中的模特、衣物与补充要求 */
     private suspend fun prefillFrom(outfitId: String) {
         val outfit = outfits.get(outfitId) ?: return
-        _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note, poseId = outfit.poseId) }
+        _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note, poseId = outfit.poseId, backgroundId = outfit.backgroundId) }
         pendingGarments = outfit.worn
         applyPendingGarments()
     }

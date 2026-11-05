@@ -56,7 +56,7 @@ import javax.inject.Inject
 
 /** 隐私政策的版本：政策内容有实质变化时加一，用户下次打开应用时需要重新同意 */
 object PrivacyPolicy {
-    const val VERSION = 1
+    const val VERSION = 2
 }
 
 /** 隐私政策页（关于页进入） */

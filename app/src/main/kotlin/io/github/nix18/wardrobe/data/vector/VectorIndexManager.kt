@@ -22,6 +22,7 @@ import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.data.settings.EmbeddingMode
 import io.github.nix18.wardrobe.data.settings.EmbeddingSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -102,12 +103,12 @@ class VectorIndexManager @Inject constructor(
         runCatching {
             val snapshot = taxonomySnapshot ?: taxonomy.current()
             index().upsert(garment.id, documentFor(garment, snapshot))
-        }.onFailure { Log.w(TAG, "index ${garment.id} failed", it) }
+        }.onFailure { if (it is CancellationException) throw it; Log.w(TAG, "index ${garment.id} failed", it) }
         Unit
     }
 
     suspend fun remove(garmentId: String): Unit = withContext(Dispatchers.Default) {
-        runCatching { index().remove(garmentId) }
+        runCatching { index().remove(garmentId) }.onFailure { if (it is CancellationException) throw it }
         Unit
     }
 

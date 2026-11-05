@@ -37,6 +37,7 @@ class SemanticIndex(
     private val mutex = Mutex()
     private val index = VectorIndex(embedder.dimension)
     private val fingerprints = HashMap<String, Long>()
+    private val revisions = HashMap<String, Long>()
     private var loaded = false
 
     val embedderId: String get() = embedder.id
@@ -56,32 +57,38 @@ class SemanticIndex(
 
     suspend fun stats(): IndexStats {
         ensureLoaded()
-        return IndexStats(embedder.id, embedder.dimension, index.size)
+        return mutex.withLock { IndexStats(embedder.id, embedder.dimension, index.size) }
     }
 
     /** 新增或更新一条；内容未变化时直接跳过。返回是否实际重新向量化 */
     suspend fun upsert(id: String, document: TagDocument): Boolean {
         val fingerprint = document.fingerprint()
-        mutex.withLock {
+        val revision = mutex.withLock {
             loadLocked()
+            val current = nextRevision(id)
             if (fingerprints[id] == fingerprint && index.contains(id)) return false
+            current
         }
         val vector = embedder.embed(listOf(document)).first()
-        mutex.withLock {
+        return mutex.withLock {
+            if (revisions[id] != revision) return@withLock false
+            // 持久化成功后再更新内存；旧的慢请求不能覆盖更新结果或复活已删除的衣物。
+            store.upsert(StoredVector(id, embedder.id, vector, fingerprint))
             index.upsert(id, vector)
             fingerprints[id] = fingerprint
+            true
         }
-        store.upsert(StoredVector(id, embedder.id, vector, fingerprint))
-        return true
     }
 
-    suspend fun remove(id: String) {
-        mutex.withLock {
-            loadLocked()
-            index.remove(id)
-            fingerprints.remove(id)
-        }
+    private fun nextRevision(id: String): Long = ((revisions[id] ?: 0) + 1).also { revisions[id] = it }
+
+    suspend fun remove(id: String) = mutex.withLock {
+        loadLocked()
+        nextRevision(id)
         store.delete(id)
+        index.remove(id)
+        fingerprints.remove(id)
+        Unit
     }
 
     suspend fun search(
@@ -93,7 +100,7 @@ class SemanticIndex(
         if (document.isEmpty()) return emptyList()
         ensureLoaded()
         val query = embedder.embed(listOf(document)).first()
-        return index.search(query, topK, minScore, filter)
+        return mutex.withLock { index.search(query, topK, minScore, filter) }
     }
 
     /** 给指定的一批 id 打分（例如在结构化过滤之后排序） */
@@ -101,7 +108,7 @@ class SemanticIndex(
         if (document.isEmpty()) return emptyMap()
         ensureLoaded()
         val query = embedder.embed(listOf(document)).first()
-        return ids.mapNotNull { id -> index.score(query, id)?.let { id to it } }.toMap()
+        return mutex.withLock { ids.mapNotNull { id -> index.score(query, id)?.let { id to it } }.toMap() }
     }
 
     /**
@@ -125,14 +132,17 @@ class SemanticIndex(
         var done = documents.size - pending.size
         onProgress(done, documents.size)
         pending.chunked(batchSize.coerceAtLeast(1)).forEach { batch ->
+            val expected = mutex.withLock { batch.associate { it.first to nextRevision(it.first) } }
             val vectors = embedder.embed(batch.map { it.second })
             batch.forEachIndexed { i, (id, doc) ->
                 val fingerprint = doc.fingerprint()
                 mutex.withLock {
-                    index.upsert(id, vectors[i])
-                    fingerprints[id] = fingerprint
+                    if (revisions[id] == expected[id]) {
+                        store.upsert(StoredVector(id, embedder.id, vectors[i], fingerprint))
+                        index.upsert(id, vectors[i])
+                        fingerprints[id] = fingerprint
+                    }
                 }
-                store.upsert(StoredVector(id, embedder.id, vectors[i], fingerprint))
             }
             done += batch.size
             onProgress(done, documents.size)
@@ -142,6 +152,6 @@ class SemanticIndex(
     /** 是否所有给定 id 都已在索引中（用于判断是否需要提示重建） */
     suspend fun missing(ids: Collection<String>): List<String> {
         ensureLoaded()
-        return ids.filter { !index.contains(it) }
+        return mutex.withLock { ids.filter { !index.contains(it) } }
     }
 }

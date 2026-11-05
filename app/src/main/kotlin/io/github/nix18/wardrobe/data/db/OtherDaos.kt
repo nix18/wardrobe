@@ -181,6 +181,7 @@ interface SyncStampDao {
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM ai_providers
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM prompt_overrides
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM pose_templates
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM background_templates
         """,
     )
     fun observe(): Flow<List<TableStamp>>

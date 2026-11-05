@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  *    特写画得很宽时，浅灰 T 恤与背景太接近、不算前景，切线会落在 T 恤上，从列边缘延伸会把它拉成横条纹；
  *    头肩特写裁到人物范围（留边）后同样补成 3:4。
  *
- * 多视角试穿图（[splitViews]）用同样的办法切开：几个视角在同一张图里一起画出来，穿法、动作和光线天然一致，
+ * 多视角试穿图（[splitViews]）用同样的办法切开：几个视角在同一张图里一起画出来，穿法、动作和光线共享上下文，
  * 每个视角仍只比模特形象多一代生成。
  */
 object ModelSheet {
@@ -42,8 +42,21 @@ object ModelSheet {
      * 切开多视角试穿图：[count] 个等宽的列，每列一个全身人物，从左到右与请求的视角顺序一致。
      * 每张补成 3:4、人物居中；切线穿过人物、某一列没有完整的人时返回 null
      */
-    fun splitViews(sheet: Image, count: Int): List<Image>? {
+    fun splitViews(sheet: Image, count: Int, preserveScene: Boolean = false): List<Image>? {
         require(count >= 2) { "count must be >= 2" }
+        if (preserveScene) {
+            // 复杂场景无法用“与灰底不同的像素”定位人物。按明确约定的等宽分栏切图，保留场景像素，不补边或重心裁剪。
+            val panelAspect = sheet.width.toFloat() / count / sheet.height
+            if (panelAspect !in 0.60f..0.90f || sheet.width < count * 64) return null
+            return (0 until count).map { i ->
+                val left = sheet.width * i / count
+                val right = sheet.width * (i + 1) / count
+                val width = right - left
+                val pixels = IntArray(width * sheet.height)
+                for (y in 0 until sheet.height) sheet.pixels.copyInto(pixels, y * width, y * sheet.width + left, y * sheet.width + right)
+                Image(pixels, width, sheet.height)
+            }
+        }
         val columns = columns(sheet, count) ?: return null
         if (columns.boxes.any { it.bottom - it.top < columns.smallHeight * MIN_FIGURE_HEIGHT }) return null
         return columns.panels.zip(columns.boxes).map { (cols, box) -> bodyPanel(sheet, cols, box, columns.scale) }

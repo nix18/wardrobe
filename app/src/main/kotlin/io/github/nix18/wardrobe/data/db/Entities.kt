@@ -176,6 +176,7 @@ data class OutfitEntity(
     val generatedBy: String,
     /** 数据库版本 6 加入 */
     val poseId: String?,
+    val backgroundId: String? = null,
     /** 只穿了照片中某几类的衣物：衣物 id → 试穿类别（数据库版本 8 加入） */
     val garmentParts: Map<String, List<GarmentType>>,
     val createdAt: Long,

@@ -9,6 +9,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.nix18.wardrobe.data.db.AiProviderDao
+import io.github.nix18.wardrobe.data.db.BackgroundDao
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.BodyProfileDao
 import io.github.nix18.wardrobe.data.db.GarmentDao
@@ -58,6 +59,8 @@ object AppModule {
     @Provides fun syncStampDao(db: AppDatabase): SyncStampDao = db.syncStampDao()
 
     @Provides fun poseTemplateDao(db: AppDatabase): PoseTemplateDao = db.poseTemplateDao()
+
+    @Provides fun backgroundDao(db: AppDatabase): BackgroundDao = db.backgroundDao()
 
     @Provides fun vectorDao(db: AppDatabase): VectorDao = db.vectorDao()
 

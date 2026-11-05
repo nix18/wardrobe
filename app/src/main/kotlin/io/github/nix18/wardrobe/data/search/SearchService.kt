@@ -8,6 +8,7 @@ import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.allCategoryIds
 import io.github.nix18.wardrobe.data.db.aspectOf
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -37,7 +38,9 @@ class SearchService @Inject constructor(
                 (!query.favoritesOnly || g.favorite)
         }
         val vectorScores = if (query.hasSemanticPart && filtered.isNotEmpty()) {
-            runCatching { vectorIndex.scoreAll(query.toDocument(), filtered.map { it.garment.id }) }.getOrDefault(emptyMap())
+            try { vectorIndex.scoreAll(query.toDocument(), filtered.map { it.garment.id }) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { emptyMap() }
         } else {
             emptyMap()
         }

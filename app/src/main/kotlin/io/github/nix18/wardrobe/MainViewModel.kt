@@ -10,6 +10,7 @@ import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.tasks.BackgroundLimits
 import io.github.nix18.wardrobe.data.tasks.BatchImporter
 import io.github.nix18.wardrobe.data.tasks.GenerationKeeper
+import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.ui.settings.PrivacyPolicy
@@ -30,13 +31,14 @@ class MainViewModel @Inject constructor(
     analysisTasks: AnalysisTaskRepository,
     tryOn: TryOnGenerator,
     models: ModelImageGenerator,
+    backgrounds: BackgroundGenerator,
     generation: GenerationKeeper,
     private val backgroundLimits: BackgroundLimits,
 ) : ViewModel() {
 
     /** 后台任务数（排队、进行中与失败的）：底栏“我的”与抽屉“后台任务”上的角标 */
-    val taskCount: StateFlow<Int> = combine(analysisTasks.tasks, tryOn.jobs, models.jobs) { analysis, tryOnJobs, modelJobs ->
-        analysis.size + tryOnJobs.size + modelJobs.size
+    val taskCount: StateFlow<Int> = combine(analysisTasks.tasks, tryOn.jobs, models.jobs, backgrounds.jobs) { analysis, tryOnJobs, modelJobs, backgroundJobs ->
+        analysis.size + tryOnJobs.size + modelJobs.size + backgroundJobs.size
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** 批量导入（每张照片一件衣物）；已有导入进行中时返回 false */

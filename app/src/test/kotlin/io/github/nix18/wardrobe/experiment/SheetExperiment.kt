@@ -5,6 +5,8 @@ import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
+import io.github.nix18.wardrobe.core.domain.BackgroundPresets
+import io.github.nix18.wardrobe.data.background.BackgroundRenderer
 import io.github.nix18.wardrobe.core.domain.ModelPresets
 import io.github.nix18.wardrobe.core.domain.ModelSheet
 import io.github.nix18.wardrobe.core.domain.PoseFitter
@@ -119,6 +121,7 @@ class SheetExperiment {
         collage(out)
         File(out, "report.md").writeText(log.joinToString("\n", prefix = "# 出图链路实验\n\n模型：${config.model}\n\n"))
         println("实验结果：${out.canonicalPath}")
+        check(out.listFiles().orEmpty().any { it.name.startsWith("tryon_") && it.extension == "png" }) { "没有生成试穿结果，详见实验报告" }
     }
 
     /** 只重新切分一张已保存的设定图（不调用接口）：WARDROBE_SHEET=<设定图 png>，结果写在同一目录的 resplit_*.png */
@@ -142,6 +145,21 @@ class SheetExperiment {
             note("沿用 $dir 的模特图")
             ModelSheet.Split(load("head"), load("front"), load("side"), load("back"), evenly = false)
         } ?: generateSheet(service, config, profile, out) ?: return
+        val background = System.getenv("WARDROBE_BACKGROUND")?.let { key ->
+            val preset = BackgroundPresets.get(key)
+            val payload = when {
+                preset != null -> BackgroundRenderer.forAi(preset)
+                System.getenv("WARDROBE_EXTRACT_BACKGROUND") == "1" -> {
+                    val original = payload(toImage(ImageIO.read(File(key))))
+                    val result = service.extractBackground(config, original)
+                    File(out, "background_extracted.png").writeBytes(result.bytes)
+                    payload(decode(result.bytes))
+                }
+                else -> payload(toImage(ImageIO.read(File(key))))
+            }
+            File(out, "input_background.png").writeBytes(payload.bytes)
+            TryOnAiService.BackgroundInput(payload, preset?.description.orEmpty())
+        }
         val head = TryOnAiService.IdentityInput(payload(split.head, maxSide = 1024), ImagePrompts.Identity.HEAD)
         val bases = mapOf(TryOnView.FRONT to split.front, TryOnView.SIDE to split.side, TryOnView.BACK to split.back).mapValues { payload(it.value) }
         val refs = garments.map { TryOnAiService.GarmentReference(it.payload, listOf(ImagePrompts.GarmentInfo(it.slot, it.description))) }
@@ -150,7 +168,8 @@ class SheetExperiment {
             "catalog" to LookOverride(makeup = Makeup.NATURAL, retouch = Retouch.LIGHT, style = PhotoStyle.CATALOG),
         )
         // WARDROBE_FRONT_ONLY=1：只试穿正面（调整妆容、表情时省几次生图）
-        val views = if (System.getenv("WARDROBE_FRONT_ONLY") == "1") listOf(TryOnView.FRONT) else TryOnView.entries
+        val views = System.getenv("WARDROBE_VIEWS")?.split(",")?.map { TryOnView.valueOf(it.uppercase()) }
+            ?: if (System.getenv("WARDROBE_FRONT_ONLY") == "1") listOf(TryOnView.FRONT) else TryOnView.entries
         // 动作：与 TryOnGenerator 相同，各视角的骨骼由带深度的正面骨骼推算，画成骨骼图发送
         // WARDROBE_POSE_PHOTO=old|new：把内置动作当作照片识别的结果（深度改成 ML Kit 那样：幅度偏大、带噪声、脸部没有深度，没有文字说明），
         // old 按 v1.0.13 之前直接投影，new 按现在的 toGuide（重建深度、补上按骨骼写出的说明）
@@ -212,11 +231,11 @@ class SheetExperiment {
                                 }
                                 service.tryOnTogether(
                                     config, ImagePrompts.Together.GRID, views, listOf(payload(sheet, maxSide = 4096)), refs,
-                                    pose = pose, look = TryOnAiService.LookInput(profile.look, profile.gender), identity = head,
+                                    pose = pose, look = TryOnAiService.LookInput(profile.look, profile.gender), identity = head, background = background,
                                 ).first().bytes
                             }
                             save(bytes, out, "tryon_sheet")
-                            val panels = ModelSheet.splitViews(decode(bytes), views.size) ?: error("切不开")
+                            val panels = ModelSheet.splitViews(decode(bytes), views.size, preserveScene = background != null) ?: error("切不开")
                             views.zip(panels).forEach { (view, panel) -> writePng(panel, File(out, "tryon_${view.name.lowercase()}.png")) }
                         }.onFailure { note("一起生成失败：$it") }
                     },
@@ -229,6 +248,7 @@ class SheetExperiment {
                                 service.tryOn(
                                     config, view, bases.getValue(view), view, refs,
                                     pose = poseFor(view),
+                                    background = background,
                                     look = TryOnAiService.LookInput(profile.look, profile.gender),
                                     identity = head.takeIf { view != TryOnView.BACK },
                                 ).bytes
