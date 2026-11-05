@@ -4,6 +4,7 @@ import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
 import io.github.nix18.wardrobe.core.model.TagDimension
@@ -45,7 +46,7 @@ object AnalysisParser {
         )
     }
 
-    /** 照片里的各件衣物：每项要有能识别的试穿类别；同一类只取第一件，不参与试穿的去掉 */
+    /** 照片里的各件衣物：每项要有能识别的试穿类别；同一类允许多件叠穿；只删除完全相同的重复结果，不参与试穿的去掉 */
     private fun parseParts(element: kotlinx.serialization.json.JsonElement?, imageWidth: Int?, imageHeight: Int?): List<TryOnPart> =
         (element as? JsonArray).orEmpty().mapNotNull { item ->
             val obj = item.asObjectOrNull() ?: return@mapNotNull null
@@ -55,8 +56,9 @@ object AnalysisParser {
                 type = type,
                 bbox = parseBox(obj.firstOf("bbox", "box", "bounding_box", "位置"), imageWidth, imageHeight),
                 name = obj.firstOf("name", "名称", "title").asStringOrNull()?.trim().orEmpty(),
+                description = obj.firstOf("description", "details", "描述", "细节").asStringOrNull()?.trim().orEmpty(),
             )
-        }.distinctBy { it.type }
+        }.distinct().map { it.copy(id = Ids.newId()) }
 
     fun parseTags(source: JsonObject): GarmentTags {
         val values = mutableMapOf<String, List<String>>()

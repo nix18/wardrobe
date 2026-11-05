@@ -126,6 +126,25 @@ class MigrationTest {
         } finally { room.close() }
     }
 
+    @Test
+    fun migrates10To11AndRetainsPreciseRepeatedTypesAndTheirOrder() = runTest {
+        val name = "migration-10.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 10)
+            db.execSQL("INSERT INTO outfits (id,name,garmentIds,note,generatedBy,garmentParts,createdAt,updatedAt) VALUES ('o','穿搭','[\"g\"]','','','{\"g\":[\"TOP\"]}',1,2)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val old = room.outfitDao().get("o")!!.toDomain()
+            assertEquals(listOf(WornGarment("g", GarmentType.TOP)), old.worn)
+            val selection = listOf(WornGarment("g", GarmentType.TOP, "inner"), WornGarment("b", GarmentType.TOP, "middle"), WornGarment("g", GarmentType.TOP, "outer"))
+            room.outfitDao().upsert(old.copy(garmentSelection = selection).toEntity())
+            assertEquals(selection, room.outfitDao().get("o")!!.toDomain().worn)
+            assertEquals(1, room.outfitDao().getAllIncludingDeleted().size)
+        } finally { room.close() }
+    }
+
     /** 按导出的 schema 建表，并把版本号与 Room 的校验哈希写成该版本 */
     private fun create(db: SQLiteDatabase, version: Int) {
         val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.java.name}/$version.json").readText())

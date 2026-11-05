@@ -31,6 +31,9 @@ data class Garment(
 ) : SyncEntity {
     val coverImage: GarmentImage? get() = images.minByOrNull { it.sortOrder }
 
+    fun imageFor(part: TryOnPart): GarmentImage? =
+        if (part.imageId == null) coverImage else images.firstOrNull { it.id == part.imageId }
+
     val primaryCategoryId: String? get() = categoryIds.firstOrNull()
 
     val displayName: String
@@ -98,13 +101,17 @@ data class Outfit(
     val backgroundId: String? = null,
     /** 只穿了照片中某几类的衣物：衣物 id → 穿的试穿类别（照片里有几类衣物时）；其余衣物整件穿上 */
     val garmentParts: Map<String, List<GarmentType>> = emptyMap(),
+    /** 精确选件，保留跨照片的叠穿顺序；空列表表示沿用旧版 garmentParts。 */
+    val garmentSelection: List<WornGarment> = emptyList(),
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
 ) : SyncEntity {
     /** 试穿时穿上的衣物（按记录的顺序） */
     val worn: List<WornGarment>
-        get() = garmentIds.flatMap { id -> garmentParts[id]?.map { WornGarment(id, it) } ?: listOf(WornGarment(id)) }
+        get() = garmentSelection.ifEmpty {
+            garmentIds.flatMap { id -> garmentParts[id]?.map { WornGarment(id, it) } ?: listOf(WornGarment(id)) }
+        }
 
     fun image(view: TryOnView): String? = when (view) {
         TryOnView.FRONT -> frontImage
@@ -138,4 +145,6 @@ data class GarmentSummary(
     val updatedAt: Long,
     /** 封面图宽高比（宽 / 高），用于瀑布流按比例占位；未知时为 null */
     val coverAspect: Float? = null,
+    /** 照片包含的各件衣物，列表明确显示多件而不是把整套当成一件。 */
+    val parts: List<TryOnPart> = emptyList(),
 )

@@ -111,8 +111,14 @@ class RoomSyncSource @Inject constructor(
             if (incoming.id in legacyBodies) incoming.fromLegacyDevice(bodyDao.get(incoming.id)?.toDomain()) else incoming
         }
         val legacyOutfits = byType[TYPE_OUTFIT].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("backgroundId") == false }.mapTo(HashSet()) { it.id }
+        val legacySelections = byType[TYPE_OUTFIT].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("garmentSelection") == false }.mapTo(HashSet()) { it.id }
         val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer()).map { incoming ->
-            if (incoming.id in legacyOutfits) incoming.copy(backgroundId = outfitDao.get(incoming.id)?.backgroundId) else incoming
+            val local = if (incoming.id in legacyOutfits || incoming.id in legacySelections) outfitDao.get(incoming.id)?.toDomain() else null
+            incoming.copy(
+                backgroundId = if (incoming.id in legacyOutfits) local?.backgroundId else incoming.backgroundId,
+                garmentSelection = if (incoming.id in legacySelections && local?.garmentIds == incoming.garmentIds && local.garmentParts == incoming.garmentParts)
+                    local.garmentSelection else incoming.garmentSelection,
+            )
         }
         val backgrounds = byType[TYPE_BACKGROUND].decodeAll(BackgroundTemplate.serializer())
         val legacyPoses = byType[TYPE_POSE].orEmpty()

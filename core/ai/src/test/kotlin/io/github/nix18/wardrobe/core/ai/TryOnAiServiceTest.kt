@@ -92,6 +92,34 @@ class TryOnAiServiceTest {
     }
 
     @Test
+    fun backPhotoGuideIsAlreadyTurnedAndWardrobeKeepsAllLayers() {
+        val pieces = listOf("奶油色衬衫", "薄荷绿针织外搭", "棕色短裙与奶油色花边", "棕色长袜", "薄荷绿包")
+        val garments = pieces.map { ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, it))) }
+        for (english in listOf(true, false)) {
+            val vars = ImagePrompts.forTryOn(TryOnView.BACK, TryOnView.BACK, garments, "", english,
+                pose = ImagePrompts.PoseHint(TryOnView.FRONT, "", photo = true, backGuide = true))
+            val wardrobe = vars.getValue(ImagePrompts.WARDROBE)
+            pieces.forEach { assertContains(wardrobe, it) }
+            assertContains(vars.getValue(ImagePrompts.POSE_RULE), if (english) "Do NOT mirror it again" else "不能再次镜像")
+            assertContains(wardrobe, if (english) "exactly 5 separate items" else "共 5 件")
+        }
+        val old = PromptResolver(object : PromptOverrides {
+            override fun find(family: ModelFamily, task: AiTask) = PromptTemplate("", "old {{images}} {{output}}")
+        })
+        val vars = ImagePrompts.forTryOn(TryOnView.FRONT, TryOnView.FRONT, garments, "", true)
+        assertContains(TryOnAiService(OkHttpClient(), old).prompt(config(), AiTask.TRY_ON, vars), "Selected wardrobe")
+    }
+
+    @Test
+    fun independentBackConvertsBagAndAsymmetricSockPositionsOnce() {
+        val info = ImagePrompts.GarmentInfo(TryOnSlot.ACCESSORY, "手袋位于画面左侧腰胯旁；画面左侧袜口明显高于右侧")
+        val vars = ImagePrompts.forTryOn(TryOnView.BACK, TryOnView.BACK, listOf(ImagePrompts.GarmentImage(listOf(info))), "", true)
+        val rules = vars.getValue(ImagePrompts.WARDROBE)
+        assertContains(rules, "back: 手袋位于画面右侧（人物右侧）腰胯旁；画面右侧（人物右侧）袜口明显高于画面左侧（人物左侧）")
+        assertContains(rules, "front ties and their bows")
+    }
+
+    @Test
     fun sceneHasOneExplicitReferenceAndNoPlainBackdropConflict() = runTest {
         for (mode in listOf<ImagePrompts.Together?>(null, ImagePrompts.Together.GRID, ImagePrompts.Together.SET)) {
             server.enqueue(okImage())
@@ -210,7 +238,7 @@ class TryOnAiServiceTest {
         assertEquals(1, rules.distinct().size, "三个视角的穿法一字不差")
         val rule = rules.first()
         assertTrue(rule.startsWith("穿法（每个视角都完全一样）："))
-        assertTrue(rule.contains("外套敞开穿、前襟不扣"))
+        assertTrue(rule.contains("外套的开合、纽扣、系带与露出的内层遵循原图和逐件说明"))
         assertTrue(rule.contains("保留模特底图中原来的上衣、下装、鞋子不变，外套里面的内搭就是模特原来的上衣，不要换成参考图里那个人穿的衣服"))
         assertFalse(rule.contains("上衣下摆"), "没有选上装时不写下摆")
 
@@ -219,14 +247,14 @@ class TryOnAiServiceTest {
             ImagePrompts.GarmentImage(listOf(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "牛仔裤"))),
         )
         val shirt = ImagePrompts.stylingRule(setOf(TryOnSlot.TOP, TryOnSlot.BOTTOM), english = false)
-        assertTrue(shirt.contains("上衣下摆自然放在下装外面"))
+        assertTrue(shirt.contains("上衣长度与下摆塞入或放出的穿法遵循原图和逐件说明"))
         assertTrue(shirt.contains("保留模特底图中原来的鞋子不变"))
         assertFalse(shirt.contains("外套敞开"), "没有选外套时不写外套怎么穿")
         assertFalse(shirt.contains("补充要求"), "没有补充要求时不提")
         assertEquals(shirt, ImagePrompts.forTryOn(TryOnView.BACK, TryOnView.BACK, shirtAndJeans, "", false).getValue(ImagePrompts.STYLING))
         // 想要别的穿法写在补充要求里：默认穿法让位给补充要求（补充要求在每个视角也一样）
         val withNote = ImagePrompts.forTryOn(TryOnView.SIDE, TryOnView.SIDE, shirtAndJeans, "衬衫塞进裤子里", false).getValue(ImagePrompts.STYLING)
-        assertTrue(withNote.contains("上衣下摆自然放在下装外面（补充要求里写了怎么穿的，以补充要求为准）"))
+        assertTrue(withNote.contains("上衣长度与下摆塞入或放出的穿法遵循原图和逐件说明（补充要求里写了怎么穿的，以补充要求为准）"))
         val dress = ImagePrompts.stylingRule(setOf(TryOnSlot.DRESS, TryOnSlot.TOP), english = true)
         assertFalse(dress.contains("hem hangs"), "穿连衣裙时不写上衣下摆")
         assertTrue(dress.contains("Keep the model's own shoes from the model base images unchanged."))
@@ -521,7 +549,8 @@ class TryOnAiServiceTest {
         assertTrue(appended.contains("只写“左、右”时指人物自身的左右。"))
         assertTrue(appended.contains("穿法（每个视角都完全一样）："))
         assertTrue(appended.contains("与模特底图一致。\n妆容：甜美的写真妆"))
-        assertTrue(prompt.trimEnd().endsWith("眼睛有神。"))
+        assertContains(prompt, "眼睛有神。")
+        assertContains(prompt, "本次选定共 1 件独立衣物")
 
         // 没有选择动作：只追加外观，不追加“保持原姿势”
         service.tryOn(config(), TryOnView.FRONT, ImagePayload(byteArrayOf(1)), TryOnView.FRONT, listOf(garment(TryOnSlot.TOP, "白T")))

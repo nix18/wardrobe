@@ -131,6 +131,7 @@ fun GarmentDetailScreen(
             else -> GarmentDetailContent(
                 garment = garment,
                 taxonomy = state.taxonomy,
+                onEditParts = { onEdit(garment.id) },
                 modifier = Modifier.padding(padding),
             )
         }
@@ -153,6 +154,7 @@ internal fun GarmentDetailContent(
     garment: Garment,
     taxonomy: TaxonomySnapshot,
     modifier: Modifier = Modifier,
+    onEditParts: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val images = garment.images.sortedBy { it.sortOrder }
@@ -202,7 +204,12 @@ internal fun GarmentDetailContent(
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
             Text(garment.displayName, style = MaterialTheme.typography.titleLarge)
 
+            Spacer(Modifier.height(16.dp))
+            GarmentPartsOverview(garment, onEditParts)
+
             if (garment.tags.description.isNotBlank()) {
+                Spacer(Modifier.height(14.dp))
+                Text(if (garment.tryOn.detected.size > 1) "主体识别摘要" else "衣物描述", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 Text(garment.tags.description, fontSize = 15.sp, lineHeight = 24.sp)
             }

@@ -24,10 +24,10 @@ object PoseViews {
      */
     fun farJoints(view: TryOnView): Set<PoseJoint> = if (view == TryOnView.SIDE) PoseSkeleton.RIGHT_SIDE else emptySet()
 
-    /** @return 该视角的骨骼；侧面、背面需要深度信息，没有时返回 null */
+    /** @return 该视角的骨骼；侧面需要深度；背面只镜像投影坐标，不交换关节身份，也不依赖猜测的深度 */
     fun project(skeleton: PoseSkeleton, view: TryOnView): PoseSkeleton? {
         if (view == TryOnView.FRONT) return skeleton
-        if (!skeleton.hasDepth) return null
+        if (view == TryOnView.SIDE && !skeleton.hasDepth) return null
         val aspect = PoseSkeleton.ASPECT
         val hips = listOfNotNull(skeleton[PoseJoint.RIGHT_HIP], skeleton[PoseJoint.LEFT_HIP])
         val hipX = if (hips.isEmpty()) 0.5f else hips.sumOf { it.x.toDouble() }.toFloat() / hips.size
@@ -42,7 +42,10 @@ object PoseViews {
                     TryOnView.SIDE -> aspect / 2 + z
                     else -> aspect / 2 - (p.x - hipX) * aspect
                 } / aspect
-                PosePoint(x.coerceIn(0f, 1f), p.y, z)
+                PosePoint(x.coerceIn(0f, 1f), p.y, when (view) {
+                    TryOnView.BACK -> p.z?.let { -it }
+                    TryOnView.SIDE -> -(p.x - hipX) * aspect
+                })
             },
         )
     }

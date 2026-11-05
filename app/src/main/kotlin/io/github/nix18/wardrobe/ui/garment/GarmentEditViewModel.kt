@@ -12,6 +12,7 @@ import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.dedupe.DuplicateCheckService
@@ -169,7 +170,8 @@ class GarmentEditViewModel @Inject constructor(
 
     fun makeCover(key: String) = editDraft { d ->
         val image = d.images.firstOrNull { it.key == key } ?: return@editDraft d
-        d.copy(images = listOf(image) + d.images.filterNot { it.key == key })
+        d.copy(images = listOf(image) + d.images.filterNot { it.key == key },
+            tryOn = d.tryOn.copy(detected = d.tryOn.identifiedParts.map { it.copy(imageId = it.imageId ?: d.images.firstOrNull()?.key) }))
     }
 
     // ------------------------------------------------------------------ 字段编辑
@@ -220,6 +222,24 @@ class GarmentEditViewModel @Inject constructor(
         d.copy(tryOn = d.tryOn.toggle(type, auto.ifEmpty { d.tryOn.chosenTypes }))
     }
 
+    private fun editParts(transform: (List<TryOnPart>) -> List<TryOnPart>) = editDraft { draft ->
+        val parts = transform(draft.partsForEditing(_state.value.taxonomy))
+        draft.copy(tryOn = draft.tryOn.copy(type = GarmentType.AUTO, parts = emptyList(), detected = parts, partsEdited = true))
+    }
+
+    fun savePart(part: TryOnPart) = editParts { list ->
+        if (list.any { it.id == part.id }) list.map { if (it.id == part.id) part else it } else list + part
+    }
+
+    fun removePart(id: String) = editParts { list -> list.filterNot { it.id == id } }
+
+    fun movePart(id: String, direction: Int) = editParts { list ->
+        val from = list.indexOfFirst { it.id == id }
+        val neighbors = list.indices.filter { list[it].type.slot == list.getOrNull(from)?.type?.slot }
+        val to = neighbors.getOrNull(neighbors.indexOf(from) + direction)
+        if (from < 0 || to == null) list else list.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     // ------------------------------------------------------------------ AI 识别
@@ -234,7 +254,8 @@ class GarmentEditViewModel @Inject constructor(
             _state.update { it.copy(analysis = AnalysisUiState.Running) }
             try {
                 val analysis = ai.analyzeFile(cover.fileName)
-                applyAnalysis(analysis, overwrite)
+                check(_state.value.draft.images.any { it.key == cover.key }) { "识别来源照片已移除，请重新识别当前照片" }
+                applyAnalysis(analysis, overwrite, cover.key)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AiException) {
@@ -245,11 +266,11 @@ class GarmentEditViewModel @Inject constructor(
         }
     }
 
-    private suspend fun applyAnalysis(analysis: GarmentAnalysis, overwrite: Boolean) {
+    private suspend fun applyAnalysis(analysis: GarmentAnalysis, overwrite: Boolean, sourceImageId: String? = _state.value.draft.images.firstOrNull()?.key) {
         lastAnalysis = analysis
         _state.update {
             it.copy(
-                draft = AnalysisMerger.apply(it.draft, analysis, it.taxonomy, overwrite),
+                draft = AnalysisMerger.apply(it.draft, analysis, it.taxonomy, overwrite, sourceImageId),
                 analysis = AnalysisUiState.Done(analysis.model),
                 dirty = true,
             )

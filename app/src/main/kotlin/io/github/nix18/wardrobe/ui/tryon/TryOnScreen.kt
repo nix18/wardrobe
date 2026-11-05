@@ -68,6 +68,7 @@ import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
@@ -158,6 +159,7 @@ fun TryOnScreen(
             onSelectModel = viewModel::selectModel,
             onSlot = viewModel::selectSlot,
             onToggle = viewModel::toggle,
+            onMoveLayer = viewModel::moveLayer,
             onTakeOff = viewModel::takeOff,
             onTakeOffAll = viewModel::takeOffAll,
             onSelectPose = viewModel::selectPose,
@@ -189,6 +191,7 @@ internal class TryOnActions(
     val onSelectModel: (String) -> Unit = {},
     val onSlot: (TryOnSlot) -> Unit = {},
     val onToggle: (WearableGarment) -> Unit = {},
+    val onMoveLayer: (WearableGarment, Int) -> Unit = { _, _ -> },
     val onTakeOff: (TryOnSlot) -> Unit = {},
     val onTakeOffAll: () -> Unit = {},
     val onSelectPose: (String?) -> Unit = {},
@@ -294,6 +297,7 @@ internal fun TryOnContent(
                         state = state,
                         onSlot = actions.onSlot,
                         onToggle = actions.onToggle,
+                        onMoveLayer = actions.onMoveLayer,
                         onTakeOff = actions.onTakeOff,
                         onOpenWardrobe = actions.onOpenWardrobe,
                     )
@@ -476,6 +480,7 @@ private fun GarmentPicker(
     state: TryOnUiState,
     onSlot: (TryOnSlot) -> Unit,
     onToggle: (WearableGarment) -> Unit,
+    onMoveLayer: (WearableGarment, Int) -> Unit,
     onTakeOff: (TryOnSlot) -> Unit,
     onOpenWardrobe: () -> Unit,
 ) {
@@ -538,6 +543,17 @@ private fun GarmentPicker(
             )
         }
     }
+    if (selected.size > 1) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("已选${state.slot.label} · 由内到外", style = MaterialTheme.typography.labelMedium)
+        selected.forEachIndexed { i, id ->
+            val item = items.firstOrNull { it.id == id } ?: return@forEachIndexed
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 1}. ${item.name}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = { onMoveLayer(item, -1) }, enabled = i > 0, modifier = Modifier.size(40.dp)) { AppIcon(R.drawable.ic_arrow_upward, "${item.name}向内层移动", size = 18.dp) }
+                IconButton(onClick = { onMoveLayer(item, 1) }, enabled = i < selected.lastIndex, modifier = Modifier.size(40.dp)) { AppIcon(R.drawable.ic_arrow_downward, "${item.name}向外层移动", size = 18.dp) }
+            }
+        }
+    }
     Text(
         stringResource(R.string.tryon_layer_hint),
         style = MaterialTheme.typography.bodySmall,
@@ -577,9 +593,10 @@ private fun GarmentTile(garment: WearableGarment, layer: Int, showLayer: Boolean
     val selected = layer > 0
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(TileSize)) {
         Box {
-            LocalImage(
-                relativePath = garment.thumbName,
-                contentDescription = garment.name,
+            GarmentPartImage(
+                path = garment.thumbName,
+                bbox = garment.bbox,
+                name = garment.name,
                 modifier = Modifier
                     .size(TileSize)
                     .clip(MaterialTheme.shapes.medium)
@@ -611,7 +628,7 @@ private fun GarmentTile(garment: WearableGarment, layer: Int, showLayer: Boolean
         Text(
             garment.name,
             style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )

@@ -66,6 +66,7 @@ class SearchService @Inject constructor(
                     createdAt = g.createdAt,
                     updatedAt = g.updatedAt,
                     coverAspect = aspectOf(cover?.width, cover?.height),
+                    parts = g.tryOn.identifiedParts,
                 ),
                 score = hit.score,
                 matchedTerms = hit.matchedTerms,

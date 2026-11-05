@@ -60,7 +60,7 @@ class GarmentAiService(
             system = TemplateRenderer.render(template.system, vars),
             messages = listOf(
                 ChatMessage.user(
-                    ContentPart.Text(TemplateRenderer.render(template.user, vars)),
+                    ContentPart.Text(TemplateRenderer.render(template.user, vars) + "\n\n" + PARTS_CONTRACT),
                     ContentPart.Image(image.bytes, image.mimeType),
                 ),
             ),
@@ -159,6 +159,12 @@ class GarmentAiService(
     }
 
     companion object {
+        /** 数据契约也附在自定义旧模板后，避免“同类仅一件”继续丢失叠穿。 */
+        private const val PARTS_CONTRACT = """Final parts contract (takes precedence over any earlier one-per-type rule):
+For a full-body outfit photo, list EVERY independently wearable visible item in parts, including layered tops, outerwear, skirts/underskirts when visibly separate, socks/leg warmers, shoes and bags. Several entries may share garment_type. One pair of socks/shoes is one item. A decorative trim or sewn-on panel is part of its garment, not another garment.
+Each entry needs garment_type, a distinct Simplified Chinese name, bbox and description. Order overlapping garments from inner to outer. Describe actual visible colour blocks, fastening/opening, collars/cuffs, lengths, skirt tier count and contrasting hem, sock/boot heights, and asymmetric placement in the source image. Do not turn partial visibility into a plain generic garment or invent hidden construction. If only one product is presented and other items are incidental styling, list only the product.
+"""
+
         /**
          * 识图结果中的风格：对应到用户的风格，并与模型自己在 tags.style 中的判断保持一致。
          * 模型有时会从用户列表里硬凑一个（例如前卫设计的衣服被选成“复古”），与 tags.style 不符的选择会被去掉；

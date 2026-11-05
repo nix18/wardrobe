@@ -95,7 +95,7 @@ object PosePresets {
  * [PoseGuide.description] 仍是用户写的说明（编辑页显示、修改的就是它）
  */
 fun PoseTemplate.toGuide(): PoseGuide {
-    val rebuilt = PoseDepth.rebuild(skeleton)
+    val rebuilt = if (sourceImage == null) PoseDepth.rebuild(skeleton) else skeleton
     val own = description.trim()
     val auto = if (sourceImage == null && own.isEmpty()) PoseDescriber.describePhoto(skeleton) else null
     val zh = listOfNotNull(own.ifEmpty { null }, auto?.zh).joinToString("；")

@@ -17,6 +17,7 @@ import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
 import io.github.nix18.wardrobe.core.model.TryOnSpec
+import io.github.nix18.wardrobe.core.model.WornGarment
 
 /*
  * 数据库实体。约定：
@@ -105,6 +106,7 @@ data class GarmentSummaryRow(
     /** 封面图原图尺寸（瀑布流占位用） */
     val coverWidth: Int? = null,
     val coverHeight: Int? = null,
+    val tryOn: TryOnSpec = TryOnSpec(),
 )
 
 /** 识图任务列表的一行 */
@@ -179,6 +181,7 @@ data class OutfitEntity(
     val backgroundId: String? = null,
     /** 只穿了照片中某几类的衣物：衣物 id → 试穿类别（数据库版本 8 加入） */
     val garmentParts: Map<String, List<GarmentType>>,
+    @ColumnInfo(defaultValue = "'[]'") val garmentSelection: List<WornGarment> = emptyList(),
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,

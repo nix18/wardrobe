@@ -166,6 +166,46 @@ class ScreenshotTest {
     @After
     fun resetImageLoader() = SingletonImageLoader.reset()
 
+    private fun layeredGarment(): Garment = sampleGarment().copy(
+        name = "蓝衬衫与白T叠穿",
+        images = listOf(GarmentImage("look", "g", "thumbs/look1.jpg", "thumbs/look1.jpg", 750, 1000, createdAt = 0, updatedAt = 0)),
+        tryOn = TryOnSpec(detected = listOf(
+            TryOnPart(GarmentType.TOP, io.github.nix18.wardrobe.core.model.NormalizedRect(0.3f, 0.1f, 0.7f, 0.5f), "白色圆领短袖T恤", id = "inner", description = "白色圆领，衬衫敞开露出内搭"),
+            TryOnPart(GarmentType.TOP, io.github.nix18.wardrobe.core.model.NormalizedRect(0.18f, 0.08f, 0.8f, 0.58f), "浅蓝色敞开长袖衬衫", id = "outer", description = "敞开穿着，长袖卷至手肘下方"),
+            TryOnPart(GarmentType.PANTS, io.github.nix18.wardrobe.core.model.NormalizedRect(0.2f, 0.4f, 0.8f, 0.66f), "深蓝色直筒牛仔裤", id = "skirt"),
+            TryOnPart(GarmentType.SHOES, io.github.nix18.wardrobe.core.model.NormalizedRect(0.25f, 0.82f, 0.75f, 0.99f), "黑白帆布鞋", id = "shoes"),
+        )),
+    )
+
+    @Test fun layeredPartsLight() = shoot("layered-parts-light", ThemeMode.LIGHT) { LayeredEditor() }
+    @Test fun layeredPartsDark() = shoot("layered-parts-dark", ThemeMode.DARK) { LayeredEditor() }
+    @Composable private fun LayeredEditor() {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
+            SubPageTopBar("编辑穿搭", onBack = {}, actions = { TextButton(onClick = {}) { Text("保存") } })
+            io.github.nix18.wardrobe.ui.garment.GarmentPartsEditor(layeredGarment().tryOn.identifiedParts,
+                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("p", "thumbs/look1.jpg", 0.75f, "照片 1")), {}, {}, { _, _ -> })
+        }
+    }
+    @Test fun layeredPartsDetail() = shoot("layered-parts-detail", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("蓝衬衫与白T叠穿", style = MaterialTheme.typography.titleLarge)
+            io.github.nix18.wardrobe.ui.garment.GarmentPartsOverview(layeredGarment(), {})
+        }
+    }
+    @Test fun layeredPartsCard() = shoot("layered-parts-card", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+            io.github.nix18.wardrobe.ui.components.GarmentCard(sampleSummaries().first().copy(name = "蓝衬衫与白T叠穿", thumbName = "thumbs/look1.jpg", parts = layeredGarment().tryOn.identifiedParts), "衣柜A", {}, Modifier.width(180.dp))
+        }
+    }
+    @Test fun layeredCropEditor() = shoot("layered-crop-editor", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().padding(20.dp)) {
+            Text("取图范围", style = MaterialTheme.typography.titleLarge)
+            Text("拖动边角调整，叠穿范围可重叠。", modifier = Modifier.padding(vertical = 12.dp))
+            io.github.nix18.wardrobe.ui.garment.PartCropEditor(
+                io.github.nix18.wardrobe.ui.garment.PartImageSource("p", "thumbs/look1.jpg", 0.75f, "照片 1"),
+                io.github.nix18.wardrobe.core.model.NormalizedRect(0.16f, 0.12f, 0.78f, 0.62f), {})
+        }
+    }
     @Test
     fun backgroundsLight() = shoot("backgrounds-light", ThemeMode.LIGHT) { BackgroundPicker() }
     @Test
