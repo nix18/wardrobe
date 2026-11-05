@@ -167,6 +167,25 @@ class ScreenshotTest {
     fun resetImageLoader() = SingletonImageLoader.reset()
 
     @Test
+    fun photoPosePreview() = shoot("photo-pose-preview", ThemeMode.LIGHT) {
+        io.github.nix18.wardrobe.ui.tryon.PosePreviewDialog(
+            pose = PosePresets.all.first().copy(id = "photo", name = "照片动作", description = "", isPreset = false,
+                sourceImage = "thumbs/look1.jpg"), selected = true,
+            onUse = {}, onSave = { _, _ -> }, onMirror = {}, onDelete = {}, onDismiss = {},
+        )
+    }
+
+    @Test
+    fun photoPoseCreate() = shoot("photo-pose-create", ThemeMode.LIGHT) {
+        val photo = BitmapFactory.decodeFile(File(context.filesDir, "thumbs/look1.jpg").path)
+        io.github.nix18.wardrobe.ui.tryon.PoseCreateDialog(
+            creation = io.github.nix18.wardrobe.ui.tryon.PoseCreation.Ready(photo, PosePresets.all.first().skeleton,
+                PosePresets.all.first().skeleton, name = "照片动作"),
+            onEdit = { _, _ -> }, onMirror = {}, onSave = {}, onDismiss = {},
+        )
+    }
+
+    @Test
     fun wardrobeLight() = shoot("wardrobe-light", ThemeMode.LIGHT) { WardrobeHome() }
 
     /** “AI生成”标识：详情页的 3:4 预览里图片左右留边，标识应贴在图片右下角；下方为铺满裁切的缩略图（浅色、深色背景） */

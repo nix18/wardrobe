@@ -107,6 +107,11 @@ class RoomSyncSource @Inject constructor(
             if (incoming.id in legacyBodies) incoming.fromLegacyDevice(bodyDao.get(incoming.id)?.toDomain()) else incoming
         }
         val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer())
+        val legacyPoses = byType[TYPE_POSE].orEmpty()
+            .filter { (it.payload as? JsonObject)?.containsKey("sourceImage") == false }.mapTo(HashSet()) { it.id }
+        val poses = byType[TYPE_POSE].decodeAll(PoseTemplate.serializer()).map { incoming ->
+            if (incoming.id in legacyPoses) incoming.fromLegacyDevice(poseDao.get(incoming.id)?.toDomain()) else incoming
+        }
         val garments = byType[TYPE_GARMENT].decodeAll(GarmentSyncSerializer)
 
         // 模特、搭配被其他设备修改或删除后，本地不再引用的图片文件
@@ -118,7 +123,12 @@ class RoomSyncSource @Inject constructor(
             local.imageFiles - if (incoming.deletedAt == null) incoming.imageFiles.toSet() else emptySet()
         }
 
+        val stalePoseFiles = poses.mapNotNull { incoming ->
+            val local = poseDao.get(incoming.id)?.sourceImage
+            local?.takeIf { incoming.deletedAt != null || incoming.sourceImage != it }
+        }
         db.withTransaction {
+            if (poses.isNotEmpty()) poseDao.upsertAll(poses.map { it.toEntity() })
             if (taxonomyItems.isNotEmpty()) taxonomyDao.upsertAll(taxonomyItems.map { it.toEntity() })
             if (bodies.isNotEmpty()) bodyDao.upsertAll(bodies.map { it.toEntity() })
             if (outfits.isNotEmpty()) outfitDao.upsertAll(outfits.map { it.toEntity() })
@@ -137,8 +147,7 @@ class RoomSyncSource @Inject constructor(
         imageStore.delete(images.filter { it.deletedAt != null }.flatMap { listOf(it.fileName, it.thumbName) })
         imageStore.deleteWithThumbs(staleFiles)
 
-        val poses = byType[TYPE_POSE].decodeAll(PoseTemplate.serializer())
-        if (poses.isNotEmpty()) poseDao.upsertAll(poses.map { it.toEntity() })
+        imageStore.deleteWithThumbs(stalePoseFiles)
         applyProviders(byType[TYPE_PROVIDER].orEmpty())
         applyPrompts(byType[TYPE_PROMPT].orEmpty())
         settings.applySyncedSettings(
@@ -253,6 +262,7 @@ class RoomSyncSource @Inject constructor(
                 TYPE_IMAGE -> listOf("fileName")
                 TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage", "headImage")
                 TYPE_OUTFIT -> listOf("frontImage", "sideImage", "backImage")
+                TYPE_POSE -> listOf("sourceImage")
                 else -> emptyList()
             }
             val payload = record.payload as? JsonObject ?: return@flatMap emptyList()
@@ -272,7 +282,8 @@ class RoomSyncSource @Inject constructor(
             .forEach { imageStore.ensureThumbnail(it.fileName, it.thumbName) }
         val generated = bodyDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles } +
             outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
-        generated.forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }
+        val posePhotos = poseDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.sourceImage }
+        (generated + posePhotos).forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }
     }
 
     private fun blobPath(name: String): String {

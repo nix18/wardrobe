@@ -44,6 +44,8 @@ class TryOnAiService(
         val description: String,
         val descriptionEn: String = "",
         val skeletonView: TryOnView = TryOnView.FRONT,
+        /** 照片动作优先使用原图，占用同一个动作参考图名额。 */
+        val photo: ImagePayload? = null,
     ) {
         fun text(english: Boolean): String = if (english) descriptionEn.ifBlank { description } else description
     }
@@ -74,9 +76,9 @@ class TryOnAiService(
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
         val english = ImagePrompts.isEnglish(config.effectiveFamily)
         // 没有骨骼图也没有文字说明的动作没有意义，按默认处理
-        val effectivePose = pose?.takeIf { it.skeleton != null || it.text(english).isNotBlank() }
-        val skeleton = effectivePose?.skeleton
-        val total = 1 + (if (skeleton != null) 1 else 0) + garments.size + (if (identity != null) 1 else 0)
+        val effectivePose = pose?.takeIf { it.photo != null || it.skeleton != null || it.text(english).isNotBlank() }
+        val poseImage = effectivePose?.photo ?: effectivePose?.skeleton
+        val total = 1 + (if (poseImage != null) 1 else 0) + garments.size + (if (identity != null) 1 else 0)
         val limit = maxInputImages(config)
         if (total > limit) {
             throw AiException(AiException.Kind.UNSUPPORTED, "参考图共 $total 张，超过“${config.model}”支持的 $limit 张")
@@ -87,13 +89,13 @@ class TryOnAiService(
             garments = garments.map { ImagePrompts.GarmentImage(it.items) },
             note = note,
             english = english,
-            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = it.skeletonView.takeIf { skeleton != null }, description = it.text(english)) },
+            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = it.skeletonView.takeIf { poseImage != null }, description = it.text(english), photo = it.photo != null) },
             look = look.look,
             gender = look.gender,
             lookChanged = look.changed,
             identity = identity?.kind,
         )
-        val images = listOf(base) + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(identity?.image)
+        val images = listOf(base) + listOfNotNull(poseImage) + garments.map { it.image } + listOfNotNull(identity?.image)
         logger.log("AI 试穿（${view.label}${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")
         // 旧模板没有 {{pose_rule}} 时，只有选择了动作才追加（未选动作的要求就是保持原姿势，旧模板本身已经写了）
         val text = prompt(config, AiTask.TRY_ON, vars, skipAppend = if (effectivePose == null) setOf(ImagePrompts.POSE_RULE) else emptySet())
@@ -120,9 +122,9 @@ class TryOnAiService(
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "请至少选择一件衣物")
         require(bases.size == if (together == ImagePrompts.Together.GRID) 1 else views.size) { "底图数量与生成方式不符" }
         val english = ImagePrompts.isEnglish(config.effectiveFamily)
-        val effectivePose = pose?.takeIf { it.skeleton != null || it.text(english).isNotBlank() }
-        val skeleton = effectivePose?.skeleton
-        val total = bases.size + (if (skeleton != null) 1 else 0) + garments.size + (if (identity != null) 1 else 0)
+        val effectivePose = pose?.takeIf { it.photo != null || it.skeleton != null || it.text(english).isNotBlank() }
+        val poseImage = effectivePose?.photo ?: effectivePose?.skeleton
+        val total = bases.size + (if (poseImage != null) 1 else 0) + garments.size + (if (identity != null) 1 else 0)
         val limit = maxTogetherInputs(config, together, views.size)
         if (total > limit) {
             throw AiException(AiException.Kind.UNSUPPORTED, "参考图共 $total 张，超过“${config.model}”一起生成时支持的 $limit 张")
@@ -133,13 +135,13 @@ class TryOnAiService(
             garments = garments.map { ImagePrompts.GarmentImage(it.items) },
             note = note,
             english = english,
-            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = TryOnView.FRONT.takeIf { skeleton != null }, description = it.text(english)) },
+            pose = effectivePose?.let { ImagePrompts.PoseHint(imageView = TryOnView.FRONT.takeIf { poseImage != null }, description = it.text(english), photo = it.photo != null) },
             look = look.look,
             gender = look.gender,
             lookChanged = look.changed,
             identity = identity?.kind,
         )
-        val images = bases + listOfNotNull(skeleton) + garments.map { it.image } + listOfNotNull(identity?.image)
+        val images = bases + listOfNotNull(poseImage) + garments.map { it.image } + listOfNotNull(identity?.image)
         val how = if (together == ImagePrompts.Together.GRID) "并排画在一张图里" else "组图"
         logger.log("AI 试穿（${views.joinToString("、") { it.label }}一起生成，$how${if (effectivePose != null) "，指定动作" else ""}）→ ${config.name} / ${config.model}")
         val text = prompt(config, AiTask.TRY_ON, vars, skipAppend = if (effectivePose == null) setOf(ImagePrompts.POSE_RULE) else emptySet())

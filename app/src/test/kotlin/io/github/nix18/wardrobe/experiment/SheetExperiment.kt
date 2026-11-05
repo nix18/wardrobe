@@ -7,6 +7,8 @@ import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.ai.prompt.PromptResolver
 import io.github.nix18.wardrobe.core.domain.ModelPresets
 import io.github.nix18.wardrobe.core.domain.ModelSheet
+import io.github.nix18.wardrobe.core.domain.PoseFitter
+import kotlinx.serialization.json.*
 import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
@@ -153,7 +155,7 @@ class SheetExperiment {
         // WARDROBE_POSE_PHOTO=old|new：把内置动作当作照片识别的结果（深度改成 ML Kit 那样：幅度偏大、带噪声、脸部没有深度，没有文字说明），
         // old 按 v1.0.13 之前直接投影，new 按现在的 toGuide（重建深度、补上按骨骼写出的说明）
         val preset = PosePresets.get(System.getenv("WARDROBE_POSE"))
-        val guide = when (val photo = System.getenv("WARDROBE_POSE_PHOTO")) {
+        val presetGuide = when (val photo = System.getenv("WARDROBE_POSE_PHOTO")) {
             null -> preset
             else -> preset?.let { p ->
                 val face = setOf(PoseJoint.NOSE, PoseJoint.RIGHT_EYE, PoseJoint.LEFT_EYE, PoseJoint.RIGHT_EAR, PoseJoint.LEFT_EAR)
@@ -164,14 +166,34 @@ class SheetExperiment {
                 if (photo == "old") PoseGuide(template.id, template.name, "", "", raw, isPreset = false) else template.toGuide()
             }
         }
+        // Replay actual ML Kit output without requiring a device for each generation.
+        val detected = System.getenv("WARDROBE_POSE_LANDMARKS")?.let { path ->
+            val json = Json.parseToJsonElement(File(path).readText()).jsonObject
+            val landmarks = json.getValue("landmarks").jsonArray.map { item ->
+                if (item == JsonNull) null else item.jsonObject.let {
+                    PoseFitter.Landmark(it.getValue("x").jsonPrimitive.float, it.getValue("y").jsonPrimitive.float,
+                        it.getValue("confidence").jsonPrimitive.float, it["z"]?.jsonPrimitive?.floatOrNull)
+                }
+            }
+            val skeleton = requireNotNull(PoseFitter.fromBlazePose(landmarks))
+            val baseline = System.getenv("WARDROBE_POSE_BASELINE") == "1"
+            val source = System.getenv("WARDROBE_POSE_SOURCE").takeUnless { baseline }
+            val g = PoseTemplate("real-photo", "真实照片动作", "", skeleton, 0, 0, sourceImage = source).toGuide()
+            if (baseline) g.copy(promptText = json.getValue("description").jsonPrimitive.content,
+                promptTextEn = json.getValue("descriptionEn").jsonPrimitive.content) else g
+        }
+        val guide = detected ?: presetGuide
+        val sourcePhoto = guide?.sourceImage?.let { payload(toImage(ImageIO.read(File(it)))) }
+        sourcePhoto?.let { File(out, "input_pose_photo.jpg").writeBytes(it.bytes) }
         guide?.let { note("动作说明：${it.promptText}｜${it.promptTextEn}") }
         val projections = guide?.let { g ->
             TryOnView.entries.mapNotNull { v -> PoseViews.project(g.skeleton, v)?.let { v to (it to PoseViews.farJoints(v)) } }.toMap()
         }.orEmpty()
         val skeletons = projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) }
+        skeletons.forEach { (view, image) -> File(out, "input_skeleton_${view.name.lowercase()}.png").writeBytes(image.bytes) }
         fun poseFor(view: TryOnView) = guide?.let { g ->
             val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
-            TryOnAiService.PoseInput(skeletons[skeletonView], g.promptText, g.promptTextEn, skeletonView)
+            TryOnAiService.PoseInput(skeletons[skeletonView], g.promptText, g.promptTextEn, skeletonView, photo = sourcePhoto)
         }
         val together = System.getenv("WARDROBE_TOGETHER") == "1" && views.size > 1
         coroutineScope {
@@ -186,7 +208,7 @@ class SheetExperiment {
                                 val pose = guide?.let { g ->
                                     val sheetSkeleton = if (views.all { it in projections }) PoseRenderer.renderSheetForAi(views.map { projections.getValue(it) }) else null
                                     sheetSkeleton?.let { File(out, "input_skeleton.png").writeBytes(it.bytes) }
-                                    TryOnAiService.PoseInput(sheetSkeleton, g.promptText, g.promptTextEn)
+                                    TryOnAiService.PoseInput(sheetSkeleton, g.promptText, g.promptTextEn, photo = sourcePhoto)
                                 }
                                 service.tryOnTogether(
                                     config, ImagePrompts.Together.GRID, views, listOf(payload(sheet, maxSide = 4096)), refs,

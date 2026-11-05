@@ -113,7 +113,7 @@ object ImagePrompts {
      * 试穿动作。[imageView] 非空时动作骨骼图紧跟在图1之后发送，值为骨骼所画的视角
      * （正面骨骼，或由带深度的骨骼推算出的侧面/背面骨骼）；参考图数量不够时只用文字说明 [description]。
      */
-    class PoseHint(val imageView: TryOnView?, val description: String) {
+    class PoseHint(val imageView: TryOnView?, val description: String, val photo: Boolean = false) {
         val hasImage: Boolean get() = imageView != null
     }
 
@@ -151,7 +151,7 @@ object ImagePrompts {
         val lines = mutableListOf(imageLine(1, baseRole(view, baseView, english, posed = pose != null), english))
         var index = 2
         val poseIndex = if (pose?.imageView != null) index++ else null
-        if (poseIndex != null) lines += imageLine(poseIndex, skeletonRole(pose!!.imageView!!, english), english)
+        if (poseIndex != null) lines += imageLine(poseIndex, if (pose!!.photo) photoPoseRole(english) else skeletonRole(pose.imageView!!, english), english)
         index = garmentLines(lines, garments, index, english)
         if (identity != null) lines += imageLine(index, identityRole(identity, english), english)
         return mapOf(
@@ -189,7 +189,7 @@ object ImagePrompts {
             Together.SET -> views.forEachIndexed { i, view -> lines += imageLine(index++, setBaseRole(view, i + 1, english, posed), english) }
         }
         val poseIndex = if (pose?.imageView != null) index++ else null
-        if (poseIndex != null) lines += imageLine(poseIndex, skeletonSheetRole(views, english), english)
+        if (poseIndex != null) lines += imageLine(poseIndex, if (pose!!.photo) photoPoseRole(english) else skeletonSheetRole(views, english), english)
         index = garmentLines(lines, garments, index, english)
         if (identity != null) lines += imageLine(index, identityRole(identity, english), english)
         val viewRules = views.mapIndexed { i, view ->
@@ -379,6 +379,9 @@ object ImagePrompts {
         if (pose == null) {
             return if (english) "In every view keep the pose of that view's model base image and only change the clothes." else "每个视角的姿势与对应的模特底图保持一致，只更换衣物。"
         }
+        if (pose.photo && poseIndex != null) {
+            return views.joinToString(if (english) " " else "") { photoPoseRule(it, pose, poseIndex, english) }
+        }
         val description = pose.description.trim()
         val sides = views.map { sideRule(it, hasSkeleton = poseIndex != null, english = english) }.filter { it.isNotEmpty() }.joinToString(if (english) " " else "")
         val perView = views.mapIndexed { i, view ->
@@ -469,6 +472,7 @@ object ImagePrompts {
     /** 动作要求；未选择动作时保持模特底图的姿势、只更换衣物 */
     fun poseRule(view: TryOnView, pose: PoseHint?, poseIndex: Int?, english: Boolean): String {
         if (pose == null) return if (english) "Keep the pose of Image 1 and only change the clothes." else "姿势与图1保持一致，只更换衣物。"
+        if (pose.photo && poseIndex != null) return photoPoseRule(view, pose, poseIndex, english)
         val description = poseTextForView(pose.description.trim(), view, english)
         val skeletonView = pose.imageView
         // 图像模型很容易把动作左右做反：说明里明确左右以画面位置还是以人物自身为准
@@ -501,6 +505,37 @@ object ImagePrompts {
             }
         }
         return rule + (if (english && sides.isNotEmpty()) " " else "") + sides + descNote
+    }
+
+    private fun photoPoseRole(english: Boolean): String = if (english) {
+        "pose source photo. Use ONLY the body pose, hand gestures and perspective relationships. " +
+            "This is NOT the model identity, clothing or background reference; those come from the model and garment images."
+    } else {
+        "动作来源照片：只参考身体姿势、手指动作和透视关系；长相、发型、衣物和背景仍取模特底图与衣物参考图。"
+    }
+
+    private fun photoPoseRule(view: TryOnView, pose: PoseHint, index: Int, english: Boolean): String {
+        val note = poseTextForView(pose.description.trim(), view, english)
+        return if (english) {
+            "Pose for the ${viewName(view, true)} view: reproduce the pose in Image $index, " +
+                "viewing that SAME body configuration from the requested angle. The source photo is the authority for pose; " +
+                "preserve the torso lean, bend and relative height of EACH knee, leg separation, arm bends, wrist positions and finger gestures. " +
+                "Preserve asymmetry and foreshortening; do not turn a lunge, raised knee or crouch into a symmetric seated or standing pose. " +
+                "Extend only body parts outside the source frame naturally; do not invent a chair or other support absent from the source. " +
+                "Keep the same anatomical hand and leg doing each movement across views, without mirroring. " +
+                "Use the model base for identity, hair, body proportions and background, and the garment references for clothing. " +
+                "Ignore the source person's identity, hair, outfit and scene. " +
+                (if (view == TryOnView.FRONT) "Preserve the source pose's visible perspective and limb directions. " else "") +
+                (if (note.isNotEmpty()) "User pose note: $note." else "")
+        } else {
+            "${view.label}动作：按图${index}的动作原图，从当前要求的角度呈现同一个身体姿势。原图是动作依据：" +
+                "保持躯干倾斜、每条腿各自的屈膝程度与膝盖高低、双腿间距、手肘角度、手腕位置和手指动作。" +
+                "保留不对称姿态与透视缩短，不要把弓步、抬膝或蹲姿改成对称坐姿或站姿。" +
+                "仅自然补全原图画外的肢体，不凭空添加椅子或支撑物；各视角必须是同一只手、同一条腿做动作，不要镜像。" +
+                "长相、发型、身材和背景取模特底图，衣服取衣物参考图，不采用动作照片中人物的外貌、穿搭或场景。" +
+                (if (view == TryOnView.FRONT) "保持原动作可见的透视关系和肢体朝向。" else "") +
+                (if (note.isNotEmpty()) "用户动作说明：$note。" else "")
+        }
     }
 
     /** 各视角的左右说明 */

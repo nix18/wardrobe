@@ -107,6 +107,24 @@ class ImageStore @Inject constructor(
         decode(ImageSource.FromUri(uri), maxSide)
     }
 
+    /** 保存动作原图，复制后保存，保留创建弹窗仍在使用的 Bitmap。 */
+    suspend fun savePosePhoto(photo: Bitmap): StoredImage = withContext(Dispatchers.IO) {
+        saveBitmap(photo.copy(Bitmap.Config.ARGB_8888, false))
+    }
+
+    /** 动作照片只做缩放和用户选择的镜像，不重建姿态或补齐画外关节。 */
+    suspend fun readPoseForAi(fileName: String, mirrored: Boolean): ImagePayload = withContext(Dispatchers.IO) {
+        val photo = decode(ImageSource.FromFile(file(fileName)), 1280)
+        val bitmap = if (mirrored) Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height,
+            Matrix().apply { setScale(-1f, 1f) }, true) else photo
+        try {
+            ImagePayload(compress(bitmap, REFERENCE_QUALITY), "image/jpeg", bitmap.width, bitmap.height)
+        } finally {
+            if (bitmap !== photo) bitmap.recycle()
+            photo.recycle()
+        }
+    }
+
     /** 导入原始字节（同步下载、备份恢复时使用） */
     suspend fun importBytes(bytes: ByteArray): StoredImage = withContext(Dispatchers.IO) {
         saveBitmap(decode(ImageSource.FromBytes(bytes), MAX_SIDE))

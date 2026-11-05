@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
@@ -189,6 +190,8 @@ data class PoseTemplateEntity(
     val name: String,
     val description: String,
     val skeleton: String,
+    val sourceImage: String? = null,
+    @ColumnInfo(defaultValue = "0") val sourceMirrored: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,

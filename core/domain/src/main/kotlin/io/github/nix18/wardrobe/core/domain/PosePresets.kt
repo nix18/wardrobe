@@ -91,18 +91,18 @@ object PosePresets {
 /**
  * 用户模板（照片生成的动作）作为试穿动作使用：
  * - 骨骼的深度按骨头长度重建（[PoseDepth]），侧面、背面骨骼才与正面对得上；
- * - 发给图像模型的说明在用户写的说明之外，补上按骨骼写出的说明（[PoseDescriber]），作为各视角共同的依据。
+ * - 有来源照片时直接参考照片；旧模板无用户说明时，只描述可见二维位置，不猜测动作类别。
  * [PoseGuide.description] 仍是用户写的说明（编辑页显示、修改的就是它）
  */
 fun PoseTemplate.toGuide(): PoseGuide {
     val rebuilt = PoseDepth.rebuild(skeleton)
-    val auto = PoseDescriber.describe(rebuilt)
     val own = description.trim()
+    val auto = if (sourceImage == null && own.isEmpty()) PoseDescriber.describePhoto(skeleton) else null
     val zh = listOfNotNull(own.ifEmpty { null }, auto?.zh).joinToString("；")
     val en = when {
         auto == null -> ""
         own.isEmpty() -> auto.en
         else -> "${auto.en} (the user's note: $own)"
     }
-    return PoseGuide(id, name, description, descriptionEn = "", skeleton = rebuilt, isPreset = false, promptText = zh, promptTextEn = en)
+    return PoseGuide(id, name, description, descriptionEn = "", skeleton = rebuilt, isPreset = false, promptText = zh, promptTextEn = en, sourceImage = sourceImage, sourceMirrored = sourceMirrored)
 }

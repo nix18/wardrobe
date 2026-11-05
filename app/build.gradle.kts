@@ -47,6 +47,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = gitCommitCount
         versionName = appVersion
+        testInstrumentationRunner = "io.github.nix18.wardrobe.pose.PoseProbe"
     }
 
     signingConfigs {

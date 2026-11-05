@@ -62,6 +62,7 @@ sealed interface PoseCreation {
         val name: String = "",
         val description: String = "",
         val saving: Boolean = false,
+        val mirrored: Boolean = false,
     ) : PoseCreation
 
     data class Failed(val message: String) : PoseCreation
@@ -290,7 +291,7 @@ class TryOnViewModel @Inject constructor(
     /** 左右翻转识别出的动作（照片骨骼一起翻转，保持与照片对应关系一目了然） */
     fun mirrorPoseDraft() = _state.update { s ->
         val ready = s.poseCreation as? PoseCreation.Ready ?: return@update s
-        s.copy(poseCreation = ready.copy(skeleton = ready.skeleton.mirrored()))
+        s.copy(poseCreation = ready.copy(skeleton = ready.skeleton.mirrored(), mirrored = !ready.mirrored))
     }
 
     fun mirrorPose(id: String) {
@@ -302,7 +303,14 @@ class TryOnViewModel @Inject constructor(
         if (ready.saving) return
         _state.update { it.copy(poseCreation = ready.copy(saving = true)) }
         viewModelScope.launch {
-            val template = poseRepository.create(ready.name, ready.description, ready.skeleton)
+            val template = try {
+                poseRepository.create(ready.name, ready.description, ready.skeleton, ready.photo, ready.mirrored)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(poseCreation = PoseCreation.Failed(e.message ?: "动作保存失败，请重试")) }
+                return@launch
+            }
             _state.update { it.copy(poseCreation = null, poseId = template.id) }
             _messages.trySend(R.string.pose_saved)
         }
