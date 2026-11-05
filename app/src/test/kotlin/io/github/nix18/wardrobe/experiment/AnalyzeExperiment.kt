@@ -59,6 +59,7 @@ class AnalyzeExperiment {
                 }
             }.awaitAll()
         }
+        check(results.all { it.second.isSuccess }) { "真实识别请求失败，详见输出" }
         results.forEach { (file, result) ->
             result.onSuccess { a ->
                 println("$file：${a.name}｜类别 ${a.categories}｜试穿类别 ${a.garmentType}｜各件衣物 " +

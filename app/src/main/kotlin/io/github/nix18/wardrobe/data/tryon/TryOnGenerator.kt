@@ -2,6 +2,9 @@ package io.github.nix18.wardrobe.data.tryon
 
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.ImagePayload
+import io.github.nix18.wardrobe.data.background.BackgroundRepository
+import io.github.nix18.wardrobe.data.background.BackgroundRenderer
+import io.github.nix18.wardrobe.core.ai.image.ReferenceBudget
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.domain.ModelSheet
@@ -65,6 +68,7 @@ data class TryOnJob(
     override val error: String? = null,
     /** 选择的动作（内置动作或用户模板 id）；null 为默认姿势 */
     val poseId: String? = null,
+    val backgroundId: String? = null,
     /** 列表中显示的名称（所选衣物） */
     val title: String = "",
     /** 这次试穿对模特外观（妆容、表情等）的临时调整；重试时沿用 */
@@ -84,14 +88,14 @@ data class TryOnJob(
  *
  * 各视角都从模特形象出发、互不依赖，每张试穿图只比模特形象多一代生成（不由正面结果转出侧面、背面，也不在生成后重画脸）。
  * 选了不止一个视角时，按服务的能力选择生成方式：
- * - 支持组图的服务（Seedream 4.0 / 4.5 / 5.0-lite）：一次请求返回一组图，各视角穿法、动作天然一致，每张都是完整分辨率；
+ * - 支持组图的服务（Seedream 4.0 / 4.5 / 5.0-lite）：一次请求返回一组图，各视角共享参考与约束，有利于保持一致，每张都是完整分辨率；
  * - 用户打开了“一张图同时生成”：各视角的底图并排拼成一张交给模型，画出同样排版的多视角试穿图后在本机切开，
  *   只调用一次，但画布按视角平分，每个视角的清晰度降低；切不开时这几个视角记为失败；
  * - 其他情况每个视角调用一次、并行生成。参考图没交代的穿法（内搭、外套敞开还是扣上、上衣下摆）在每个视角的提示词里写成一样的。
  * 一起生成要求每个视角都有自己的模特图，且试穿提示词带有 {{output}}（用户自定义的旧模板没有时分别生成）。
- * 分别生成时图1 是模特该视角的形象（缺少该视角时用正面，并在提示词中要求转身），之后依次是动作骨骼（选择了动作时）、
+ * 分别生成时图1 是模特该视角的形象（缺少该视角时用正面，并在提示词中要求转身），之后依次是动作原图或骨骼、可选的空场景图、
  * 衣物，最后是模特的头肩特写（长相参考，背面看不到脸不附带）。
- * 参考图数量超过模型上限时按“底图 > 衣物 > 骨骼 > 特写”取舍：骨骼放不下只发送文字说明，衣物放不下就拼成一张图，
+ * 参考图名额由 ReferenceBudget 统一计算，保留动作与场景；衣物放不下就本地拼图，最少输入仍超限则提示更换模型或取消选项，
  * 特写只在还有空位时附带（衣物不会为了它而拼图）。
  * 任务通过 [ImageTaskRunner] 与模特形象生成共用一个队列，依次执行；可以随时提交新任务、取消排队中的任务。
  */
@@ -105,6 +109,7 @@ class TryOnGenerator @Inject constructor(
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
     private val poses: PoseRepository,
+    private val backgrounds: BackgroundRepository,
     private val runner: ImageTaskRunner,
 ) {
     /** 排队中、进行中与失败的任务（按提交顺序）；全部成功的任务完成后移出列表 */
@@ -130,6 +135,7 @@ class TryOnGenerator @Inject constructor(
         title: String = "",
         look: LookOverride = LookOverride(),
         together: Boolean = false,
+        backgroundId: String? = null,
     ): String? {
         if (worn.isEmpty() || views.isEmpty()) return null
         val job = TryOnJob(
@@ -139,6 +145,7 @@ class TryOnGenerator @Inject constructor(
             views = views.sorted().associateWith { StepState.Pending },
             note = note.trim(),
             poseId = poseId,
+            backgroundId = backgroundId,
             title = title,
             look = look,
             together = together,
@@ -217,8 +224,17 @@ class TryOnGenerator @Inject constructor(
 
         val limit = TryOnAiService.maxInputImages(provider)
         if (limit < 2) throw IllegalStateException("“${provider.model}”只支持一张参考图，无法用于试穿，请换用支持多图参考的模型")
-        // 动作：各视角的骨骼（侧面、背面需要骨骼带深度才能推算，否则退回正面骨骼）；放不下时只发送文字说明
+        // 照片动作使用原图；内置/旧动作使用投影骨骼。输入名额不足时明确失败，不丢弃用户选择。
+        val background = job.backgroundId?.let { id ->
+            val template = backgrounds.get(id) ?: error("所选背景已删除，请重新选择背景")
+            val image = if (template.isPreset) BackgroundRenderer.forAi(template) else {
+                check(imageStore.exists(template.image)) { "背景图尚未下载或已丢失，请完成同步或重新导入" }
+                imageStore.readForAi(template.image, 1280)
+            }
+            TryOnAiService.BackgroundInput(image, template.description)
+        }
         val pose = poses.guide(job.poseId)
+        check(job.poseId == null || pose != null) { "所选动作已删除，请重新选择动作" }
         val posePhoto = pose?.sourceImage?.let { source ->
             check(imageStore.exists(source)) { "动作原图尚未下载或已丢失，请完成同步或从原照片重新创建动作" }
             imageStore.readPoseForAi(source, pose.sourceMirrored)
@@ -239,7 +255,7 @@ class TryOnGenerator @Inject constructor(
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
         val parts = job.worn.filter { it.type != null }.groupBy({ it.garmentId }, { it.type!! })
-        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, parts, outfitName, job.note, generatedBy, job.outfitId, pose?.id)
+        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, parts, outfitName, job.note, generatedBy, job.outfitId, pose?.id, job.backgroundId)
 
         // 几个视角一起生成：每个视角都要有自己的模特图，提示词要支持（见类说明）
         val ordered = views.sorted()
@@ -252,16 +268,15 @@ class TryOnGenerator @Inject constructor(
         }
         if (together != null) {
             val done = generateTogether(
-                job, together, ordered, own.mapValues { it.value!! }, provider, service, items, pose, posePhoto, projections, lookInput, headPayload, saver,
+                job, together, ordered, own.mapValues { it.value!! }, provider, service, items, pose, posePhoto, background, projections, lookInput, headPayload, saver,
             )
             if (done) return
         }
 
-        val skeletonFits = limit - 2 >= 1
-        check(posePhoto == null || skeletonFits) { "当前模型的参考图名额不足以保留动作原图，请换用支持至少三张参考图的模型" }
-        val refsAlone = references(items, limit - 1)
-        val refsWithSkeleton = if (skeletonFits) references(items, limit - 2) else refsAlone
-        val skeletons = if (skeletonFits) projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) } else emptyMap()
+        val plan = ReferenceBudget.plan(limit, 1, posePhoto != null || projections.isNotEmpty(), background != null, items.size, true)
+            ?: error("当前模型无法同时参考模特、衣物、动作和背景。请取消动作或背景，或更换支持更多参考图的服务")
+        val refs = references(items, plan.garmentImages)
+        val skeletons = projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) }
         val frontPayload = if (head == null && views.any { it != TryOnView.FRONT }) imageStore.readForAi(frontBase, BASE_SIDE) else null
         coroutineScope {
             ordered.map { view ->
@@ -272,10 +287,8 @@ class TryOnGenerator @Inject constructor(
                         val base = if (ownImage == null && frontPayload != null) frontPayload else imageStore.readForAi(ownImage ?: frontBase, BASE_SIDE)
                         val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
                         val skeleton = skeletons[skeletonView]
-                        val refs = if (posePhoto != null || skeleton != null) refsWithSkeleton else refsAlone
-                        val used = 1 + (if (posePhoto != null || skeleton != null) 1 else 0) + refs.size
                         val identity = when {
-                            view == TryOnView.BACK || used >= limit -> null
+                            view == TryOnView.BACK || !plan.identity -> null
                             headPayload != null -> TryOnAiService.IdentityInput(headPayload, ImagePrompts.Identity.HEAD)
                             // 底图就是正面形象时不重复附带
                             frontPayload != null && ownImage != null && view != TryOnView.FRONT ->
@@ -292,6 +305,7 @@ class TryOnGenerator @Inject constructor(
                             pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn, skeletonView, photo = posePhoto) },
                             look = lookInput,
                             identity = identity,
+                            background = background,
                         )
                         saver.attach(view, imageStore.saveGenerated(image.bytes))
                     }
@@ -301,7 +315,7 @@ class TryOnGenerator @Inject constructor(
     }
 
     /**
-     * 几个视角一次生成，结果写入试穿记录。参考图放不下时依次舍弃骨骼图、头肩特写；连衣物也放不下时返回 false，
+     * 几个视角一次生成，结果写入试穿记录。保留动作与场景，衣物按预算拼图，特写有空位时附带；最低输入数放不下时返回 false，
      * 由调用方改为分别生成。接口少返回了几张、拼图切不开时，对应的视角记为失败（可以重试）
      */
     private suspend fun generateTogether(
@@ -314,6 +328,7 @@ class TryOnGenerator @Inject constructor(
         items: List<Item>,
         pose: PoseGuide?,
         posePhoto: ImagePayload?,
+        background: TryOnAiService.BackgroundInput?,
         projections: Map<TryOnView, Pair<PoseSkeleton, Set<PoseJoint>>>,
         look: TryOnAiService.LookInput,
         headPayload: ImagePayload?,
@@ -321,25 +336,23 @@ class TryOnGenerator @Inject constructor(
     ): Boolean {
         val limit = TryOnAiService.maxTogetherInputs(provider, together, views.size)
         val bases = if (together == ImagePrompts.Together.GRID) 1 else views.size
-        // 各视角都推算得出骨骼时才发送骨骼图（并排一张），否则只发送文字说明
-        val withSkeleton = pose != null && (posePhoto != null || views.all { it in projections }) && limit - bases - 1 >= 1
-        if (posePhoto != null && !withSkeleton) return false
-        val budget = limit - bases - (if (withSkeleton) 1 else 0)
-        if (budget < 1) return false
+        // 组图需要动作原图或完整的各视角骨骼；旧二维模板退回独立生成以保留正面骨骼。
+        val withSkeleton = pose != null && (posePhoto != null || views.all { it in projections })
+        if (pose != null && !withSkeleton) return false
+        val plan = ReferenceBudget.plan(limit, bases, withSkeleton, background != null, items.size, headPayload != null) ?: return false
         views.forEach { setState(job.id, it, StepState.Running) }
         try {
             val baseImages = when (together) {
                 ImagePrompts.Together.GRID -> listOf(imageStore.viewSheetForAi(views.map { own.getValue(it) }, BASE_SIDE))
                 ImagePrompts.Together.SET -> views.map { imageStore.readForAi(own.getValue(it), BASE_SIDE) }
             }
-            val refs = references(items, budget)
+            val refs = references(items, plan.garmentImages)
             val skeleton = if (withSkeleton && posePhoto == null) {
                 withContext(Dispatchers.Default) { PoseRenderer.renderSheetForAi(views.map { projections.getValue(it) }) }
             } else {
                 null
             }
-            val used = bases + (if (posePhoto != null || skeleton != null) 1 else 0) + refs.size
-            val identity = headPayload?.takeIf { views.any { it != TryOnView.BACK } && used < limit }
+            val identity = headPayload?.takeIf { views.any { it != TryOnView.BACK } && plan.identity }
                 ?.let { TryOnAiService.IdentityInput(it, ImagePrompts.Identity.HEAD) }
             val images = service.tryOnTogether(
                 config = provider,
@@ -351,10 +364,11 @@ class TryOnGenerator @Inject constructor(
                 pose = pose?.let { TryOnAiService.PoseInput(skeleton, it.promptText, it.promptTextEn, photo = posePhoto) },
                 look = look,
                 identity = identity,
+                background = background,
             )
             when (together) {
                 ImagePrompts.Together.GRID -> {
-                    val panels = ModelSheet.splitViews(imageStore.decodeSheet(images.first().bytes), views.size)
+                    val panels = ModelSheet.splitViews(imageStore.decodeSheet(images.first().bytes), views.size, preserveScene = background != null)
                         ?: throw IllegalStateException("多视角试穿图里的人物挨得太近，切不开，请重试或关闭“一张图同时生成”")
                     views.zip(panels).forEach { (view, panel) ->
                         saver.attach(view, imageStore.saveGenerated(panel))
@@ -439,6 +453,7 @@ class TryOnGenerator @Inject constructor(
         private val generatedBy: String,
         existingId: String?,
         private val poseId: String?,
+        private val backgroundId: String?,
     ) {
         private var outfitId: String? = existingId
 
@@ -460,6 +475,7 @@ class TryOnGenerator @Inject constructor(
                         note = note,
                         generatedBy = generatedBy,
                         poseId = poseId,
+                        backgroundId = backgroundId,
                         createdAt = 0,
                         updatedAt = 0,
                     ).withImage(view, file),

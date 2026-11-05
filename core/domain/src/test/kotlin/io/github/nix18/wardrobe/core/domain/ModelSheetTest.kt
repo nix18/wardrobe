@@ -10,6 +10,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModelSheetTest {
+    @org.junit.Test
+    fun detailedSceneIsSplitWithoutBackgroundExtensionOrRecentering() {
+        val width = 450; val height = 200
+        val pixels = IntArray(width * height) { i -> 0xFF000000.toInt() or (i * 31 and 0xFFFFFF) }
+        val image = ReferenceCleaner.Image(pixels, width, height)
+        val panels = kotlin.test.assertNotNull(ModelSheet.splitViews(image, 3, preserveScene = true))
+        kotlin.test.assertEquals(3, panels.size)
+        for (i in 0..2) for (y in 0 until height) for (x in 0 until 150)
+            kotlin.test.assertEquals(pixels[y * width + i * 150 + x], panels[i].pixels[y * 150 + x])
+        kotlin.test.assertNull(ModelSheet.splitViews(ReferenceCleaner.Image(IntArray(20000), 100, 200), 3, preserveScene = true))
+    }
+
 
     /** 多视角试穿图：三个（或两个）全身人物并排，切开后每张 3:4、各一个人、人物居中，顺序与列一致 */
     @Test

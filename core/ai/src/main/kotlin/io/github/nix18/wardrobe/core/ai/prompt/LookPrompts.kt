@@ -30,7 +30,12 @@ import io.github.nix18.wardrobe.core.model.Retouch
 object LookPrompts {
 
     /** 光线与色调（按画面风格），放在提示词靠前的位置；末尾都要求色调、柔焦与美颜只作用在皮肤、脸和头发上 */
-    fun lighting(style: PhotoStyle, english: Boolean): String = styleLighting(style, english) + if (english) " $EN_SCOPE" else ZH_SCOPE
+    fun lighting(style: PhotoStyle, english: Boolean, scene: Boolean = false): String {
+        if (!scene) return styleLighting(style, english) + if (english) " $EN_SCOPE" else ZH_SCOPE
+        return if (english) "Lighting: match the scene reference's light direction and colour temperature, with soft neutral fill on the face and small diffused highlights. " +
+            "Skin, face and hair may receive the selected retouch; clothing keeps its true colours and texture, and the scene is not recoloured or softened."
+        else "光线顺应场景参考的光源方向与色温，脸部用柔和的中性补光，高光小而柔和。所选美颜只作用在皮肤、脸和头发上，衣物保留原色与质感，场景不调色、不柔化。"
+    }
 
     private const val EN_SCOPE = "The colour tone, softening and retouching apply only to the skin, face and hair. " +
         "The clothing keeps its true colours, brightness and fabric texture (exactly as in any garment references) with no tint, haze or soft focus, " +

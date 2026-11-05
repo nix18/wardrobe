@@ -292,6 +292,7 @@ private fun ImageTaskList(
         when (item.kind) {
             ImageTaskItem.Kind.TRY_ON -> item.outfitId?.let(onOpenOutfit)
             ImageTaskItem.Kind.MODEL -> onOpenModel(item.modelId)
+            ImageTaskItem.Kind.BACKGROUND -> Unit
         }
     }
 
@@ -394,7 +395,7 @@ private fun ImageTaskCard(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        stringResource(if (item.kind == ImageTaskItem.Kind.TRY_ON) R.string.tasks_kind_tryon else R.string.tasks_kind_model),
+                        if (item.kind == ImageTaskItem.Kind.BACKGROUND) "背景提取" else stringResource(if (item.kind == ImageTaskItem.Kind.TRY_ON) R.string.tasks_kind_tryon else R.string.tasks_kind_model),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -420,7 +421,9 @@ private fun ImageTaskCard(
                     }
                 }
             }
-            if (item.state != ImageTaskItem.State.QUEUED) ViewProgressRows(progress)
+            if (item.kind == ImageTaskItem.Kind.BACKGROUND) {
+                progress.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            } else if (item.state != ImageTaskItem.State.QUEUED) ViewProgressRows(progress)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
                 if (item.state == ImageTaskItem.State.FAILED) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_dismiss)) }
@@ -429,7 +432,7 @@ private fun ImageTaskCard(
                     }
                     val retryable = progress.retryableViews.size
                     if (retryable > 0) {
-                        OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.tasks_retry_views, retryable)) }
+                        OutlinedButton(onClick = onRetry) { Text(if (item.kind == ImageTaskItem.Kind.BACKGROUND) "重试提取" else stringResource(R.string.tasks_retry_views, retryable)) }
                     }
                 } else {
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.tasks_cancel)) }

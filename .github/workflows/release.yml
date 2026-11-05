@@ -62,6 +62,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      - name: Validate release target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::只发布已合并到 main 的提交"; exit 1; }
+          test -f "docs/releases/$VERSION.md" || { echo "::error::缺少更新说明"; exit 1; }
+
       - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -100,6 +108,10 @@ jobs:
             exit 1
           fi
           rm -f "$RUNNER_TEMP/release.p12"
+
+      - name: Always remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
 
       # 构建之后 runner 磁盘只剩约 5 GB，删掉用不到的预装软件给模拟器腾出空间
       - name: Free disk space

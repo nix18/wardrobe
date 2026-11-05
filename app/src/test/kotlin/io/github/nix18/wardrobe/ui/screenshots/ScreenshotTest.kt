@@ -167,6 +167,23 @@ class ScreenshotTest {
     fun resetImageLoader() = SingletonImageLoader.reset()
 
     @Test
+    fun backgroundsLight() = shoot("backgrounds-light", ThemeMode.LIGHT) { BackgroundPicker() }
+    @Test
+    fun backgroundsDark() = shoot("backgrounds-dark", ThemeMode.DARK) { BackgroundPicker() }
+    @Composable
+    private fun BackgroundPicker() {
+        io.github.nix18.wardrobe.ui.tryon.BackgroundPickerSheet(
+            templates = io.github.nix18.wardrobe.core.domain.BackgroundPresets.all, selectedId = "background-window", jobs = emptyList(),
+            onSelect = {}, onImport = {}, onRename = { _, _ -> }, onDelete = {}, onCancelJob = {}, onRetryJob = {}, onDismiss = {},
+        )
+    }
+    @Test
+    fun backgroundImport() = shoot("background-import", ThemeMode.LIGHT) {
+        io.github.nix18.wardrobe.ui.tryon.BackgroundImportDialog(android.net.Uri.fromFile(File(context.filesDir, "thumbs/look1.jpg")),
+            onCreate = { _, _ -> }, onDismiss = {})
+    }
+
+    @Test
     fun photoPosePreview() = shoot("photo-pose-preview", ThemeMode.LIGHT) {
         io.github.nix18.wardrobe.ui.tryon.PosePreviewDialog(
             pose = PosePresets.all.first().copy(id = "photo", name = "照片动作", description = "", isPreset = false,

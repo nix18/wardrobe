@@ -11,6 +11,7 @@ import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.tasks.AnalysisTask
 import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
+import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.data.tryon.ViewsProgress
@@ -37,7 +38,7 @@ data class ImageTaskItem(
     val outfitId: String?,
     val modelId: String,
 ) {
-    enum class Kind { TRY_ON, MODEL }
+    enum class Kind { TRY_ON, MODEL, BACKGROUND }
     enum class State { RUNNING, QUEUED, FAILED }
 }
 
@@ -69,6 +70,7 @@ class TaskCenterViewModel @Inject constructor(
     private val analysisTasks: AnalysisTaskRepository,
     private val tryOn: TryOnGenerator,
     private val models: ModelImageGenerator,
+    private val backgrounds: BackgroundGenerator,
     private val runner: ImageTaskRunner,
     private val scheduler: WorkScheduler,
     bodies: BodyProfileRepository,
@@ -78,7 +80,7 @@ class TaskCenterViewModel @Inject constructor(
     /** 当前标签页（屏幕旋转等重建后保持） */
     val tab: StateFlow<Int> = savedStateHandle.getStateFlow(KEY_TAB, savedStateHandle.toRoute<TaskCenterRoute>().tab)
 
-    private val imageTasks = combine(tryOn.jobs, models.jobs, runner.waiting, bodies.profiles) { tryOnJobs, modelJobs, waiting, profiles ->
+    private val imageTasks = combine(tryOn.jobs, models.jobs, runner.waiting, bodies.profiles, backgrounds.jobs) { tryOnJobs, modelJobs, waiting, profiles, backgroundJobs ->
         val byId = profiles.associateBy { it.id }
         fun state(queued: Boolean, progress: ViewsProgress) = when {
             queued && progress.error == null -> ImageTaskItem.State.QUEUED
@@ -113,8 +115,12 @@ class TaskCenterViewModel @Inject constructor(
                 modelId = job.modelId,
             )
         }
+        val backgroundItems = backgroundJobs.map { job ->
+            ImageTaskItem(job.id, ImageTaskItem.Kind.BACKGROUND, job.name, job.sourceImage, job,
+                state(job.queued, job), position(job.id), null, "")
+        }
         // 进行中 → 排队中（按位置）→ 失败
-        items.sortedWith(compareBy({ it.state.ordinal }, { it.position ?: Int.MAX_VALUE }))
+        (items + backgroundItems).sortedWith(compareBy({ it.state.ordinal }, { it.position ?: Int.MAX_VALUE }))
     }
 
     val state: StateFlow<TaskCenterUiState> = combine(
@@ -180,18 +186,21 @@ class TaskCenterViewModel @Inject constructor(
     fun cancelImage(item: ImageTaskItem) = when (item.kind) {
         ImageTaskItem.Kind.TRY_ON -> tryOn.cancel(item.key)
         ImageTaskItem.Kind.MODEL -> models.cancel(item.modelId)
+        ImageTaskItem.Kind.BACKGROUND -> backgrounds.cancel(item.key)
     }
 
     fun retryImage(item: ImageTaskItem) {
         when (item.kind) {
             ImageTaskItem.Kind.TRY_ON -> tryOn.retryFailed(item.key)
             ImageTaskItem.Kind.MODEL -> models.retryFailed(item.modelId)
+            ImageTaskItem.Kind.BACKGROUND -> backgrounds.retry(item.key)
         }
     }
 
     fun dismissImage(item: ImageTaskItem) = when (item.kind) {
         ImageTaskItem.Kind.TRY_ON -> tryOn.dismiss(item.key)
         ImageTaskItem.Kind.MODEL -> models.dismiss(item.modelId)
+        ImageTaskItem.Kind.BACKGROUND -> backgrounds.dismiss(item.key)
     }
 
     fun cancelAllQueuedImages() {

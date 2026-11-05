@@ -3,7 +3,8 @@ package io.github.nix18.wardrobe.data
 import android.util.Log
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
-import io.github.nix18.wardrobe.data.repo.OutfitRepository
+import io.github.nix18.wardrobe.data.db.AppDatabase
+import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.AutoSyncTrigger
@@ -25,7 +26,8 @@ import javax.inject.Singleton
 class AppInitializer @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val bodies: BodyProfileRepository,
-    private val outfits: OutfitRepository,
+    private val database: AppDatabase,
+    private val images: ImageStore,
     private val garments: GarmentRepository,
     private val vectorIndex: VectorIndexManager,
     private val settings: SettingsRepository,
@@ -64,7 +66,7 @@ class AppInitializer @Inject constructor(
             delay(5_000)
             runCatching {
                 syncSource.ensureThumbnails()
-                garments.cleanupOrphanFiles(bodies.allImageFiles() + outfits.allImageFiles())
+                images.cleanupUnreferenced(database.imageReferenceDao().all())
                 vectorIndex.reconcile()
             }.onFailure { Log.w(TAG, "maintenance failed", it) }
         }

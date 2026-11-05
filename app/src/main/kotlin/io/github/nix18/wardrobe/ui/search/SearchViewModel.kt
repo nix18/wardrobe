@@ -18,6 +18,7 @@ import io.github.nix18.wardrobe.data.search.SearchResult
 import io.github.nix18.wardrobe.data.search.SearchService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ class SearchViewModel @Inject constructor(
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
     private var searchJob: Job? = null
+    private var interpretationJob: Job? = null
 
     init {
         viewModelScope.launch { taxonomy.snapshot.collect { s -> _state.update { it.copy(taxonomy = s) } } }
@@ -67,14 +69,16 @@ class SearchViewModel @Inject constructor(
     }
 
     fun setText(value: String) {
-        _state.update { it.copy(text = value) }
+        interpretationJob?.cancel()
+        _state.update { it.copy(text = value, interpreting = false) }
         runSearch(debounceMs = 350)
     }
 
     fun toggleTag(dimension: TagDimension, value: String) {
+        interpretationJob?.cancel()
         _state.update { s ->
             val current = s.tags[dimension]
-            s.copy(tags = s.tags.with(dimension, if (value in current) current - value else current + value))
+            s.copy(interpreting = false, tags = s.tags.with(dimension, if (value in current) current - value else current + value))
         }
         runSearch()
     }
@@ -89,10 +93,11 @@ class SearchViewModel @Inject constructor(
 
     fun clear() {
         searchJob?.cancel()
+        interpretationJob?.cancel()
         _state.update {
             it.copy(
                 text = "", tags = GarmentTags(), categoryIds = emptySet(), styleIds = emptySet(), locationIds = emptySet(),
-                favoritesOnly = false, results = emptyList(), searched = false,
+                favoritesOnly = false, results = emptyList(), searched = false, searching = false, interpreting = false,
             )
         }
     }
@@ -103,10 +108,13 @@ class SearchViewModel @Inject constructor(
     fun interpretWithAi() {
         val text = _state.value.text.trim()
         if (text.isEmpty()) return
-        viewModelScope.launch {
+        interpretationJob?.cancel()
+        interpretationJob = viewModelScope.launch {
             _state.update { it.copy(interpreting = true) }
             try {
                 val q = ai.parseQuery(text)
+                ensureActive()
+                if (_state.value.text.trim() != text) return@launch
                 _state.update { s ->
                     val category = s.taxonomy.findByName(TaxonomyKind.CATEGORY, q.category)?.id
                     val styles = q.styles.mapNotNull { s.taxonomy.findByName(TaxonomyKind.STYLE, it)?.id }
@@ -139,7 +147,8 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun updateAndSearch(transform: (SearchUiState) -> SearchUiState) {
-        _state.update(transform)
+        interpretationJob?.cancel()
+        _state.update { transform(it).copy(interpreting = false) }
         runSearch()
     }
 
@@ -161,7 +170,12 @@ class SearchViewModel @Inject constructor(
                 locationIds = s.locationIds,
                 favoritesOnly = s.favoritesOnly,
             )
-            val results = runCatching { search.search(query) }.getOrElse { emptyList() }
+            val results = try { search.search(query) } catch (e: CancellationException) { throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(searching = false, message = e.message ?: "搜索失败，请重试") }
+                return@launch
+            }
+            ensureActive()
             _state.update { it.copy(results = results, searched = true, searching = false) }
         }
     }

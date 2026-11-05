@@ -106,6 +106,26 @@ class MigrationTest {
         } finally { room.close() }
     }
 
+    @Test
+    fun migrates9To10AndPreservesPoseAndBackgroundFileReferences() = runTest {
+        val name = "migration-9.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 9)
+            db.execSQL("INSERT INTO pose_templates (id,name,description,skeleton,sourceImage,sourceMirrored,createdAt,updatedAt,deletedAt) " +
+                "VALUES ('p','动作','','{\"points\":[]}','images/pose.jpg',0,1,2,NULL)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val background = io.github.nix18.wardrobe.core.model.BackgroundTemplate("bg", "背景", "images/empty.jpg", sourceImage = "images/source.jpg", createdAt = 1, updatedAt = 2)
+            room.backgroundDao().upsert(background.toEntity())
+            assertEquals(background, room.backgroundDao().get("bg")!!.toDomain())
+            assertEquals(setOf("images/pose.jpg", "images/empty.jpg", "images/source.jpg"), room.imageReferenceDao().all().toSet())
+            room.backgroundDao().softDelete("bg", 3)
+            assertEquals(listOf("images/pose.jpg"), room.imageReferenceDao().all())
+        } finally { room.close() }
+    }
+
     /** 按导出的 schema 建表，并把版本号与 Room 的校验哈希写成该版本 */
     private fun create(db: SQLiteDatabase, version: Int) {
         val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.java.name}/$version.json").readText())

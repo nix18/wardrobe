@@ -3,6 +3,9 @@ package io.github.nix18.wardrobe.core.vector
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.TagDimension
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -113,6 +116,29 @@ class VectorTest {
         override suspend fun upsert(vector: StoredVector) { upserts++; rows[vector.id] = vector }
         override suspend fun delete(id: String) { rows.remove(id) }
         override suspend fun deleteOtherEmbedders(embedderId: String) { rows.values.removeIf { it.embedderId != embedderId } }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun slowEmbeddingCannotOverwriteANewerEditOrResurrectDeletedItem() = runTest {
+        for (delete in listOf(false, true)) {
+            val gate = CompletableDeferred<Unit>()
+            var calls = 0
+            val delayed = object : DocumentEmbedder {
+                override val id = "delayed"; override val dimension = 2
+                override suspend fun embed(documents: List<TagDocument>): List<FloatArray> {
+                    val call = ++calls
+                    if (call == 1) gate.await()
+                    return listOf(if (call == 1) floatArrayOf(1f, 0f) else floatArrayOf(0f, 1f))
+                }
+            }
+            val store = FakeStore(); val semantic = SemanticIndex(delayed, store)
+            val first = async { semantic.upsert("g", doc(text = "old")) }; runCurrent()
+            if (delete) semantic.remove("g") else semantic.upsert("g", doc(text = "new"))
+            gate.complete(Unit)
+            assertFalse(first.await())
+            if (delete) assertTrue(store.rows.isEmpty()) else assertEquals(doc(text = "new").fingerprint(), store.rows.getValue("g").fingerprint)
+        }
     }
 
     @Test

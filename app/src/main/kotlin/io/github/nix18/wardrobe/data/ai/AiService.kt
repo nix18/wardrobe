@@ -25,9 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import okhttp3.OkHttpClient
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,11 +35,11 @@ import javax.inject.Singleton
 class AiLogBuffer @Inject constructor() : AiLogger {
     private val _lines = MutableStateFlow<List<String>>(emptyList())
     val lines: StateFlow<List<String>> = _lines.asStateFlow()
-    private val format = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val format = DateTimeFormatter.ofPattern("HH:mm:ss")
 
     override fun log(message: String) {
         Log.d("AI", message)
-        val line = "${format.format(Date())}  $message"
+        val line = "${LocalTime.now().format(format)}  $message"
         _lines.update { (it + line).takeLast(MAX_LINES) }
     }
 

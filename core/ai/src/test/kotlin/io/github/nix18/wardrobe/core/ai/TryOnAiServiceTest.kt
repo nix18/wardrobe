@@ -91,6 +91,40 @@ class TryOnAiServiceTest {
         }
     }
 
+    @Test
+    fun sceneHasOneExplicitReferenceAndNoPlainBackdropConflict() = runTest {
+        for (mode in listOf<ImagePrompts.Together?>(null, ImagePrompts.Together.GRID, ImagePrompts.Together.SET)) {
+            server.enqueue(okImage())
+            val service = TryOnAiService(OkHttpClient(), PromptResolver())
+            val scene = TryOnAiService.BackgroundInput(ImagePayload(byteArrayOf(8)), "stone wall")
+            val pose = TryOnAiService.PoseInput(null, "", photo = ImagePayload(byteArrayOf(7)))
+            val clothes = listOf(garment(TryOnSlot.TOP, "shirt"))
+            if (mode == null) service.tryOn(config(), TryOnView.SIDE, ImagePayload(byteArrayOf(1)), TryOnView.SIDE, clothes,
+                pose = pose, background = scene)
+            else service.tryOnTogether(config(), mode, TryOnView.entries,
+                List(if (mode == ImagePrompts.Together.GRID) 1 else 3) { ImagePayload(byteArrayOf(1)) }, clothes,
+                pose = pose, background = scene)
+            val body = takeBody(); val images = body.getValue("image").jsonArray.map { it.jsonPrimitive.content }
+            val baseCount = if (mode == ImagePrompts.Together.SET) 3 else 1
+            assertTrue(images[baseCount].endsWith("Bw==")); assertTrue(images[baseCount + 1].endsWith("CA=="))
+            assertEquals(baseCount + 3, images.size)
+            val prompt = body.getValue("prompt").jsonPrimitive.content
+            assertContains(prompt, "空场景参考图"); assertContains(prompt, "相机和背景在所有视角固定")
+            assertFalse(prompt.contains("背景保持均匀受光的中性浅灰色"))
+            assertFalse(prompt.contains("同一时刻从不同机位"))
+        }
+    }
+
+    @Test
+    fun englishSceneKeepsSkinAndClothesSeparateFromEnvironment() {
+        val vars = ImagePrompts.forTryOn(TryOnView.FRONT, TryOnView.FRONT, emptyList(), "", true, scene = "window studio")
+        assertContains(vars.getValue(ImagePrompts.SCENE), "Only the model turns in place")
+        assertFalse(vars.getValue(ImagePrompts.LIGHTING).contains("neutral light grey"))
+        assertContains(vars.getValue(ImagePrompts.LIGHTING), "clothing keeps its true colours")
+        val plain = ImagePrompts.forTryOn(TryOnView.FRONT, TryOnView.FRONT, emptyList(), "", true)
+        assertContains(plain.getValue(ImagePrompts.LIGHTING), "neutral light grey")
+    }
+
     private fun config(model: String = "doubao-seedream-4-5-251128") = AiProviderConfig(
         id = "p", name = "Seedream", apiFormat = ApiFormat.ARK_IMAGES, baseUrl = server.url("/api/v3").toString(), apiKey = "k", model = model,
     )
@@ -484,7 +518,8 @@ class TryOnAiServiceTest {
         val appended = prompt.substringAfter("换装：").substringAfter("\n")
         assertTrue(appended.contains("骨骼图只用来确定姿势，画面中不要出现骨骼线条、彩色圆点或黑色背景，也与脸部的样子和光线无关。"))
         // 穿法也追加在后面
-        assertTrue(appended.contains("只写“左、右”时指人物自身的左右。\n穿法（每个视角都完全一样）："))
+        assertTrue(appended.contains("只写“左、右”时指人物自身的左右。"))
+        assertTrue(appended.contains("穿法（每个视角都完全一样）："))
         assertTrue(appended.contains("与模特底图一致。\n妆容：甜美的写真妆"))
         assertTrue(prompt.trimEnd().endsWith("眼睛有神。"))
 
@@ -693,10 +728,10 @@ class TryOnAiServiceTest {
         }
         val zh = ImagePrompts.template(ModelFamily.DOUBAO, AiTask.TRY_ON).user
         val en = ImagePrompts.template(ModelFamily.GPT, AiTask.TRY_ON).user
-        assertTrue(zh.contains("人物都按这个光线呈现。"))
-        assertTrue(en.contains("render the person with this lighting."))
-        assertTrue(zh.contains("背景（包括颜色和明暗）与画面构图保持模特底图的样子，不要给背景调色"))
-        assertTrue(en.contains("keep the background (including its colour and brightness) and the framing of the model base images unchanged; do not recolour the background."))
+        assertTrue(zh.contains("{{lighting}}"))
+        assertTrue(en.contains("{{lighting}}"))
+        assertTrue(zh.contains("{{scene}}"))
+        assertTrue(en.contains("{{scene}}"))
         assertTrue(zh.contains("颜色（不随光线和画面风格偏色）"))
         assertTrue(en.contains("colour (with no colour cast from the lighting or photo style)"))
     }
