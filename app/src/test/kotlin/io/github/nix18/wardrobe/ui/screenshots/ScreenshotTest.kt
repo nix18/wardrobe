@@ -191,7 +191,7 @@ class ScreenshotTest {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
             SubPageTopBar("编辑穿搭", onBack = {}, actions = { TextButton(onClick = {}) { Text("保存") } })
             io.github.nix18.wardrobe.ui.garment.GarmentPartsEditor(layeredGarment().tryOn.identifiedParts,
-                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("p", "thumbs/look1.jpg", 0.75f, "照片 1")), {}, {}, { _, _ -> })
+                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("look", "thumbs/look1.jpg", 0.75f, "照片 1")), {}, {}, { _, _ -> })
         }
     }
     @Test fun layeredPartsDetail() = shoot("layered-parts-detail", ThemeMode.LIGHT) {
@@ -510,7 +510,7 @@ class ScreenshotTest {
                         categoryIds = setOf("c4"),
                         aiConfigured = true,
                         searched = true,
-                        results = sampleSummaries().filter { it.id in setOf("5", "7", "4", "2") }
+                        results = sampleSummaries().filter { it.name.contains("大衣") }
                             .map { SearchResult(it, score = 1f, matchedTerms = emptyList()) },
                         taxonomy = taxonomy,
                     ),
