@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.data.vector
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.RemoteEmbedder
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.domain.SearchDocumentFactory
 import io.github.nix18.wardrobe.core.domain.GarmentClassification
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,7 +60,7 @@ class VectorIndexManager @Inject constructor(
     private val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val changes = changed.asSharedFlow()
     private var index: SemanticIndex? = null
-    private var indexKey: EmbeddingSettings? = null
+    private var indexKey: Pair<EmbeddingSettings, Long?>? = null
 
     private val store = object : VectorStore {
         override suspend fun loadAll(embedderId: String) = vectorDao.loadAll(embedderId).map {
@@ -85,18 +86,19 @@ class VectorIndexManager @Inject constructor(
     /** 当前设置对应的索引；设置变化后自动切换 */
     private suspend fun index(): SemanticIndex = mutex.withLock {
         val embedding = settings.current().embedding
-        index?.takeIf { indexKey == embedding }?.let { return it }
-        val base = createEmbedder(embedding)
+        val provider = embedding.providerId?.let { providers.get(it) }
+        val key = embedding to provider?.updatedAt
+        index?.takeIf { indexKey == key }?.let { return it }
+        val base = createEmbedder(embedding, provider)
         val projected = object : DocumentEmbedder by base { override val id = "${base.id}-${SearchDocumentFactory.VERSION}" }
         SemanticIndex(projected, store).also {
             index = it
-            indexKey = embedding
+            indexKey = key
         }
     }
 
-    private suspend fun createEmbedder(embedding: EmbeddingSettings): DocumentEmbedder {
+    private fun createEmbedder(embedding: EmbeddingSettings, provider: AiProviderConfig?): DocumentEmbedder {
         if (embedding.mode == EmbeddingMode.REMOTE) {
-            val provider = embedding.providerId?.let { providers.get(it) }
             if (provider != null && embedding.model.isNotBlank() && embedding.dimension > 0) {
                 return RemoteEmbedder(provider, embedding.model, embedding.dimension, embedding.sendDimensions, http)
             }
@@ -160,7 +162,7 @@ class VectorIndexManager @Inject constructor(
         val snapshot = taxonomy.current()
         val docs = garmentDao.getAllActive().flatMap { documents(it.toDomain(), snapshot) }.map { it.key to it.document }
         val semantic = index()
-        val batch = if (indexKey?.mode == EmbeddingMode.REMOTE) 10 else 64
+        val batch = if (indexKey?.first?.mode == EmbeddingMode.REMOTE) 10 else 64
         semantic.rebuild(docs, batchSize = batch, onProgress = onProgress)
         changed.tryEmit(Unit)
         Unit
