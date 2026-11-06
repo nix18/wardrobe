@@ -57,7 +57,6 @@ import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
 import io.github.nix18.wardrobe.ui.tryon.HeadReferenceRow
 import io.github.nix18.wardrobe.ui.tryon.LookOverrideContent
-import io.github.nix18.wardrobe.ui.garment.TryOnTypeField
 import io.github.nix18.wardrobe.ui.tryon.ModelLookCard
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
@@ -166,7 +165,7 @@ class ScreenshotTest {
     @After
     fun resetImageLoader() = SingletonImageLoader.reset()
 
-    private fun layeredGarment(): Garment = sampleGarment().copy(
+    private fun layeredGarment(): Garment = io.github.nix18.wardrobe.core.domain.GarmentClassification.normalize(sampleGarment().copy(
         name = "蓝衬衫与白T叠穿",
         images = listOf(GarmentImage("look", "g", "thumbs/look1.jpg", "thumbs/look1.jpg", 750, 1000, createdAt = 0, updatedAt = 0)),
         tryOn = TryOnSpec(detected = listOf(
@@ -175,7 +174,16 @@ class ScreenshotTest {
             TryOnPart(GarmentType.PANTS, io.github.nix18.wardrobe.core.model.NormalizedRect(0.2f, 0.4f, 0.8f, 0.66f), "深蓝色直筒牛仔裤", id = "skirt"),
             TryOnPart(GarmentType.SHOES, io.github.nix18.wardrobe.core.model.NormalizedRect(0.25f, 0.82f, 0.75f, 0.99f), "黑白帆布鞋", id = "shoes"),
         )),
-    )
+    ), io.github.nix18.wardrobe.core.model.CategoryCatalog(io.github.nix18.wardrobe.core.model.DefaultTaxonomy.all(0)))
+
+    @Test fun selectedPiecesHistory() = shoot("selected-pieces-history", ThemeMode.LIGHT) {
+        val g = layeredGarment()
+        val chosen = g.tryOn.identifiedParts.take(2)
+        io.github.nix18.wardrobe.ui.tryon.OutfitInfo(io.github.nix18.wardrobe.ui.tryon.OutfitDetailUiState(
+            loading=false, outfit=Outfit("history","两件上装叠穿",createdAt=now,updatedAt=now), modelName="标准模特",
+            garments=chosen.map { io.github.nix18.wardrobe.ui.tryon.OutfitGarment("${g.id}#${it.id}",it.name,"thumbs/look1.jpg",g.id,it.bbox) }
+        ), { _, _ -> })
+    }
 
     @Test fun layeredPartsLight() = shoot("layered-parts-light", ThemeMode.LIGHT) { LayeredEditor() }
     @Test fun layeredPartsDark() = shoot("layered-parts-dark", ThemeMode.DARK) { LayeredEditor() }
@@ -183,7 +191,7 @@ class ScreenshotTest {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
             SubPageTopBar("编辑穿搭", onBack = {}, actions = { TextButton(onClick = {}) { Text("保存") } })
             io.github.nix18.wardrobe.ui.garment.GarmentPartsEditor(layeredGarment().tryOn.identifiedParts,
-                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("p", "thumbs/look1.jpg", 0.75f, "照片 1")), {}, {}, { _, _ -> })
+                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("look", "thumbs/look1.jpg", 0.75f, "照片 1")), {}, {}, { _, _ -> })
         }
     }
     @Test fun layeredPartsDetail() = shoot("layered-parts-detail", ThemeMode.LIGHT) {
@@ -502,7 +510,7 @@ class ScreenshotTest {
                         categoryIds = setOf("c4"),
                         aiConfigured = true,
                         searched = true,
-                        results = sampleSummaries().filter { it.id in setOf("5", "7", "4", "2") }
+                        results = sampleSummaries().filter { it.name.contains("大衣") }
                             .map { SearchResult(it, score = 1f, matchedTerms = emptyList()) },
                         taxonomy = taxonomy,
                     ),
@@ -587,31 +595,6 @@ class ScreenshotTest {
                         onDone = {},
                     )
                 }
-            }
-        }
-    }
-
-    /**
-     * 衣物编辑页的试穿类别，一张整套穿搭的照片：上为“自动”识别出上装、长裤、鞋并自动勾选；
-     * 下为手动选了上装和长裤，提示还识别到鞋
-     */
-    @Test
-    fun tryOnTypes() = shoot("try-on-types", ThemeMode.LIGHT) {
-        val detected = listOf(
-            TryOnPart(GarmentType.TOP, name = "浅蓝牛津纺衬衫"),
-            TryOnPart(GarmentType.PANTS, name = "深蓝直筒牛仔裤"),
-            TryOnPart(GarmentType.SHOES, name = "黑色帆布鞋"),
-        )
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 12.dp)) {
-            FormCard(title = "试穿设置（自动）") {
-                TryOnTypeField(TryOnSpec(detected = detected), auto = detected.map { it.type }, onToggle = {})
-            }
-            FormCard(title = "试穿设置（手动）") {
-                TryOnTypeField(
-                    TryOnSpec(type = GarmentType.TOP, parts = listOf(GarmentType.TOP, GarmentType.PANTS), detected = detected),
-                    auto = emptyList(),
-                    onToggle = {},
-                )
             }
         }
     }

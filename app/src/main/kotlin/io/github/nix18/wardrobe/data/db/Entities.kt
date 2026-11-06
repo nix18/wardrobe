@@ -130,6 +130,7 @@ data class TaxonomyEntity(
     val name: String,
     val note: String,
     val garmentType: GarmentType,
+    val parentId: String? = null,
     val sortOrder: Int,
     val createdAt: Long,
     val updatedAt: Long,

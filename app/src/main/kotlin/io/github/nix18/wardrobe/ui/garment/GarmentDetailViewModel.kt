@@ -30,7 +30,9 @@ class GarmentDetailViewModel @Inject constructor(
     taxonomy: TaxonomyRepository,
 ) : ViewModel() {
 
-    private val id = savedStateHandle.toRoute<GarmentDetailRoute>().id
+    private val route = savedStateHandle.toRoute<GarmentDetailRoute>()
+    private val id = route.id
+    val focusedPartId = route.partId
 
     val state: StateFlow<GarmentDetailUiState> = combine(garments.observe(id), taxonomy.snapshot) { garment, snapshot ->
         GarmentDetailUiState(loading = false, garment = garment, taxonomy = snapshot)

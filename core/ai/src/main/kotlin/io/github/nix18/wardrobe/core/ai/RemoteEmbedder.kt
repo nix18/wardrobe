@@ -33,7 +33,7 @@ class RemoteEmbedder(
     private val limiter: RequestLimiter = RequestLimiter.Shared,
 ) : DocumentEmbedder {
 
-    override val id: String = "remote-$model-$dimension"
+    override val id: String = "remote-${provider.id}-${provider.baseUrl.hashCode()}-$model-$dimension"
 
     private val http = httpClient.newBuilder()
         .readTimeout(provider.timeoutSeconds.toLong(), TimeUnit.SECONDS)

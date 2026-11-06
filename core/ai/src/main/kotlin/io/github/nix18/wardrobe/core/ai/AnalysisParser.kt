@@ -5,6 +5,8 @@ import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.Ids
+import io.github.nix18.wardrobe.core.model.Wearing
+import io.github.nix18.wardrobe.core.model.BodySide
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
 import io.github.nix18.wardrobe.core.model.TagDimension
@@ -57,6 +59,13 @@ object AnalysisParser {
                 bbox = parseBox(obj.firstOf("bbox", "box", "bounding_box", "位置"), imageWidth, imageHeight),
                 name = obj.firstOf("name", "名称", "title").asStringOrNull()?.trim().orEmpty(),
                 description = obj.firstOf("description", "details", "描述", "细节").asStringOrNull()?.trim().orEmpty(),
+                tags = obj["tags"].asObjectOrNull()?.let(::parseTags) ?: GarmentTags(),
+                wearing = obj["wearing"].asObjectOrNull()?.let { w -> Wearing(
+                    side = BodySide.entries.firstOrNull { it.name.equals(w["side"].asStringOrNull(), true) } ?: BodySide.UNKNOWN,
+                    quantity = w["quantity"].asDoubleOrNull()?.toInt()?.takeIf { it in 1..20 },
+                    position = w["position"].asStringOrNull().orEmpty(),
+                    coverage = w["coverage"].asStringOrNull().orEmpty(),
+                ) } ?: Wearing(),
             )
         }.distinct().map { it.copy(id = Ids.newId()) }
 

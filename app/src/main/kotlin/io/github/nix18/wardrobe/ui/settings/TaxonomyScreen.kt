@@ -75,8 +75,8 @@ class TaxonomyViewModel @Inject constructor(
     val items: StateFlow<List<TaxonomyItem>> = repository.snapshot.map { it.of(kind) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun add(name: String, note: String, type: GarmentType) {
-        viewModelScope.launch { repository.add(kind, name, type, note) }
+    fun add(name: String, note: String, parentId: String?) {
+        viewModelScope.launch { repository.add(kind, name, note = note, parentId = parentId) }
     }
 
     fun update(item: TaxonomyItem) {
@@ -153,9 +153,7 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
                         Column(Modifier.weight(1f)) {
                             Text(item.name, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
                             val parts = listOfNotNull(
-                                item.garmentType.takeIf { kind == TaxonomyKind.CATEGORY }?.let {
-                                    stringResource(R.string.taxonomy_try_on_type, it.label)
-                                },
+                                item.parentId?.let { id -> items.firstOrNull { it.id == id }?.name },
                                 item.note.takeIf { it.isNotBlank() },
                             )
                             if (parts.isNotEmpty()) {
@@ -199,7 +197,8 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
             title = stringResource(R.string.taxonomy_add, kind.label),
             kind = kind,
             initial = null,
-            onConfirm = { name, note, type -> viewModel.add(name, note, type) },
+            categories = items,
+            onConfirm = { name, note, parent -> viewModel.add(name, note, parent) },
             onDismiss = { adding = false },
         )
     }
@@ -208,7 +207,8 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
             title = stringResource(R.string.action_edit),
             kind = kind,
             initial = item,
-            onConfirm = { name, note, type -> viewModel.update(item.copy(name = name, note = note, garmentType = type)) },
+            categories = items,
+            onConfirm = { name, note, parent -> viewModel.update(item.copy(name = name, note = note, parentId = parent)) },
             onDismiss = { editing = null },
         )
     }
@@ -229,18 +229,19 @@ private fun TaxonomyDialog(
     title: String,
     kind: TaxonomyKind,
     initial: TaxonomyItem?,
-    onConfirm: (String, String, GarmentType) -> Unit,
+    onConfirm: (String, String, String?) -> Unit,
+    categories: List<TaxonomyItem>,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var note by remember { mutableStateOf(initial?.note.orEmpty()) }
-    var type by remember { mutableStateOf(initial?.garmentType ?: GarmentType.NONE) }
+    var parent by remember { mutableStateOf(initial?.parentId) }
     AppDialog(
         onDismissRequest = onDismiss,
         title = title,
         confirmText = stringResource(R.string.action_ok),
         confirmEnabled = name.isNotBlank(),
-        onConfirm = { onConfirm(name.trim(), note.trim(), type); onDismiss() },
+        onConfirm = { onConfirm(name.trim(), note.trim(), parent); onDismiss() },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AppTextField(
@@ -259,12 +260,15 @@ private fun TaxonomyDialog(
             )
             if (kind == TaxonomyKind.CATEGORY) {
                 SelectField(
-                    label = stringResource(R.string.taxonomy_garment_type),
-                    value = type,
-                    options = GarmentType.entries.filter { it != GarmentType.AUTO },
-                    optionLabel = { it.label },
-                    onSelect = { type = it },
-                    supportingText = stringResource(R.string.taxonomy_garment_type_hint),
+                    label = "所属分类",
+                    value = parent,
+                    options = listOf<String?>(null) + categories.filter { candidate ->
+                        val catalog = io.github.nix18.wardrobe.core.model.CategoryCatalog(categories)
+                        candidate.id != initial?.id && catalog.lineage(candidate.id).none { it.id == initial?.id }
+                    }.map { it.id },
+                    optionLabel = { id -> categories.firstOrNull { it.id == id }?.name ?: "顶级分类" },
+                    onSelect = { parent = it },
+                    supportingText = "子分类沿用所属分类的穿着位置",
                 )
             }
         }

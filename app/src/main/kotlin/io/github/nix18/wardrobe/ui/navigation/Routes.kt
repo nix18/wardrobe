@@ -18,12 +18,12 @@ import kotlinx.serialization.Serializable
  * @param garmentId 从衣物详情进入时预选的衣物
  * @param outfitId 从试穿记录“重新试穿”时，预选该记录的模特与衣物
  */
-@Serializable data class TryOnRoute(val garmentId: String? = null, val outfitId: String? = null)
+@Serializable data class TryOnRoute(val garmentId: String? = null, val outfitId: String? = null, val partId: String? = null)
 
 @Serializable data object SettingsRoute
 
 // 衣物
-@Serializable data class GarmentDetailRoute(val id: String)
+@Serializable data class GarmentDetailRoute(val id: String, val partId: String? = null)
 
 /**
  * 新建/编辑衣物。

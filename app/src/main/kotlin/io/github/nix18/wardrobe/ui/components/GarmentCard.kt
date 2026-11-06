@@ -89,7 +89,7 @@ fun GarmentCard(
             modifier = Modifier.padding(start = 10.dp, end = 2.dp, bottom = 2.dp),
         ) {
             Text(
-                if (garment.parts.size > 1) garment.parts.map { it.type.label }.distinct().joinToString(" · ") else subtitle.orEmpty(),
+                if (garment.parts.size > 1 && subtitle?.startsWith("命中：") != true) garment.parts.map { it.type.label }.distinct().joinToString(" · ") else subtitle.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

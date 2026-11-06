@@ -145,6 +145,30 @@ class MigrationTest {
         } finally { room.close() }
     }
 
+    @Test
+    fun migrates11To12AndRetainsSelectedPieceSourceForHistory() = runTest {
+        val name = "migration-11.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 11)
+            db.execSQL("INSERT INTO outfits (id,name,garmentIds,note,generatedBy,garmentParts,garmentSelection,createdAt,updatedAt) VALUES ('o','history','[]','','','{}','[]',1,2)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val part = io.github.nix18.wardrobe.core.model.TryOnPart(GarmentType.ACCESSORY, name="蓝色发箍", id="band", categoryId="cat-headband")
+            val selection = listOf(WornGarment("g", part.type, part.id, part, "images/original.jpg"))
+            val old = room.outfitDao().get("o")!!.toDomain()
+            room.outfitDao().upsert(old.copy(garmentSelection = selection).toEntity())
+            assertEquals(selection, room.outfitDao().get("o")!!.toDomain().worn)
+            assertEquals(listOf("images/original.jpg"), room.imageReferenceDao().all())
+            val category = io.github.nix18.wardrobe.core.model.DefaultTaxonomy.all(0).first { it.id=="cat-headband" }
+            room.taxonomyDao().upsert(category.toEntity())
+            assertEquals("cat-hair", room.taxonomyDao().get("cat-headband")!!.parentId)
+            room.outfitDao().softDelete("o",3)
+            assertEquals(emptyList(), room.imageReferenceDao().all())
+        } finally { room.close() }
+    }
+
     /** 按导出的 schema 建表，并把版本号与 Room 的校验哈希写成该版本 */
     private fun create(db: SQLiteDatabase, version: Int) {
         val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.java.name}/$version.json").readText())

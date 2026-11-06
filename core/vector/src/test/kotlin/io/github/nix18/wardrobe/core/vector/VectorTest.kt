@@ -142,6 +142,24 @@ class VectorTest {
     }
 
     @Test
+    fun batchEmbedsAllPiecesOnceAndKeepsTheirIndependentFingerprints() = runTest {
+        var calls=0
+        val batched=object: DocumentEmbedder {
+            override val id="pieces"; override val dimension=4
+            override suspend fun embed(documents: List<TagDocument>): List<FloatArray> {
+                calls++; return documents.map { HashingEmbedder(4).embedOne(it) }
+            }
+        }
+        val store=FakeStore(); val index=SemanticIndex(batched,store)
+        val docs=listOf("g#shirt" to doc(text="白色衬衫"),"g#band" to doc(text="蓝色发箍"))
+        index.upsertBatch(docs); assertEquals(1,calls); assertEquals(2,store.rows.size)
+        index.upsertBatch(docs); assertEquals(1,calls)
+        index.upsertBatch(listOf("g#band" to doc(text="珍珠发箍"))); assertEquals(2,calls)
+        assertEquals(docs[0].second.fingerprint(),store.rows.getValue("g#shirt").fingerprint)
+        index.remove("g#band"); assertEquals(listOf("g#shirt"),index.keys())
+    }
+
+    @Test
     fun semanticIndexSkipsUnchangedAndRebuilds() = runTest {
         val store = FakeStore()
         val semantic = SemanticIndex(embedder, store)

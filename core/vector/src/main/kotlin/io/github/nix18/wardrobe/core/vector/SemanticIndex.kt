@@ -80,6 +80,23 @@ class SemanticIndex(
         }
     }
 
+    /** 多个单品一次向量请求；更新版本校验与单条写入保持一致。 */
+    suspend fun upsertBatch(documents: List<Pair<String, TagDocument>>) {
+        val pending = mutex.withLock {
+            loadLocked()
+            documents.filter { (id, doc) -> fingerprints[id] != doc.fingerprint() || !index.contains(id) }
+                .map { (id, doc) -> Triple(id, doc, nextRevision(id)) }
+        }
+        if (pending.isEmpty()) return
+        val vectors = embedder.embed(pending.map { it.second })
+        pending.forEachIndexed { i, (id, doc, revision) -> mutex.withLock {
+            if (revisions[id] == revision) {
+                store.upsert(StoredVector(id, embedder.id, vectors[i], doc.fingerprint()))
+                index.upsert(id, vectors[i]); fingerprints[id] = doc.fingerprint()
+            }
+        } }
+    }
+
     private fun nextRevision(id: String): Long = ((revisions[id] ?: 0) + 1).also { revisions[id] = it }
 
     suspend fun remove(id: String) = mutex.withLock {
@@ -148,6 +165,8 @@ class SemanticIndex(
             onProgress(done, documents.size)
         }
     }
+
+    suspend fun keys(): List<String> { ensureLoaded(); return mutex.withLock { fingerprints.keys.toList() } }
 
     /** 是否所有给定 id 都已在索引中（用于判断是否需要提示重建） */
     suspend fun missing(ids: Collection<String>): List<String> {

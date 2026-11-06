@@ -31,6 +31,7 @@ object TryOnResolver {
 
     /** 有序的逐件清单，同一部位允许多件；列表顺序也是该部位由内到外的顺序。 */
     fun resolveParts(spec: TryOnSpec, categoryTypes: List<GarmentType>, tags: GarmentTags): List<TryOnPart> {
+        if (spec.detected.isNotEmpty() && spec.detected.all { it.categoryId != null }) return spec.identifiedParts.filter { it.enabled && it.type.wearable }
         if (spec.type == GarmentType.NONE) return emptyList()
         val main = resolveType(spec.copy(type = GarmentType.AUTO), categoryTypes.firstOrNull(), tags)
         val all = spec.identifiedParts

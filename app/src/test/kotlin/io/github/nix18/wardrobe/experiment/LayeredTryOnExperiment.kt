@@ -45,21 +45,33 @@ class LayeredTryOnExperiment {
         val store = ImageStore(ApplicationProvider.getApplicationContext())
         val out = File("../build/layered-experiment/" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))).apply { mkdirs() }
         val photo = store.importBytes(File(requireNotNull(System.getenv("WARDROBE_LAYERED_PHOTO"))).readBytes())
-        val analysis = json.decodeFromString<GarmentAnalysis>(File(requireNotNull(System.getenv("WARDROBE_ANALYSIS_OUTPUT"))).readText())
+        val fixture = System.getenv("WARDROBE_PARTS_FILE")?.let { json.parseToJsonElement(File(it).readText()).jsonArray }
+        val analysis = if (fixture == null) json.decodeFromString<GarmentAnalysis>(File(requireNotNull(System.getenv("WARDROBE_ANALYSIS_OUTPUT"))).readText())
+            else GarmentAnalysis(parts = fixture.map { json.decodeFromJsonElement(TryOnPart.serializer(), it.jsonObject.getValue("part")) })
         val taxonomy = TaxonomySnapshot(DefaultTaxonomy.all(0))
         val draft = AnalysisMerger.apply(GarmentDraft(images = listOf(DraftImage.New(photo))), analysis, taxonomy, true)
         val parts = TryOnResolver.resolveParts(draft.tryOn, taxonomy.garmentTypesOf(draft.categoryIds), draft.tags)
-        check(parts.count { it.type == GarmentType.TOP } >= 2) { "同类别叠穿必须至少保留内搭与外搭" }
+        check(parts.size == analysis.parts.size) { "识别单品不能在解析/分类中丢失" }
         val totals = parts.groupingBy { it.type.slot }.eachCount()
         val seen = mutableMapOf<TryOnSlot, Int>()
         val infos = parts.map { part ->
             val layer = (seen[part.type.slot] ?: 0) + 1
             seen[part.type.slot] = layer
-            ImagePrompts.GarmentInfo(part.type.slot, "${part.name}；${part.description}", layer, if (part.type.slot == TryOnSlot.ACCESSORY) 1 else totals.getValue(part.type.slot), sourceBox = part.bbox)
+            ImagePrompts.GarmentInfo(part.type.slot, part.referenceDescription(taxonomy.catalog.name(part.categoryId)), layer, if (part.type.slot == TryOnSlot.ACCESSORY) 1 else totals.getValue(part.type.slot), sourceBox = part.bbox)
         }
         val garmentImage = store.readGarmentForAi(photo.fileName, null, 1536)
         File(out, "input_outfit.jpg").writeBytes(garmentImage.bytes)
-        val refs = listOf(TryOnAiService.GarmentReference(garmentImage, infos, sharedPhoto = true))
+        val refs = if (fixture == null) listOf(TryOnAiService.GarmentReference(garmentImage, infos, sharedPhoto = true)) else {
+            val sources = fixture.map { it.jsonObject.getValue("source").jsonPrimitive.content }
+            val imported = sources.distinct().associateWith { store.importBytes(File(it).readBytes()).fileName }
+            val grouped = parts.indices.filter { parts[it].type.slot != TryOnSlot.ACCESSORY && parts[it].type.slot != TryOnSlot.HAT }.groupBy { sources[it] }.values.toList() +
+                parts.indices.filter { parts[it].type.slot == TryOnSlot.ACCESSORY || parts[it].type.slot == TryOnSlot.HAT }.map { listOf(it) }
+            grouped.map { group ->
+                val shared = group.size > 1
+                val image = store.readGarmentForAi(imported.getValue(sources[group.first()]), if (shared) null else parts[group.first()].bbox, 1024)
+                TryOnAiService.GarmentReference(image, group.map { infos[it] }, sharedPhoto = shared)
+            }
+        }
         val pose = System.getenv("WARDROBE_POSE_LANDMARKS")?.let { path ->
             val raw = json.parseToJsonElement(File(path).readText()).jsonObject.getValue("landmarks").jsonArray.map { item ->
                 if (item == JsonNull) null else item.jsonObject.let {
@@ -72,7 +84,8 @@ class LayeredTryOnExperiment {
             TryOnAiService.PoseInput(null, "", photo = poseImage, backGuide = true)
         }
         val modelDir = File(requireNotNull(System.getenv("WARDROBE_MODEL_DIR")))
-        val bases = TryOnView.entries.associateWith { store.importBytes(File(modelDir, "model_${it.name.lowercase()}.png").readBytes()).fileName }
+        val front = store.importBytes(File(modelDir, "model_front.png").readBytes()).fileName
+        val bases = TryOnView.entries.associateWith { front }
         val head = store.importBytes(File(modelDir, "model_head.png").readBytes())
         val identity = TryOnAiService.IdentityInput(store.readForAi(head.fileName, 1024), ImagePrompts.Identity.HEAD)
         val scene = BackgroundPresets.get("background-window")!!
@@ -90,11 +103,11 @@ class LayeredTryOnExperiment {
                 ImageIO.write(buffered, "png", File(out, "tryon_${view.name.lowercase()}.png"))
             }
         } else {
-            val generated = service.tryOn(config, only, store.readForAi(bases.getValue(only), 1536), only, refs, pose = pose,
-                identity = identity.takeIf { only != TryOnView.BACK }, background = background)
+            val generated = service.tryOn(config, only, store.readForAi(bases.getValue(only), 1536), TryOnView.FRONT, refs, pose = pose,
+                identity = identity, background = background)
             File(out, "tryon_${only.name.lowercase()}.png").writeBytes(generated.bytes)
         }
         File(out, "inventory.json").writeText(json.encodeToString(GarmentAnalysis.serializer(), analysis))
-        println("Layered regression: ${parts.size} independent pieces, two TOPs retained; output ${out.canonicalPath}")
+        println("Layered regression: ${parts.size} independent pieces retained; output ${out.canonicalPath}")
     }
 }

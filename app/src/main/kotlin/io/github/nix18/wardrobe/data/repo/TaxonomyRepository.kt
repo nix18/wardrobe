@@ -38,6 +38,8 @@ data class TaxonomySnapshot(val items: List<TaxonomyItem>) {
     fun garmentTypesOf(categoryIds: List<String>): List<GarmentType> =
         categoryIds.mapNotNull { item(it)?.garmentType }.filter { it != GarmentType.NONE }.distinct()
 
+    val catalog get() = io.github.nix18.wardrobe.core.model.CategoryCatalog(items)
+
     val categories: List<TaxonomyItem> get() = of(TaxonomyKind.CATEGORY)
     val styles: List<TaxonomyItem> get() = of(TaxonomyKind.STYLE)
     val locations: List<TaxonomyItem> get() = of(TaxonomyKind.LOCATION)
@@ -58,7 +60,7 @@ class TaxonomyRepository @Inject constructor(
 
     suspend fun current(): TaxonomySnapshot = TaxonomySnapshot(dao.getAll().map { it.toDomain() })
 
-    suspend fun add(kind: TaxonomyKind, name: String, garmentType: GarmentType = GarmentType.NONE, note: String = ""): TaxonomyItem {
+    suspend fun add(kind: TaxonomyKind, name: String, garmentType: GarmentType = GarmentType.NONE, note: String = "", parentId: String? = null): TaxonomyItem {
         val now = System.currentTimeMillis()
         val item = TaxonomyItem(
             id = Ids.newId(),
@@ -66,6 +68,7 @@ class TaxonomyRepository @Inject constructor(
             name = name.trim(),
             note = note.trim(),
             garmentType = garmentType,
+            parentId = parentId,
             sortOrder = dao.maxSortOrder(kind) + 1,
             createdAt = now,
             updatedAt = now,

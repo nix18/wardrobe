@@ -9,6 +9,9 @@ import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.core.model.QueryInterpretation
+import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import kotlinx.coroutines.flow.drop
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
@@ -42,6 +45,7 @@ data class SearchUiState(
     val vocabulary: Map<TagDimension, List<TagVocabulary.Term>> = emptyMap(),
     val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()),
     val message: String? = null,
+    val suggestion: QueryInterpretation? = null,
 ) {
     val hasCriteria: Boolean
         get() = text.isNotBlank() || !tags.isEmpty() || categoryIds.isNotEmpty() || styleIds.isNotEmpty() ||
@@ -55,6 +59,7 @@ class SearchViewModel @Inject constructor(
     garments: GarmentRepository,
     taxonomy: TaxonomyRepository,
     providers: AiProviderRepository,
+    vectorIndex: VectorIndexManager,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchUiState())
@@ -63,6 +68,8 @@ class SearchViewModel @Inject constructor(
     private var interpretationJob: Job? = null
 
     init {
+        viewModelScope.launch { garments.summaries.drop(1).collect { if (_state.value.hasCriteria) runSearch() } }
+        viewModelScope.launch { vectorIndex.changes.collect { if (_state.value.hasCriteria) runSearch() } }
         viewModelScope.launch { taxonomy.snapshot.collect { s -> _state.update { it.copy(taxonomy = s) } } }
         viewModelScope.launch { garments.allTags.collect { all -> _state.update { it.copy(vocabulary = TagVocabulary.build(all)) } } }
         viewModelScope.launch { providers.providers.collect { list -> _state.update { it.copy(aiConfigured = list.any { p -> !p.apiFormat.generatesImages }) } } }
@@ -70,7 +77,7 @@ class SearchViewModel @Inject constructor(
 
     fun setText(value: String) {
         interpretationJob?.cancel()
-        _state.update { it.copy(text = value, interpreting = false) }
+        _state.update { it.copy(text = value, interpreting = false, suggestion = null) }
         runSearch(debounceMs = 350)
     }
 
@@ -97,7 +104,7 @@ class SearchViewModel @Inject constructor(
         _state.update {
             it.copy(
                 text = "", tags = GarmentTags(), categoryIds = emptySet(), styleIds = emptySet(), locationIds = emptySet(),
-                favoritesOnly = false, results = emptyList(), searched = false, searching = false, interpreting = false,
+                favoritesOnly = false, results = emptyList(), searched = false, searching = false, interpreting = false, suggestion = null,
             )
         }
     }
@@ -115,19 +122,7 @@ class SearchViewModel @Inject constructor(
                 val q = ai.parseQuery(text)
                 ensureActive()
                 if (_state.value.text.trim() != text) return@launch
-                _state.update { s ->
-                    val category = s.taxonomy.findByName(TaxonomyKind.CATEGORY, q.category)?.id
-                    val styles = q.styles.mapNotNull { s.taxonomy.findByName(TaxonomyKind.STYLE, it)?.id }
-                    s.copy(
-                        interpreting = false,
-                        text = q.keywords.joinToString(" "),
-                        tags = s.tags.mergedWith(q.tags),
-                        categoryIds = s.categoryIds + listOfNotNull(category),
-                        styleIds = s.styleIds + styles,
-                        message = "已理解为：" + describe(q.tags, category?.let { s.taxonomy.name(it) }, styles.mapNotNull { s.taxonomy.name(it) }),
-                    )
-                }
-                runSearch()
+                _state.update { it.copy(interpreting = false, suggestion = q) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -137,14 +132,15 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private fun describe(tags: GarmentTags, category: String?, styles: List<String>): String {
-        val parts = buildList {
-            category?.let { add(it) }
-            addAll(styles)
-            addAll(tags.allValues())
-        }
-        return if (parts.isEmpty()) "（无明确条件）" else parts.joinToString("、")
+    fun submit() = runSearch()
+
+    fun applySuggestion() {
+        val q = _state.value.suggestion ?: return
+        updateAndSearch { s -> s.copy(suggestion = null, tags = s.tags.mergedWith(q.tags),
+            categoryIds = s.categoryIds + listOfNotNull(s.taxonomy.findByName(TaxonomyKind.CATEGORY, q.category)?.id),
+            styleIds = s.styleIds + q.styles.mapNotNull { s.taxonomy.findByName(TaxonomyKind.STYLE, it)?.id }) }
     }
+    fun dismissSuggestion() = _state.update { it.copy(suggestion = null) }
 
     private fun updateAndSearch(transform: (SearchUiState) -> SearchUiState) {
         interpretationJob?.cancel()
@@ -176,7 +172,7 @@ class SearchViewModel @Inject constructor(
                 return@launch
             }
             ensureActive()
-            _state.update { it.copy(results = results, searched = true, searching = false) }
+            _state.update { it.copy(results = results.results, searched = true, searching = false, message = results.warning) }
         }
     }
 

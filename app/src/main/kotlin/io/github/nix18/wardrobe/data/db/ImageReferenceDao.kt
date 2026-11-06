@@ -2,6 +2,8 @@ package io.github.nix18.wardrobe.data.db
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
+import io.github.nix18.wardrobe.core.model.WornGarment
 
 /** 本地文件生命周期的唯一引用清单，避免新增图片类型后被启动清理误删。 */
 @Dao
@@ -21,5 +23,14 @@ interface ImageReferenceDao {
         UNION SELECT image FROM background_templates WHERE deletedAt IS NULL
         UNION SELECT sourceImage FROM background_templates WHERE deletedAt IS NULL AND sourceImage IS NOT NULL
     """)
-    suspend fun all(): List<String>
+    suspend fun entityFiles(): List<String>
+
+    @Query("SELECT garmentSelection FROM outfits WHERE deletedAt IS NULL")
+    suspend fun outfitSelections(): List<OutfitSelectionRow>
+
+    @Transaction
+    suspend fun all(): List<String> = entityFiles() + outfitSelections().flatMap { row -> row.garmentSelection.mapNotNull { it.sourceFile } }
+
 }
+
+data class OutfitSelectionRow(val garmentSelection: List<WornGarment>)

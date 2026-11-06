@@ -62,6 +62,9 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.NormalizedRect
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
@@ -91,7 +94,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class OutfitGarment(val id: String, val name: String, val thumbName: String?)
+data class OutfitGarment(val id: String, val name: String, val thumbName: String?, val garmentId: String = id, val bbox: NormalizedRect? = null, val category: String = "")
 
 data class OutfitDetailUiState(
     val loading: Boolean = true,
@@ -112,6 +115,7 @@ class OutfitDetailViewModel @Inject constructor(
     private val imageStore: ImageStore,
     private val poses: PoseRepository,
     private val backgrounds: BackgroundRepository,
+    private val taxonomy: TaxonomyRepository,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<OutfitDetailRoute>().id
     private val _state = MutableStateFlow(OutfitDetailUiState())
@@ -121,13 +125,22 @@ class OutfitDetailViewModel @Inject constructor(
         viewModelScope.launch {
             outfits.observe(id).collect { outfit ->
                 val modelName = outfit?.bodyProfileId?.let { bodies.get(it)?.name }
-                val garments = outfit?.garmentIds?.let { ids ->
-                    garmentRepository.getMany(ids).map { g ->
-                        // 照片里有几类衣物、只穿了其中几类时注明
-                        val parts = outfit.garmentParts[g.id].orEmpty().joinToString("、") { it.label }
-                        OutfitGarment(g.id, if (parts.isEmpty()) g.displayName else "${g.displayName}（$parts）", g.coverImage?.thumbName)
-                    }
-                }.orEmpty()
+                val catalog = taxonomy.current().catalog
+                val byId = garmentRepository.getMany(outfit?.garmentIds.orEmpty()).associateBy { it.id }
+                val garments = outfit?.worn.orEmpty().flatMap { worn ->
+                    val original = byId[worn.garmentId]
+                    val selected = worn.snapshot?.let(::listOf) ?: original?.let { g ->
+                        val parts = g.tryOn.identifiedParts
+                        when {
+                            worn.partId != null -> parts.filter { it.id == worn.partId }
+                            worn.type != null -> parts.filter { it.type == worn.type }
+                            else -> parts
+                        }
+                    }.orEmpty()
+                    if (selected.isEmpty()) listOf(OutfitGarment(worn.key, "原单品已移除", null, worn.garmentId))
+                    else selected.map { part -> OutfitGarment("${worn.garmentId}#${part.id}", part.name,
+                        worn.sourceFile ?: original?.imageFor(part)?.fileName, worn.garmentId, part.bbox, catalog.name(part.categoryId)) }
+                }.distinctBy { it.id }
                 val poseName = poses.guide(outfit?.poseId)?.name
                 _state.update { OutfitDetailUiState(false, outfit, modelName, garments, poseName, backgrounds.get(outfit?.backgroundId)?.name) }
             }
@@ -169,6 +182,7 @@ fun OutfitDetailScreen(
     onBack: () -> Unit,
     onOpenGarment: (String) -> Unit,
     onTryAgain: (String) -> Unit,
+    onOpenPiece: (String, String?) -> Unit = { id, _ -> onOpenGarment(id) },
     viewModel: OutfitDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -239,7 +253,7 @@ fun OutfitDetailScreen(
                         AiLabelledImage(file, Modifier.fillMaxSize())
                     }
                 }
-                OutfitInfo(state, onOpenGarment)
+                OutfitInfo(state, onOpenPiece)
                 Button(
                     onClick = { onTryAgain(outfit.id) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 46.dp),
@@ -287,7 +301,7 @@ fun OutfitDetailScreen(
 }
 
 @Composable
-private fun OutfitInfo(state: OutfitDetailUiState, onOpenGarment: (String) -> Unit) {
+internal fun OutfitInfo(state: OutfitDetailUiState, onOpenPiece: (String, String?) -> Unit) {
     val outfit = state.outfit ?: return
     val format = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -303,19 +317,20 @@ private fun OutfitInfo(state: OutfitDetailUiState, onOpenGarment: (String) -> Un
             Spacer(Modifier.height(6.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(0.dp)) {
                 items(state.garments, key = { it.id }) { garment ->
-                    Column(Modifier.width(72.dp).clickable { onOpenGarment(garment.id) }) {
-                        LocalImage(
-                            garment.thumbName,
-                            contentDescription = garment.name,
-                            modifier = Modifier.size(72.dp).clip(MaterialTheme.shapes.small),
+                    Column(Modifier.width(96.dp).clickable { onOpenPiece(garment.garmentId, garment.id.substringAfter("#", "").ifBlank { null }) }) {
+                        GarmentPartImage(
+                            garment.thumbName, garment.bbox,
+                            name = garment.name,
+                            modifier = Modifier.size(96.dp).clip(MaterialTheme.shapes.small),
                         )
                         Text(
                             garment.name,
                             style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp),
                         )
+                        if (garment.category.isNotBlank()) Text(garment.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

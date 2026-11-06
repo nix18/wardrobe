@@ -23,7 +23,7 @@ import androidx.room.TypeConverters
         PoseTemplateEntity::class,
         BackgroundEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

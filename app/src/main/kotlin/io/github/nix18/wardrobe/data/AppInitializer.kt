@@ -46,6 +46,7 @@ class AppInitializer @Inject constructor(
             runCatching {
                 taxonomy.seedDefaultsIfEmpty()
                 bodies.seedDefaultsIfEmpty()
+                garments.refreshSearchText()
                 garments.requeueInterrupted()
                 scheduler.enqueuePendingAnalysis()
                 val s = settings.current()

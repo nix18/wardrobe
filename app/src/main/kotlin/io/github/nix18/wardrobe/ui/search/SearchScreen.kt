@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.ui.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.GarmentCard
@@ -77,6 +80,7 @@ fun SearchScreen(
     onCreateFromImage: (uri: String, handoffKey: String?) -> Unit,
     onOpenAiSettings: () -> Unit,
     initialTab: Int = 0,
+    onOpenPiece: (String, String) -> Unit = { id, _ -> onOpenGarment(id) },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     Scaffold(
@@ -94,7 +98,7 @@ fun SearchScreen(
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                0 -> TagSearchContent(onOpenGarment)
+                0 -> TagSearchContent(onOpenGarment, onOpenPiece)
                 else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     DuplicateCheckContent(onOpenGarment, onCreateFromImage, onOpenAiSettings)
                 }
@@ -107,13 +111,13 @@ fun SearchScreen(
 
 /** 搜索页常用标签展示的维度 */
 private val QUICK_DIMENSIONS = listOf(
-    TagDimension.CATEGORY, TagDimension.COLOR, TagDimension.SEASON, TagDimension.OCCASION,
+    TagDimension.COLOR, TagDimension.SEASON, TagDimension.OCCASION,
     TagDimension.STYLE, TagDimension.MATERIAL, TagDimension.PATTERN,
 )
 
 /** 搜索条件（白色区块）与结果（双列瀑布流卡片）放在同一个瀑布流里，一起滚动 */
 @Composable
-private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchViewModel = hiltViewModel()) {
+private fun TagSearchContent(onOpenGarment: (String) -> Unit, onOpenPiece: (String, String) -> Unit, viewModel: SearchViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -124,8 +128,12 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
         snackbar = snackbar,
         actions = SearchActions(
             onOpenGarment = onOpenGarment,
+            onOpenPiece = onOpenPiece,
             onText = viewModel::setText,
             onInterpret = viewModel::interpretWithAi,
+            onSubmit = viewModel::submit,
+            onApplySuggestion = viewModel::applySuggestion,
+            onDismissSuggestion = viewModel::dismissSuggestion,
             onClear = viewModel::clear,
             onToggleTag = viewModel::toggleTag,
             onToggleCategory = viewModel::toggleCategory,
@@ -139,8 +147,12 @@ private fun TagSearchContent(onOpenGarment: (String) -> Unit, viewModel: SearchV
 /** 按标签搜索的操作；默认空实现便于预览与截图 */
 internal class SearchActions(
     val onOpenGarment: (String) -> Unit = {},
+    val onOpenPiece: (String, String) -> Unit = { _, _ -> },
     val onText: (String) -> Unit = {},
     val onInterpret: () -> Unit = {},
+    val onSubmit: () -> Unit = {},
+    val onApplySuggestion: () -> Unit = {},
+    val onDismissSuggestion: () -> Unit = {},
     val onClear: () -> Unit = {},
     val onToggleTag: (TagDimension, String) -> Unit = { _, _ -> },
     val onToggleCategory: (String) -> Unit = {},
@@ -151,6 +163,7 @@ internal class SearchActions(
 
 @Composable
 internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, actions: SearchActions) {
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
@@ -186,10 +199,16 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                             }
                         },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { if (state.aiConfigured) actions.onInterpret() }),
+                        keyboardActions = KeyboardActions(onSearch = { actions.onSubmit() }),
                         modifier = Modifier.fillMaxWidth(),
                     )
 
+                    state.suggestion?.let { suggestion ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text("AI 建议：" + (listOfNotNull(suggestion.category) + suggestion.styles + suggestion.tags.allValues()).distinct().joinToString("、"), style = MaterialTheme.typography.bodySmall)
+                            Row { TextButton(onClick = actions.onApplySuggestion) { Text("应用筛选") }; TextButton(onClick = actions.onDismissSuggestion) { Text("忽略") } }
+                        }
+                    }
                     // 已选标签
                     val selected = TagDimension.entries.flatMap { d -> state.tags[d].map { d to it } }
                     if (selected.isNotEmpty()) {
@@ -206,6 +225,12 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                         }
                     }
 
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val count = state.categoryIds.size + state.styleIds.size + state.locationIds.size + if (state.favoritesOnly) 1 else 0
+                        TextButton(onClick = { filtersExpanded = !filtersExpanded }) { Text(if (filtersExpanded) "收起筛选" else "筛选" + if (count > 0) " · $count 项" else "") }
+                        if (count > 0) Text((state.taxonomy.names(state.categoryIds.toList()) + state.taxonomy.names(state.styleIds.toList()) + state.taxonomy.names(state.locationIds.toList())).joinToString("、"), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    }
+                    if (filtersExpanded) {
                     // 结构化筛选
                     FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.name }, state.categoryIds, actions.onToggleCategory)
                     FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.name }, state.styleIds, actions.onToggleStyle)
@@ -223,6 +248,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                             )
                         },
                     )
+                    }
                 }
             }
 
@@ -285,7 +311,9 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                     }
                 }
                 items(state.results, key = { it.garment.id }) { result ->
-                    val subtitle = if (result.matchedTerms.isNotEmpty()) {
+                    val subtitle = if (result.matchedParts.isNotEmpty()) {
+                        "命中：" + result.matchedParts.joinToString("、") { it.name }
+                    } else if (result.matchedTerms.isNotEmpty()) {
                         stringResource(R.string.search_matched, result.matchedTerms.joinToString("、"))
                     } else {
                         listOfNotNull(
@@ -293,11 +321,15 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                             state.taxonomy.name(result.garment.locationId),
                         ).joinToString(" · ")
                     }
-                    GarmentCard(
-                        garment = result.garment,
-                        subtitle = subtitle,
-                        onClick = { actions.onOpenGarment(result.garment.id) },
-                    )
+                    Column {
+                        GarmentCard(garment = result.garment, subtitle = subtitle, onClick = { actions.onOpenGarment(result.garment.id) })
+                        result.matchedParts.take(3).forEach { part ->
+                            Row(Modifier.fillMaxWidth().clickable { actions.onOpenPiece(result.garment.id, part.id) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                GarmentPartImage(result.partImages[part.id], part.bbox, part.name, Modifier.size(40.dp))
+                                Text(part.name, style = MaterialTheme.typography.labelSmall, maxLines = 2, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
