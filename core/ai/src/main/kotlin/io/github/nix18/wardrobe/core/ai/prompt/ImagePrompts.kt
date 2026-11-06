@@ -209,7 +209,7 @@ object ImagePrompts {
                 Together.GRID -> if (english) "the ${viewName(view, true)} column of Image 1" else "图1的${view.label}那一列"
                 Together.SET -> imageRef(i + 1, english)
             }
-            tryOnViewRule(view, view, english, posed, baseRef)
+            tryOnViewRule(view, TryOnView.FRONT, english, posed, baseRef)
         }
         return mapOf(
             OUTPUT to outputTogether(together, views, english, posed),
@@ -251,7 +251,10 @@ object ImagePrompts {
     private fun wardrobeRule(items: List<GarmentInfo>, views: List<TryOnView>, english: Boolean): String {
         val list = items.mapIndexed { i, item -> "${i + 1}. ${garmentLine(item, english)}" }.joinToString("\n")
         return if (english) {
-            "Selected wardrobe: exactly ${items.size} separate items, all mandatory in EVERY requested view:\n$list\n" +
+            "Selected wardrobe: exactly ${items.size} separate items, worn in EVERY requested view (occlusion may hide them):\n$list\n" +
+                "Treat each accessory as its own physical object and body location, not as interchangeable alternatives. A pair of socks stays on BOTH calves at the specified height; exposed skin must not replace visible sock fabric in another view. " +
+                "Hair accessories transfer ONLY the clips/band/tie: preserve the model's hair length, colour including ends, parting, ponytail count and tie positions from the canonical model reference. Never borrow hair from clothing/accessory photos. " +
+                "No unselected accessories or socks from clothing photos. Keep any retained base clothing from the SAME canonical front source in every view. " +
                 "Use this SAME inventory and inside-to-outside order for all views. Do not merge same-slot items, substitute one for another, or drop a cardigan, inner top, underskirt, sock/leg warmer or bag. " +
                 "Overlapping crops can show other selected garments; each crop supplies ONLY its named item. Treat these as separate layers, never as alternative outfit options. " +
                 "Preserve the reference construction and styling: skirt tier count and contrasting ruffle/underskirt hem, openings/ties, sleeve/cuff length, sock height and boot colour blocks. " +
@@ -259,7 +262,9 @@ object ImagePrompts {
                 "Front openings, front ties and their bows, and front ornaments remain on the FRONT of the body; do not copy or move them onto the back to make them visible. " +
                 "Infer only unseen surfaces conservatively; no new tiers, bows or decorations.\n" + garmentPlacements(items, views, english)
         } else {
-            "本次选定共 ${items.size} 件独立衣物，每个视角都必须穿齐：\n$list\n" +
+            "本次选定共 ${items.size} 件独立衣物，每个视角都必须穿齐（允许正确遮挡）：\n$list\n" +
+                "配饰是不同身体位置的独立物品，不是备选。成对袜子在双小腿保持相同袜高，可见袜面不能在其他视角变成裸腿。" +
+                "发饰只迁移物品本身：发长、发色及发尾颜色、分缝、发束数量和扎点遵循同一权威模特图，不采用配饰照片里人物的头发。未选的袜子和配饰不从衣物图附带复制；保留的底图穿着也始终来自同一正面基准。" +
                 "所有视角沿用同一份清单和由内到外的层次。同部位的多件不是备选，不能合并、互相替换或漏掉外搭、内搭、衬裙、袜子/腿套和包。" +
                 "裁剪图可能含有重叠衣物，每张只提供标注的那件。保留原图的裙摆层数及异色花边/衬裙边、开合与系带、袖口长度、袜高和靴子的拼色。" +
                 "遮挡可随视角改变，但衣物结构不变。各单品描述中的画面方向均指来源照片，不是当前输出画面。不对称特征固定在人物同一身体侧，正面画面左转到背面画面右；仅保守补全看不到的表面，不添加层数、蝴蝶结或装饰。" +
@@ -269,7 +274,7 @@ object ImagePrompts {
 
     /** 将识别说明中以来源照片为准的位置，转换为当前输出视角的明确位置，不再让独立请求自行猜镜像。 */
     private fun garmentPlacements(items: List<GarmentInfo>, views: List<TryOnView>, english: Boolean): String {
-        val clauses = items.flatMap { item ->
+        val clauses = items.filterNot { it.description.contains("身体侧：") }.flatMap { item ->
             item.description.split(Regex("[，,。；;]"))
                 .filter { it.contains("画面左侧") || it.contains("画面右侧") || it.contains("image-left", true) || it.contains("image-right", true) || it.contains("left side of the image", true) || it.contains("right side of the image", true) }
         }.distinct()
@@ -343,12 +348,12 @@ object ImagePrompts {
         return when (together) {
             Together.GRID -> if (english) {
                 "Produce ONE landscape multi-view try-on image about $ratio wide: $n equal-width columns side by side, from left to right $names, " +
-                    "laid out exactly like Image 1. Each column shows one whole person from head to feet at the same size, position and floor line as in Image 1" +
+                    "using Image 1 only as the same canonical person/wardrobe baseline repeated in each panel; render the requested DIFFERENT viewpoints. Each column shows one whole person from head to feet at the same size, position and floor line as in Image 1" +
                     (if (posed) " (in the pose required below, not the standing pose of Image 1), " else ", ") +
                     "with a complete environment repeated in each column, no dividing lines, frames or labels. Keep every body and garment wholly inside its own column. " +
                     "The camera, background and lighting are fixed; only the same person in the same outfit turns in place."
             } else {
-                "生成一张横版的多视角试穿图，宽高比约 $ratio：画面从左到右分成 $n 个等宽的列，依次是$names，排版与图1完全一致；" +
+                "生成一张横版的多视角试穿图，宽高比约 $ratio：画面从左到右分成 $n 个等宽的列，依次是$names，图1各列均为同一正面权威底图，须转成要求的不同视角；" +
                     "每列一个完整的全身人物，大小、位置和地面线与图1相同" + (if (posed) "（姿势按下面的动作要求，不沿用图1的站姿）" else "") +
                     "；每列重复同一个完整场景，不要分隔线、边框和标签，人物和衣物完整处于各自那一列内。" +
                     "相机、背景和光线固定，仅同一位模特穿同一套衣物原地转身。"
@@ -421,19 +426,19 @@ object ImagePrompts {
 
     private fun gridBaseRole(views: List<TryOnView>, english: Boolean, posed: Boolean): String = if (english) {
         val names = views.joinToString(", ") { if (it == TryOnView.SIDE) "side (turned 90° to the right, facing the left of the image)" else viewName(it, true) }
-        "the model base images: the same model's ${views.size} full-body views side by side, from left to right: $names. " +
+        "the model base images: the same canonical FRONT-view model image repeated ${views.size} times; these are not pre-rotated views. Output views must be $names. " +
             "Keep this person's appearance and body" + if (posed) "" else " and the pose in each view"
     } else {
         val names = views.joinToString("、") { if (it == TryOnView.SIDE) "侧面（身体向右转 90 度、面朝画面左侧）" else it.label }
-        "模特底图：同一位模特的 ${views.size} 个视角全身照并排拼在一起，从左到右依次是$names；保持此人的外貌、身材" + if (posed) "" else "与各视角的姿势"
+        "模特底图：同一正面模特底图重复 ${views.size} 列，各列共享身份、发型和原有穿着；输出必须转为$names；保持此人的外貌、身材" + if (posed) "" else "与各视角的姿势"
     }
 
     private fun setBaseRole(view: TryOnView, n: Int, english: Boolean, posed: Boolean): String = if (english) {
         val facing = if (view == TryOnView.SIDE) ", facing the left of the image" else ""
-        "the model base for image $n of the set (${viewName(view, true)} view, full body$facing). Keep this person's appearance and body" + if (posed) "" else " and pose"
+        "the canonical FRONT model reference for output $n (${viewName(view, true)} requested; turn the person to that viewpoint). Keep this person's appearance and body" + if (posed) "" else " and pose"
     } else {
         val facing = if (view == TryOnView.SIDE) "，面朝画面左侧" else ""
-        "模特底图（第 $n 张的底图，${view.label}全身照$facing），保持此人的外貌、身材" + if (posed) "" else "与姿势"
+        "正面权威模特底图（第 $n 张输出需转为${view.label}），保持此人的外貌、身材" + if (posed) "" else "与姿势"
     }
 
     private fun skeletonSheetRole(views: List<TryOnView>, english: Boolean): String = if (english) {
@@ -451,7 +456,7 @@ object ImagePrompts {
      */
     private fun poseRuleTogether(together: Together, views: List<TryOnView>, pose: PoseHint?, poseIndex: Int?, english: Boolean): String {
         if (pose == null) {
-            return if (english) "In every view keep the pose of that view's model base image and only change the clothes." else "每个视角的姿势与对应的模特底图保持一致，只更换衣物。"
+            return if (english) "Use the canonical model pose rotated into each requested viewpoint, keeping the same body configuration and wardrobe baseline." else "同一正面基准的姿态与穿着转到要求的各视角，不把重复正面底图当成已有侧面或背面。"
         }
         if (pose.photo && poseIndex != null) {
             return views.joinToString(if (english) " " else "") { photoPoseRule(it, pose, poseIndex, english) }
@@ -514,9 +519,9 @@ object ImagePrompts {
     private fun identityRole(identity: Identity, english: Boolean): String = when (identity) {
         Identity.HEAD -> if (english) {
             "a head-and-shoulders close-up of the same model, where the face is larger and more detailed. Follow it for the face, facial features, " +
-                "hairstyle and skin tone; ignore its framing"
+                "skin tone and face details; hair length, colour, parting and ponytail arrangement follow the canonical front BODY reference, not this crop. Ignore its framing"
         } else {
-            "同一位模特的头肩特写，脸更大、细节更清楚：人物的脸、五官、发型和肤色以它为准，不要照搬它的构图"
+            "同一位模特的头肩特写，脸更大、细节更清楚：脸、五官和肤色以它为准；发长、发色、分缝与扎发遵循共同正面全身基准，不采用局部特写的不同发型，也不照搬构图"
         }
         Identity.FRONT -> if (english) {
             "the model's original front-view portrait. Follow it for the face, facial features, hairstyle and skin tone; ignore its clothing, pose and viewpoint"

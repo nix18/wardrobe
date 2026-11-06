@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.data.repo
 
 import androidx.room.withTransaction
 import io.github.nix18.wardrobe.core.domain.SearchRanker
+import io.github.nix18.wardrobe.core.domain.GarmentClassification
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
@@ -14,6 +15,7 @@ import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.toDomain
+import io.github.nix18.wardrobe.data.db.allCategoryIds
 import io.github.nix18.wardrobe.data.db.toEntity
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.image.StoredImage
@@ -103,9 +105,10 @@ object AnalysisMerger {
         val previous = draft.tryOn.identifiedParts
         val unused = previous.toMutableList()
         val recognized = analysis.parts.map { part ->
-            val match = unused.firstOrNull { it.type == part.type && it.name == part.name }
+            val classified = taxonomy.catalog.classify(part, categories)
+            val match = unused.firstOrNull { it.type == classified.type && it.name == classified.name }
             if (match != null) unused.remove(match)
-            part.copy(id = match?.id ?: part.id.ifBlank { Ids.newId() }, imageId = sourceImageId)
+            classified.copy(id = match?.id ?: part.id.ifBlank { Ids.newId() }, imageId = sourceImageId)
         }
         val keepParts = draft.tryOn.partsEdited && !overwrite
         return draft.copy(
@@ -188,7 +191,8 @@ class GarmentRepository @Inject constructor(
         val keptIds = images.map { it.id }.toSet()
         val removed = existingImages.filter { it.id !in keptIds }.map { it.copy(deletedAt = now, updatedAt = now) }
 
-        val garment = Garment(
+        val snapshot = taxonomy.current()
+        val garment = GarmentClassification.normalize(Garment(
             id = id,
             name = draft.name.trim(),
             categoryIds = draft.categoryIds.distinct(),
@@ -207,13 +211,13 @@ class GarmentRepository @Inject constructor(
             analyzedAt = draft.analyzedAt,
             createdAt = draft.createdAt ?: now,
             updatedAt = now,
-        )
-        val snapshot = taxonomy.current()
+        ), snapshot.catalog)
         db.withTransaction {
             dao.upsert(garment.toEntity(searchTextOf(garment, snapshot)))
             dao.upsertImages(images.map { it.toEntity() } + removed)
         }
-        imageStore.delete(removed.flatMap { listOf(it.fileName, it.thumbName) })
+        val referenced = db.imageReferenceDao().all().toSet()
+        imageStore.delete(removed.flatMap { listOf(it.fileName, it.thumbName) }.filterNot { it in referenced })
         vectorIndex.index(garment, snapshot)
         return garment
     }
@@ -269,7 +273,8 @@ class GarmentRepository @Inject constructor(
             dao.softDelete(id, now)
             dao.softDeleteImagesOf(id, now)
         }
-        imageStore.delete(images.flatMap { listOf(it.fileName, it.thumbName) })
+        val referenced = db.imageReferenceDao().all().toSet()
+        imageStore.delete(images.flatMap { listOf(it.fileName, it.thumbName) }.filterNot { it in referenced })
         vectorIndex.remove(id)
     }
 
@@ -279,9 +284,9 @@ class GarmentRepository @Inject constructor(
         val all = dao.getAllActive()
         db.withTransaction {
             all.forEach { row ->
-                val garment = row.toDomain()
+                val garment = GarmentClassification.normalize(row.toDomain(), snapshot.catalog)
                 val text = searchTextOf(garment, snapshot)
-                if (text != row.garment.searchText) dao.upsert(row.garment.copy(searchText = text))
+                if (text != row.garment.searchText || garment.categoryIds != row.garment.allCategoryIds || garment.tryOn != row.garment.tryOn) dao.upsert(garment.toEntity(text))
             }
         }
     }

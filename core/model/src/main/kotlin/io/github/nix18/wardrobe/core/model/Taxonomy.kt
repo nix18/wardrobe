@@ -17,6 +17,7 @@ data class TaxonomyItem(
     val note: String = "",
     /** 仅 CATEGORY 使用：该类别默认对应的试穿版型 */
     val garmentType: GarmentType = GarmentType.NONE,
+    val parentId: String? = null,
     val sortOrder: Int = 0,
     val createdAt: Long,
     override val updatedAt: Long,
@@ -57,6 +58,21 @@ object DefaultTaxonomy {
         Seed("style-french", "法式"),
     )
 
+    private val addedCategories = listOf(
+        Seed("cat-headband", "发箍", GarmentType.ACCESSORY),
+        Seed("cat-hairclip", "发夹", GarmentType.ACCESSORY),
+        Seed("cat-hairtie", "发圈", GarmentType.ACCESSORY),
+        Seed("cat-hair", "发饰", GarmentType.ACCESSORY),
+        Seed("cat-socks", "袜子", GarmentType.ACCESSORY),
+        Seed("cat-legwarmers", "腿套", GarmentType.ACCESSORY),
+        Seed("cat-necklace", "项链", GarmentType.ACCESSORY),
+        Seed("cat-earrings", "耳饰", GarmentType.ACCESSORY),
+        Seed("cat-bracelet", "手饰", GarmentType.ACCESSORY),
+        Seed("cat-belt", "腰带", GarmentType.ACCESSORY),
+        Seed("cat-scarf", "围巾", GarmentType.ACCESSORY),
+        Seed("cat-unclassified", "未分类"),
+    )
+
     private val styles = listOf(
         Seed("style-casual", "休闲"),
         Seed("style-commute", "通勤"),
@@ -81,7 +97,7 @@ object DefaultTaxonomy {
     )
 
     fun all(now: Long): List<TaxonomyItem> =
-        categories.toItems(TaxonomyKind.CATEGORY, now) +
+        (categories + addedCategories).toItems(TaxonomyKind.CATEGORY, now) +
             styles.toItems(TaxonomyKind.STYLE, now) +
             locations.toItems(TaxonomyKind.LOCATION, now)
 
@@ -90,7 +106,7 @@ object DefaultTaxonomy {
      * 修改时间取一个很早的固定值：任何设备上的真实修改（包括删除）在同步合并时都会胜出，补项不会把用户删掉的项“复活”。
      */
     fun addedLater(now: Long): List<TaxonomyItem> =
-        addedStyles.toItems(TaxonomyKind.STYLE, now).map { it.copy(updatedAt = SEEDED_AT) }
+        (addedStyles.toItems(TaxonomyKind.STYLE, now) + addedCategories.toItems(TaxonomyKind.CATEGORY, now)).map { it.copy(updatedAt = SEEDED_AT) }
 
     private const val SEEDED_AT = 1L
 
@@ -101,6 +117,7 @@ object DefaultTaxonomy {
             name = seed.name,
             note = seed.note,
             garmentType = seed.type,
+            parentId = if (kind == TaxonomyKind.CATEGORY) CategoryCatalog.defaultParent(seed.id) else null,
             sortOrder = index,
             createdAt = now,
             updatedAt = now,

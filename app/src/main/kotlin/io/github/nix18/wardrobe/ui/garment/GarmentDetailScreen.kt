@@ -113,6 +113,7 @@ fun GarmentDetailScreen(
             if (garment != null) {
                 DetailBottomBar(
                     favorite = garment.favorite,
+                    tryOnLabel = if (viewModel.focusedPartId != null) "试穿这件" else if (garment.tryOn.detected.size > 1) "试穿整套" else null,
                     onEdit = { onEdit(garment.id) },
                     onToggleFavorite = viewModel::toggleFavorite,
                     onTryOn = { onTryOn(garment.id) },
@@ -132,6 +133,7 @@ fun GarmentDetailScreen(
                 garment = garment,
                 taxonomy = state.taxonomy,
                 onEditParts = { onEdit(garment.id) },
+                focusedPartId = viewModel.focusedPartId,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -155,8 +157,11 @@ internal fun GarmentDetailContent(
     taxonomy: TaxonomySnapshot,
     modifier: Modifier = Modifier,
     onEditParts: (() -> Unit)? = null,
+    focusedPartId: String? = null,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val focus = garment.tryOn.identifiedParts.firstOrNull { it.id == focusedPartId }
+        if (focus != null) GarmentPartsOverview(garment.copy(tryOn = garment.tryOn.copy(detected = listOf(focus))), onEditParts, taxonomy.catalog)
         val images = garment.images.sortedBy { it.sortOrder }
         if (images.isNotEmpty()) {
             val pager = rememberPagerState { images.size }
@@ -205,7 +210,7 @@ internal fun GarmentDetailContent(
             Text(garment.displayName, style = MaterialTheme.typography.titleLarge)
 
             Spacer(Modifier.height(16.dp))
-            GarmentPartsOverview(garment, onEditParts)
+            if (focus == null) GarmentPartsOverview(garment, onEditParts, taxonomy.catalog)
 
             if (garment.tags.description.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
@@ -254,9 +259,6 @@ internal fun GarmentDetailContent(
             if (garment.brand.isNotBlank()) InfoRow(stringResource(R.string.edit_brand), garment.brand)
             if (garment.size.isNotBlank()) InfoRow(stringResource(R.string.edit_size), garment.size)
             garment.price?.let { InfoRow(stringResource(R.string.edit_price), "¥" + it.toBigDecimal().stripTrailingZeros().toPlainString()) }
-            taxonomy.names(garment.categoryIds).takeIf { it.isNotEmpty() }?.let {
-                InfoRow(stringResource(R.string.detail_category), it.joinToString("、"))
-            }
             taxonomy.name(garment.locationId)?.let { InfoRow(stringResource(R.string.detail_location), it) }
             garment.analyzedBy?.let { model ->
                 InfoRow(
@@ -275,6 +277,7 @@ internal fun DetailBottomBar(
     onEdit: () -> Unit,
     onToggleFavorite: () -> Unit,
     onTryOn: () -> Unit,
+    tryOnLabel: String? = null,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.navigationBarsPadding()) {
@@ -300,7 +303,7 @@ internal fun DetailBottomBar(
                 Button(onClick = onTryOn, modifier = Modifier.weight(1f)) {
                     AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(tryOnLabel ?: stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

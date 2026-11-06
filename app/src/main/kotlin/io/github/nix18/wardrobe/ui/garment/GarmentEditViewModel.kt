@@ -189,11 +189,6 @@ class GarmentEditViewModel @Inject constructor(
 
     fun setPrice(value: String) = editDraft { it.copy(price = value.trim().toDoubleOrNull()) }
 
-    /** 类别可多选（如既是“上衣”又是“衬衫”），先选的为主类别 */
-    fun toggleCategory(id: String) = editDraft { d ->
-        d.copy(categoryIds = if (id in d.categoryIds) d.categoryIds - id else d.categoryIds + id)
-    }
-
     fun setLocation(id: String?) = editDraft { d -> d.copy(locationId = if (d.locationId == id) null else id) }
 
     fun toggleStyle(id: String) = editDraft { d ->
@@ -213,22 +208,14 @@ class GarmentEditViewModel @Inject constructor(
 
     fun setDescription(value: String) = editDraft { d -> d.copy(tags = d.tags.copy(description = value)) }
 
-    /**
-     * 点选试穿类别（见 [io.github.nix18.wardrobe.core.model.TryOnSpec.toggle]：照片里有几类衣物时可以多选）。
-     * “自动”识别出几类时它们显示为已勾选，点选以它们为起点
-     */
-    fun toggleTryOnType(type: GarmentType) = editDraft { d ->
-        val auto = d.autoTryOnTypes(_state.value.taxonomy)
-        d.copy(tryOn = d.tryOn.toggle(type, auto.ifEmpty { d.tryOn.chosenTypes }))
-    }
-
     private fun editParts(transform: (List<TryOnPart>) -> List<TryOnPart>) = editDraft { draft ->
         val parts = transform(draft.partsForEditing(_state.value.taxonomy))
         draft.copy(tryOn = draft.tryOn.copy(type = GarmentType.AUTO, parts = emptyList(), detected = parts, partsEdited = true))
     }
 
     fun savePart(part: TryOnPart) = editParts { list ->
-        if (list.any { it.id == part.id }) list.map { if (it.id == part.id) part else it } else list + part
+        val classified = _state.value.taxonomy.catalog.classify(part)
+        if (list.any { it.id == part.id }) list.map { if (it.id == part.id) classified else it } else list + classified
     }
 
     fun removePart(id: String) = editParts { list -> list.filterNot { it.id == id } }

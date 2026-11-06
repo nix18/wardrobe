@@ -112,27 +112,7 @@ data class TryOnSpec(
     /** 是否选了多个试穿类别 */
     val multiPart: Boolean get() = parts.size >= 2
 
-    /** 用户手动选的试穿类别（不含“自动”“不参与试穿”） */
-    val chosenTypes: List<GarmentType> get() = if (multiPart) parts else listOfNotNull(type.takeIf { it.wearable })
 
-    /**
-     * 点选一个试穿类别：“自动”“不参与试穿”单选；其余可以多选（一张照片里有几类衣物，如整套穿搭），
-     * 选了不止一个时记在 [parts]，第一个同时写在 [type]。
-     * [current] 是当前勾选的类别：“自动”识别出照片里有几类衣物时这几类显示为已勾选，点选以它们为起点
-     */
-    fun toggle(choice: GarmentType, current: List<GarmentType> = chosenTypes): TryOnSpec {
-        val next = when {
-            !choice.wearable -> emptyList()
-            choice in current -> current - choice
-            else -> current + choice
-        }
-        return when {
-            choice == GarmentType.NONE -> copy(type = GarmentType.NONE, parts = emptyList())
-            next.isEmpty() -> copy(type = GarmentType.AUTO, parts = emptyList())
-            next.size == 1 -> copy(type = next.single(), parts = emptyList())
-            else -> copy(type = next.first(), parts = next)
-        }
-    }
 }
 
 /** 照片里的一件衣物：试穿类别、在照片中的位置、简短名称（如“蓝色直筒牛仔裤”） */
@@ -147,11 +127,22 @@ data class TryOnPart(
     val enabled: Boolean = true,
     /** 来自哪张衣物照片；旧数据为空时使用封面。 */
     val imageId: String? = null,
+    /** 唯一的用户分类；type 仅由分类映射，接收旧数据和识别接口的粗类别。 */
+    val categoryId: String? = null,
+    val tags: GarmentTags = GarmentTags(),
+    val wearing: Wearing = Wearing(),
 )
 
 /** 按 [partId] 选择具体单品；旧记录仅有 [type] 时按类别展开；两者为空时带入整套启用单品。 */
 @Serializable
-data class WornGarment(val garmentId: String, val type: GarmentType? = null, val partId: String? = null) {
+data class WornGarment(
+    val garmentId: String,
+    val type: GarmentType? = null,
+    val partId: String? = null,
+    /** 任务提交时的单品信息，重试与历史展示共用。 */
+    val snapshot: TryOnPart? = null,
+    val sourceFile: String? = null,
+) {
     /** 新记录按件选择；旧的照片/类别选择仍可解码。 */
     val key: String get() = when {
         partId != null -> "$garmentId#part:$partId"

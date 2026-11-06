@@ -22,7 +22,7 @@ val gitCommitCount: Int = runCatching {
 val screenshots: Boolean = providers.gradleProperty("screenshots").isPresent
 
 /** 版本名：发布时由标签指定（./gradlew :app:assembleRelease -PappVersion=1.0.0），平时为 0.2.<提交数> */
-val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.2.$gitCommitCount"
+val appVersion: String = providers.gradleProperty("appVersion").orNull?.substringBefore("-r") ?: "0.2.$gitCommitCount"
 
 /**
  * 发布签名，从环境变量读取（CI 里来自仓库 Secrets，见 .github/workflows/release.yml）：

@@ -220,7 +220,7 @@ class TryOnAiServiceTest {
         assertEquals(3, images.size)
         assertEquals("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(byteArrayOf(3)), images[2], "头肩特写是最后一张")
         val prompt = body["prompt"]!!.jsonPrimitive.content
-        assertTrue(prompt.contains("图3：同一位模特的头肩特写，脸更大、细节更清楚：人物的脸、五官、发型和肤色以它为准"))
+        assertTrue(prompt.contains("图3：同一位模特的头肩特写，脸更大、细节更清楚：脸、五官和肤色以它为准"))
         assertTrue(prompt.contains("表情：自然放松"))
 
         val english = tryOnVars(view = TryOnView.SIDE, baseView = TryOnView.FRONT, identity = ImagePrompts.Identity.FRONT)
@@ -285,13 +285,13 @@ class TryOnAiServiceTest {
         assertFalse(body.containsKey("sequential_image_generation"))
         val prompt = body["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.startsWith("虚拟试穿：让模特换上参考图中的衣物。生成一张横版的多视角试穿图，宽高比约 9:4"))
-        assertTrue(prompt.contains("依次是正面、侧面、背面，排版与图1完全一致"))
-        assertTrue(prompt.contains("图1：模特底图：同一位模特的 3 个视角全身照并排拼在一起，从左到右依次是正面、侧面（身体向右转 90 度、面朝画面左侧）、背面"))
+        assertTrue(prompt.contains("依次是正面、侧面、背面，图1各列均为同一正面权威底图"))
+        assertTrue(prompt.contains("图1：模特底图：同一正面模特底图重复 3 列"))
         assertTrue(prompt.contains("图2：外套——驼色长款大衣"))
         assertTrue(prompt.contains("图3：同一位模特的头肩特写"))
-        assertTrue(prompt.contains("每个视角的姿势与对应的模特底图保持一致，只更换衣物。"))
-        assertTrue(prompt.contains("侧面视角：保持图1的侧面那一列中的侧身站姿"))
-        assertTrue(prompt.contains("背面视角：保持图1的背面那一列中背对镜头的站姿"))
+        assertTrue(prompt.contains("同一正面基准的姿态与穿着转到要求的各视角"))
+        assertTrue(prompt.contains("侧面视角：把模特转为身体向右转 90 度"))
+        assertTrue(prompt.contains("背面视角：让模特转身背对镜头"))
         assertTrue(prompt.contains("表情："), "有能看到脸的视角就写表情")
         assertFalse(prompt.contains("{{"))
         assertFalse(prompt.contains("不要拼图"))
@@ -357,7 +357,7 @@ class TryOnAiServiceTest {
         assertEquals(5, body["image"]!!.jsonArray.size)
         val prompt = body["prompt"]!!.jsonPrimitive.content
         assertTrue(prompt.contains("生成一组共 2 张独立的竖版 3:4 全身照（2 张单独的图片，不要拼成一张）：第 1 张是侧面，以图1为底图；第 2 张是背面，以图2为底图。"))
-        assertTrue(prompt.contains("图1：模特底图（第 1 张的底图，侧面全身照，面朝画面左侧），保持此人的外貌、身材\n"))
+        assertTrue(prompt.contains("图1：正面权威模特底图（第 1 张输出需转为侧面），保持此人的外貌、身材\n"))
         assertTrue(prompt.contains("图3：动作骨骼图（OpenPose 风格"))
         assertTrue(prompt.contains("从左到右依次是侧面、背面"))
         assertTrue(prompt.contains("动作改为图3中对应视角的骨骼所示的姿势，不要沿用模特底图中的站姿"))

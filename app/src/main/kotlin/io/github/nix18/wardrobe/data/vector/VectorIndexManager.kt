@@ -3,6 +3,10 @@ package io.github.nix18.wardrobe.data.vector
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.RemoteEmbedder
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.domain.SearchDocumentFactory
+import io.github.nix18.wardrobe.core.domain.GarmentClassification
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import io.github.nix18.wardrobe.core.vector.DocumentEmbedder
 import io.github.nix18.wardrobe.core.vector.HashingEmbedder
 import io.github.nix18.wardrobe.core.vector.IndexStats
@@ -29,6 +33,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import javax.inject.Inject
+import io.github.nix18.wardrobe.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Singleton
 
 /**
@@ -43,8 +52,12 @@ class VectorIndexManager @Inject constructor(
     private val settings: SettingsRepository,
     private val providers: AiProviderRepository,
     private val http: OkHttpClient,
+    @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
+    private val updates = ConcurrentHashMap<String, Job>()
+    private val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val changes = changed.asSharedFlow()
     private var index: SemanticIndex? = null
     private var indexKey: EmbeddingSettings? = null
 
@@ -73,7 +86,9 @@ class VectorIndexManager @Inject constructor(
     private suspend fun index(): SemanticIndex = mutex.withLock {
         val embedding = settings.current().embedding
         index?.takeIf { indexKey == embedding }?.let { return it }
-        SemanticIndex(createEmbedder(embedding), store).also {
+        val base = createEmbedder(embedding)
+        val projected = object : DocumentEmbedder by base { override val id = "${base.id}-${SearchDocumentFactory.VERSION}" }
+        SemanticIndex(projected, store).also {
             index = it
             indexKey = embedding
         }
@@ -90,26 +105,30 @@ class VectorIndexManager @Inject constructor(
         return HashingEmbedder(LOCAL_DIMENSION)
     }
 
-    fun documentFor(garment: Garment, taxonomy: TaxonomySnapshot): TagDocument = TagDocument.of(
-        tags = garment.tags,
-        name = garment.name,
-        categories = taxonomy.names(garment.categoryIds),
-        styles = taxonomy.names(garment.styleIds),
-        notes = (listOf(garment.notes) + garment.tryOn.identifiedParts.map { "${it.type.label} ${it.name} ${it.description}" })
-            .filter { it.isNotBlank() }.joinToString("；"),
-    )
+    private fun documents(garment: Garment, taxonomy: TaxonomySnapshot) = SearchDocumentFactory.documents(
+        GarmentClassification.normalize(garment, taxonomy.catalog), taxonomy.catalog)
 
     /** 写入/更新一件衣物的向量；失败只记录日志，不影响保存 */
-    suspend fun index(garment: Garment, taxonomySnapshot: TaxonomySnapshot? = null): Unit = withContext(Dispatchers.Default) {
-        runCatching {
-            val snapshot = taxonomySnapshot ?: taxonomy.current()
-            index().upsert(garment.id, documentFor(garment, snapshot))
-        }.onFailure { if (it is CancellationException) throw it; Log.w(TAG, "index ${garment.id} failed", it) }
-        Unit
+    suspend fun index(garment: Garment, taxonomySnapshot: TaxonomySnapshot? = null) {
+        updates.remove(garment.id)?.cancel()
+        updates[garment.id] = scope.launch(Dispatchers.Default) {
+            try {
+                val latest = garmentDao.get(garment.id)?.takeIf { it.garment.deletedAt == null }?.toDomain() ?: return@launch
+                val snapshot = taxonomySnapshot ?: taxonomy.current()
+                val docs = documents(latest, snapshot)
+                val semantic = index()
+                val keep = docs.map { it.key }.toSet()
+                semantic.keys().filter { (it == garment.id || it.startsWith("${garment.id}#")) && it !in keep }.forEach { semantic.remove(it) }
+                semantic.upsertBatch(docs.map { it.key to it.document })
+                changed.tryEmit(Unit)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.w(TAG, "index ${garment.id} failed", e) }
+        }
     }
 
     suspend fun remove(garmentId: String): Unit = withContext(Dispatchers.Default) {
-        runCatching { index().remove(garmentId) }.onFailure { if (it is CancellationException) throw it }
+        updates.remove(garmentId)?.cancel()
+        runCatching { val semantic = index(); semantic.keys().filter { it == garmentId || it.startsWith("$garmentId#") }.forEach { semantic.remove(it) }; changed.tryEmit(Unit) }.onFailure { if (it is CancellationException) throw it }
         Unit
     }
 
@@ -120,10 +139,16 @@ class VectorIndexManager @Inject constructor(
         topK: Int,
         minScore: Float = Float.NEGATIVE_INFINITY,
         filter: ((String) -> Boolean)? = null,
-    ): List<VectorHit> = withContext(Dispatchers.Default) { index().search(document, topK, minScore, filter) }
+    ): List<VectorHit> = withContext(Dispatchers.Default) {
+        val semantic = index()
+        semantic.search(document, semantic.stats().count, minScore) { filter?.invoke(it.substringBefore('#')) != false }
+            .groupBy { it.id.substringBefore('#') }.map { (id, hits) -> VectorHit(id, hits.maxOf { it.score }) }.sortedByDescending { it.score }.take(topK)
+    }
 
     suspend fun scoreAll(document: TagDocument, ids: Collection<String>): Map<String, Float> =
         withContext(Dispatchers.Default) { index().scoreAll(document, ids) }
+
+    suspend fun missing(ids: Collection<String>): List<String> = index().missing(ids)
 
     suspend fun stats(): IndexStats = withContext(Dispatchers.Default) { index().stats() }
 
@@ -133,10 +158,11 @@ class VectorIndexManager @Inject constructor(
      */
     suspend fun reconcile(onProgress: (Int, Int) -> Unit = { _, _ -> }): Unit = withContext(Dispatchers.Default) {
         val snapshot = taxonomy.current()
-        val docs = garmentDao.getAllActive().map { it.toDomain() }.map { it.id to documentFor(it, snapshot) }
+        val docs = garmentDao.getAllActive().flatMap { documents(it.toDomain(), snapshot) }.map { it.key to it.document }
         val semantic = index()
         val batch = if (indexKey?.mode == EmbeddingMode.REMOTE) 10 else 64
         semantic.rebuild(docs, batchSize = batch, onProgress = onProgress)
+        changed.tryEmit(Unit)
         Unit
     }
 

@@ -538,12 +538,12 @@ private fun GarmentPicker(
                 garment = garment,
                 layer = state.layerOf(state.slot, garment.id),
                 // 同一位置选了多件时才显示层次编号
-                showLayer = selected.size > 1,
+                showLayer = selected.size > 1 && state.slot != TryOnSlot.ACCESSORY,
                 onClick = { onToggle(garment) },
             )
         }
     }
-    if (selected.size > 1) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (selected.size > 1 && state.slot != TryOnSlot.ACCESSORY) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("已选${state.slot.label} · 由内到外", style = MaterialTheme.typography.labelMedium)
         selected.forEachIndexed { i, id ->
             val item = items.firstOrNull { it.id == id } ?: return@forEachIndexed

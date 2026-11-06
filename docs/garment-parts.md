@@ -13,11 +13,11 @@
 
 ## 数据边界
 
-`TryOnSpec.detected` 保存有序的 `TryOnPart`：`id / type / name / description / bbox / enabled / imageId`。类别是检索标签，
+`TryOnSpec.detected` 保存有序的 `TryOnPart`：`id / categoryId / name / description / tags / wearing / bbox / enabled / imageId`。类别是检索标签，
 不是独立衣物的身份；不再按 `GarmentType` 去重。`identifiedParts` 为旧 JSON 生成确定性的兼容键；新识别使用 UUID。
 
 `TryOnResolver` 优先使用逐件清单，兼容旧的手动类别过滤和无识别结果的单品推断。`WornGarment.partId` 标识具体单品，
-旧的仅照片、仅类别选择仍可展开。`Outfit.garmentSelection` 按实际顺序保存精确选择，Room 10→11 只加列，旧历史仍从 `garmentParts` 还原。
+旧的仅照片、仅类别选择仍可展开。`Outfit.garmentSelection` 按实际顺序保存精确选择，Room 10→11 增加精确选择；11→12增加分类父级并清除旧向量缓存，，旧历史仍从 `garmentParts` 还原。
 
 `AnalysisMerger` 绑定识别时的来源照片，同名同类别重新识别优先保留旧 id。`partsEdited` 保护手动校正，只有用户主动确认重新识别才替换。
 更换封面会给旧无 imageId 的清单补上原封面关联；删除来源照片后明确报错，不静默拿新封面替代。检索文本和向量文档包含各件名称与细节。
@@ -51,3 +51,16 @@
 参考：
 - https://docs.bfl.ai/guides/prompting_editing_multi_reference ：按图编号、明确身份/商品/场景角色。
 - https://help.scenario.com/articles/1669828443-p-image-try-on-the-essentials ：逐件参考和明确层次；特定模型能力不可等同于所有服务的保证。
+
+
+## 修订1：统一分类与单品检索
+
+`CategoryCatalog` 是分类、父级和别名的唯一目录；`GarmentClassification` 在保存、升级和同步导入时归一旧数据。`type` 保留为识别接口及旧数据的粗类别，归一后由分类映射，不再提供第二套用户编辑入口。整图类别是单品分类的派生汇总；标签品类编辑和旧试穿类别控件已移除。
+
+`SearchDocumentFactory` 同时提供关键词和向量文档。每件单品独立索引，记录标题/备注另有上下文文档；明确的颜色+品类组合必须属于同一单品。结果按照片去重，以最佳单品分数排序，携带单品id和局部图片。关键词读取当前数据，不依赖旧searchText缓存。向量按单品批量增量更新，文档版本与服务来源进入空间标识；本地保存不等待远程Embedding。
+
+键盘搜索不调用AI；AI理解保留原词，只展示可应用的建议。手动筛选严格生效。索引尚未就绪或服务失败明确提示，本地文字结果仍可用。
+
+任务进入队列前冻结单品快照和原图路径，重试与历史共用。`Outfit.garmentSelection` 同时保存名称、范围和来源；历史显示选中单品，原衣物删除后仍保留被历史引用的图片。删除历史后图片成为普通孤立文件，由现有维护清理，不新增存储副本。
+
+所有输出视角使用共同正面模特基准；侧背由该基准转身，避免多个旧底图的发型/袜子矛盾。发饰只迁移物品，发型由共同模特决定。配饰单独裁剪保证细节；袜子数量、高度、身体侧等由单品wearing提供，未知信息不编造。真实输出仍需核对，文字规则不能保证每次三维一致。

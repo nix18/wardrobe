@@ -212,7 +212,7 @@ class TryOnViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
     /** 等衣物列表加载后要预选的衣物（[WornGarment.type] 为空时穿上这张照片的所有类别） */
-    private var pendingGarments: List<WornGarment> = listOfNotNull(route.garmentId?.let { WornGarment(it) })
+    private var pendingGarments: List<WornGarment> = listOfNotNull(route.garmentId?.let { WornGarment(it, partId = route.partId) })
 
     private val _state = MutableStateFlow(TryOnUiState())
     val state: StateFlow<TryOnUiState> = _state.asStateFlow()
@@ -411,7 +411,7 @@ class TryOnViewModel @Inject constructor(
         val look = s.look.relativeTo(model.look)
         // 连点或重复提交：相同的试穿还在排队或生成中
         val duplicate = s.jobs.any {
-            (it.queued || it.running) && it.modelId == model.id && it.worn == worn &&
+            (it.queued || it.running) && it.modelId == model.id && it.worn.map { w -> w.key } == worn.map { w -> w.key } &&
                 it.views.keys == s.views && it.note == note && it.poseId == s.pose?.id && it.backgroundId == s.backgroundId && it.look == look && it.together == s.together
         }
         if (duplicate) {

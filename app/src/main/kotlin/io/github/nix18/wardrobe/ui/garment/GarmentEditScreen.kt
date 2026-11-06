@@ -168,6 +168,7 @@ fun GarmentEditScreen(
                     }
                     PartImageSource(image.key, image.fileName, aspect, "照片 ${i + 1}")
                 },
+                catalog = state.taxonomy.catalog,
                 onSave = viewModel::savePart,
                 onRemove = viewModel::removePart,
                 onMove = viewModel::movePart,
@@ -199,13 +200,6 @@ fun GarmentEditScreen(
                         }
                     },
                 )
-                FormBlock(label = stringResource(R.string.edit_category)) {
-                    ChoiceChips(
-                        options = state.taxonomy.categories.map { it.id to it.name },
-                        selected = state.draft.categoryIds.toSet(),
-                        onToggle = viewModel::toggleCategory,
-                    )
-                }
                 FormBlock(label = stringResource(R.string.edit_style)) {
                     ChoiceChips(
                         options = state.taxonomy.styles.map { it.id to it.name },
@@ -234,6 +228,7 @@ fun GarmentEditScreen(
                 FormBlock {
                     TagEditor(
                         tags = state.draft.tags,
+                        dimensions = io.github.nix18.wardrobe.core.model.TagDimension.entries.filter { it != io.github.nix18.wardrobe.core.model.TagDimension.CATEGORY },
                         suggestions = { TagVocabulary.suggestions(it, state.vocabulary) },
                         onAdd = viewModel::addTag,
                         onRemove = viewModel::removeTag,
@@ -274,9 +269,7 @@ fun GarmentEditScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (state.draft.tryOn.detected.isEmpty() && !state.draft.tryOn.partsEdited) ExpandableSection(stringResource(R.string.edit_try_on_settings)) {
-                    TryOnTypeField(state.draft.tryOn, state.draft.autoTryOnTypes(state.taxonomy), viewModel::toggleTryOnType)
-                }
+
             }
         }
     }
@@ -505,46 +498,6 @@ fun ChoiceChips(options: List<Pair<String, String>>, selected: Set<String>, onTo
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, label) ->
             TagPill(label, selected = id in selected, onClick = { onToggle(id) })
-        }
-    }
-}
-
-/**
- * 试穿类别：“自动”“不参与试穿”单选，其余可以多选（照片里有几类衣物时）。
- * [auto] 是“自动”识别出的几类：与“自动”一起显示为已勾选；手动选择时，AI 在照片里识别到、还没选上的类别提示可以一并选上
- */
-@Composable
-internal fun TryOnTypeField(tryOn: TryOnSpec, auto: List<GarmentType>, onToggle: (GarmentType) -> Unit) {
-    FormBlock(label = stringResource(R.string.edit_try_on_type)) {
-        Text(
-            stringResource(R.string.edit_try_on_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-        ChoiceChips(
-            options = GarmentType.entries.map { it.name to it.label },
-            selected = when {
-                tryOn.multiPart -> tryOn.parts.map { it.name }.toSet()
-                else -> setOf(tryOn.type.name) + auto.map { it.name }
-            },
-            onToggle = { onToggle(GarmentType.valueOf(it)) },
-        )
-        val others = tryOn.detected.map { it.type }.filter { it.wearable && it !in tryOn.chosenTypes }.distinct()
-        if (auto.isNotEmpty()) {
-            Text(
-                stringResource(R.string.edit_try_on_auto, auto.joinToString("、") { it.label }),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        } else if (tryOn.type != GarmentType.AUTO && tryOn.detected.size >= 2 && others.isNotEmpty()) {
-            Text(
-                stringResource(R.string.edit_try_on_detected, others.joinToString("、") { it.label }),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
-            )
         }
     }
 }

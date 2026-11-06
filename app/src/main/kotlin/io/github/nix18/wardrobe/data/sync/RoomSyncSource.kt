@@ -114,10 +114,16 @@ class RoomSyncSource @Inject constructor(
         val legacySelections = byType[TYPE_OUTFIT].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("garmentSelection") == false }.mapTo(HashSet()) { it.id }
         val outfits = byType[TYPE_OUTFIT].decodeAll(Outfit.serializer()).map { incoming ->
             val local = if (incoming.id in legacyOutfits || incoming.id in legacySelections) outfitDao.get(incoming.id)?.toDomain() else null
+            val oldSelections = (byType[TYPE_OUTFIT].orEmpty().firstOrNull { it.id == incoming.id }?.payload as? JsonObject)?.get("garmentSelection") as? JsonArray
+            val needsSnapshots = oldSelections?.any { (it as? JsonObject)?.containsKey("snapshot") == false } == true
+            val savedSelection = if (needsSnapshots) outfitDao.get(incoming.id)?.garmentSelection.orEmpty().associateBy { it.key } else emptyMap()
             incoming.copy(
                 backgroundId = if (incoming.id in legacyOutfits) local?.backgroundId else incoming.backgroundId,
                 garmentSelection = if (incoming.id in legacySelections && local?.garmentIds == incoming.garmentIds && local.garmentParts == incoming.garmentParts)
-                    local.garmentSelection else incoming.garmentSelection,
+                    local.garmentSelection else incoming.garmentSelection.map { selection ->
+                        val saved = savedSelection[selection.key]
+                        if (selection.snapshot == null && saved?.snapshot != null) selection.copy(snapshot = saved.snapshot, sourceFile = saved.sourceFile) else selection
+                    },
             )
         }
         val backgrounds = byType[TYPE_BACKGROUND].decodeAll(BackgroundTemplate.serializer())
@@ -126,7 +132,19 @@ class RoomSyncSource @Inject constructor(
         val poses = byType[TYPE_POSE].decodeAll(PoseTemplate.serializer()).map { incoming ->
             if (incoming.id in legacyPoses) incoming.fromLegacyDevice(poseDao.get(incoming.id)?.toDomain()) else incoming
         }
-        val garments = byType[TYPE_GARMENT].decodeAll(GarmentSyncSerializer)
+        val rawGarments = byType[TYPE_GARMENT].orEmpty().associate { it.id to (it.payload as? JsonObject) }
+        val garments = byType[TYPE_GARMENT].decodeAll(GarmentSyncSerializer).map { incoming ->
+            val rawParts = ((rawGarments[incoming.id]?.get("tryOn") as? JsonObject)?.get("detected") as? JsonArray).orEmpty()
+            val oldParts = rawParts.mapNotNull { it as? JsonObject }.filter { "categoryId" !in it }.mapNotNull { it["id"]?.jsonPrimitive?.contentOrNull }.toSet()
+            if (oldParts.isEmpty()) incoming else {
+                val local = garmentDao.get(incoming.id)?.toDomain()?.tryOn?.identifiedParts.orEmpty().associateBy { it.id }
+                incoming.copy(tryOn = incoming.tryOn.copy(detected = incoming.tryOn.identifiedParts.map { part ->
+                    val saved = local[part.id]
+                    if (part.id in oldParts && saved != null && part.type == saved.type)
+                        part.copy(categoryId = saved.categoryId, tags = saved.tags, wearing = saved.wearing) else part
+                }))
+            }
+        }
 
         // 模特、搭配被其他设备修改或删除后，本地不再引用的图片文件
         val staleFiles = bodies.flatMap { incoming ->
@@ -158,7 +176,7 @@ class RoomSyncSource @Inject constructor(
             val snapshot = taxonomy.current()
             db.withTransaction {
                 garmentDao.upsertAll(
-                    garments.map { g -> g.copy(images = emptyList()).toEntity(GarmentRepository.searchTextOf(g, snapshot)) },
+                    garments.map { g -> io.github.nix18.wardrobe.core.domain.GarmentClassification.normalize(g.copy(images = emptyList()), snapshot.catalog).let { it.toEntity(GarmentRepository.searchTextOf(it, snapshot)) } },
                 )
             }
         }
@@ -286,7 +304,9 @@ class RoomSyncSource @Inject constructor(
                 else -> emptyList()
             }
             val payload = record.payload as? JsonObject ?: return@flatMap emptyList()
-            fields.mapNotNull { payload[it]?.jsonPrimitive?.contentOrNull }
+            fields.mapNotNull { payload[it]?.jsonPrimitive?.contentOrNull } +
+                if (record.type == TYPE_OUTFIT) (payload["garmentSelection"] as? JsonArray).orEmpty()
+                    .mapNotNull { (it as? JsonObject)?.get("sourceFile")?.jsonPrimitive?.contentOrNull } else emptyList()
         }
         .map { it.substringAfterLast('/') }
         .toSet()
@@ -301,7 +321,7 @@ class RoomSyncSource @Inject constructor(
             .filter { it.deletedAt == null }
             .forEach { imageStore.ensureThumbnail(it.fileName, it.thumbName) }
         val generated = bodyDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles } +
-            outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
+            outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().let { o -> o.imageFiles + o.garmentSelection.mapNotNull { w -> w.sourceFile } } }
         val posePhotos = poseDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.sourceImage }
         val backgroundPhotos = backgroundDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
         (generated + posePhotos + backgroundPhotos).forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }

@@ -26,6 +26,7 @@ import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.core.model.WornGarment
+import io.github.nix18.wardrobe.core.model.referenceDescription
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
@@ -170,8 +171,19 @@ class TryOnGenerator @Inject constructor(
     private fun launch(job: TryOnJob, views: Set<TryOnView>) {
         running[job.id] = scope.launch {
             try {
+                val frozen = if (job.worn.all { it.snapshot != null }) job else {
+                    val catalog = taxonomy.current()
+                    val records = garments.getMany(job.garmentIds).associateBy { it.id }
+                    job.copy(worn = job.worn.flatMap { selection ->
+                        val g = records[selection.garmentId] ?: error("所选衣物已删除")
+                        val parts = TryOnResolver.resolveParts(g.tryOn, catalog.garmentTypesOf(g.categoryIds), g.tags)
+                        TryOnResolver.selectedParts(parts, selection).map { part ->
+                            WornGarment(g.id, part.type, part.id, part, g.imageFor(part)?.fileName)
+                        }
+                    }).also { replace(it) }
+                }
                 runner.run(job.id, onStart = { update(job.id) { it.copy(queued = false) } }) {
-                    run(job, views)
+                    run(frozen, views)
                 }
                 // 全部成功：移出任务列表（成功的任务不保留），留给试穿页显示结果
                 val finished = _jobs.value.firstOrNull { it.id == job.id }
@@ -218,13 +230,13 @@ class TryOnGenerator @Inject constructor(
 
         val snapshot = taxonomy.current()
         // 按由内到外的顺序；同一位置叠穿多件时标上层次。照片里有几类衣物时只取选中的那一类
-        val byId = garments.getMany(job.garmentIds).associateBy { it.id }
-        val selected = job.worn.flatMap { w ->
-            val garment = byId[w.garmentId] ?: error("所选衣物已删除，请重新选择")
-            val parts = TryOnResolver.resolveParts(garment.tryOn, snapshot.garmentTypesOf(garment.categoryIds), garment.tags)
-            TryOnResolver.selectedParts(parts, w).map { part -> Triple(garment, part, WornGarment(garment.id, part.type, part.id)) }
-        }.distinctBy { it.third.key }
-        val items = numberLayers(selected.map { (garment, part, _) -> garment.toTryOnItem(snapshot, part) })
+        val selected = job.worn
+        val items = numberLayers(selected.map { selection ->
+            val part = requireNotNull(selection.snapshot)
+            val file = selection.sourceFile ?: error("所选单品的来源照片已移除")
+            Item(part.name, file, part.bbox, ImagePrompts.GarmentInfo(part.type.slot,
+                part.referenceDescription(snapshot.catalog.name(part.categoryId)), sourceBox = part.bbox))
+        })
         if (items.isEmpty()) throw IllegalStateException("所选衣物没有照片，无法试穿")
 
         val limit = TryOnAiService.maxInputImages(provider)
@@ -262,46 +274,38 @@ class TryOnGenerator @Inject constructor(
         val generatedBy = "${provider.name} · ${provider.model}"
         val outfitName = items.joinToString(" + ") { it.name }.take(40)
         val parts = job.worn.filter { it.type != null }.groupBy({ it.garmentId }, { it.type!! })
-        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, parts, outfitName, job.note, generatedBy, job.outfitId, pose?.id, job.backgroundId, selected.map { it.third })
+        val saver = OutfitSaver(job.id, job.modelId, job.garmentIds, parts, outfitName, job.note, generatedBy, job.outfitId, pose?.id, job.backgroundId, selected)
 
         // 几个视角一起生成：每个视角都要有自己的模特图，提示词要支持（见类说明）
         val ordered = views.sorted()
-        val own = ordered.associateWith { view -> model.image(view)?.takeIf { imageStore.exists(it) } }
+        // 所有输出视角从同一正面权威底图出发，避免不同底图的袜子/发型互相冲突。
+        val own = ordered.associateWith { frontBase }
         val together = when {
-            ordered.size < 2 || own.values.any { it == null } || !service.supportsTogether(provider) -> null
+            ordered.size < 2 || !service.supportsTogether(provider) -> null
             TryOnAiService.supportsImageSets(provider) -> ImagePrompts.Together.SET
             job.together -> ImagePrompts.Together.GRID
             else -> null
         }
         if (together != null) {
             val done = generateTogether(
-                job, together, ordered, own.mapValues { it.value!! }, provider, service, items, pose, posePhoto, background, projections, lookInput, headPayload, saver,
+                job, together, ordered, own, provider, service, items, pose, posePhoto, background, projections, lookInput, headPayload, saver,
             )
             if (done) return
         }
 
-        val plan = ReferenceBudget.plan(limit, 1, posePhoto != null || projections.isNotEmpty(), background != null, items.distinctBy { it.file }.size, true)
+        val plan = ReferenceBudget.plan(limit, 1, posePhoto != null || projections.isNotEmpty(), background != null, referenceGroups(items).size, true)
             ?: error("当前模型无法同时参考模特、衣物、动作和背景。请取消动作或背景，或更换支持更多参考图的服务")
         val refs = references(items, plan.garmentImages)
         val skeletons = projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) }
-        val frontPayload = if (head == null && views.any { it != TryOnView.FRONT }) imageStore.readForAi(frontBase, BASE_SIDE) else null
+        val base = imageStore.readForAi(frontBase, BASE_SIDE)
         coroutineScope {
             ordered.map { view ->
                 async {
                     step(job.id, view) {
-                        val ownImage = own[view]
-                        val baseView = if (ownImage != null) view else TryOnView.FRONT
-                        val base = if (ownImage == null && frontPayload != null) frontPayload else imageStore.readForAi(ownImage ?: frontBase, BASE_SIDE)
+                        val baseView = TryOnView.FRONT
                         val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
                         val skeleton = skeletons[skeletonView]
-                        val identity = when {
-                            view == TryOnView.BACK || !plan.identity -> null
-                            headPayload != null -> TryOnAiService.IdentityInput(headPayload, ImagePrompts.Identity.HEAD)
-                            // 底图就是正面形象时不重复附带
-                            frontPayload != null && ownImage != null && view != TryOnView.FRONT ->
-                                TryOnAiService.IdentityInput(frontPayload, ImagePrompts.Identity.FRONT)
-                            else -> null
-                        }
+                        val identity = headPayload?.takeIf { plan.identity }?.let { TryOnAiService.IdentityInput(it, ImagePrompts.Identity.HEAD) }
                         val image = service.tryOn(
                             config = provider,
                             view = view,
@@ -346,7 +350,7 @@ class TryOnGenerator @Inject constructor(
         // 组图需要动作原图或完整的各视角骨骼；旧二维模板退回独立生成以保留正面骨骼。
         val withSkeleton = pose != null && (posePhoto != null || views.all { it in projections })
         if (pose != null && !withSkeleton) return false
-        val plan = ReferenceBudget.plan(limit, bases, withSkeleton, background != null, items.distinctBy { it.file }.size, headPayload != null) ?: return false
+        val plan = ReferenceBudget.plan(limit, bases, withSkeleton, background != null, referenceGroups(items).size, headPayload != null) ?: return false
         views.forEach { setState(job.id, it, StepState.Running) }
         try {
             val baseImages = when (together) {
@@ -416,21 +420,13 @@ class TryOnGenerator @Inject constructor(
         }
     }
 
-    /** 具体单品使用自己的来源照片、范围和细节；旧记录没有逐件信息时兼容主体标签。 */
-    private fun Garment.toTryOnItem(snapshot: TaxonomySnapshot, part: TryOnPart): Item {
-        val source = imageFor(part) ?: error("“${part.name.ifBlank { displayName }}”的来源照片已移除，请重新选择取图范围")
-        val name = part.name.ifBlank { displayName }
-        val details = if (tryOn.detected.isEmpty()) {
-            (snapshot.names(categoryIds) + listOf(TagDimension.COLOR, TagDimension.PATTERN, TagDimension.MATERIAL)
-                .flatMap { tags[it] } + tags.description).filter { it.isNotBlank() }.distinct().joinToString("，")
-        } else part.description.ifBlank { if (tryOn.detected.size == 1) tags.description else "" }
-        val description = listOf(name, details).filter { it.isNotBlank() }.joinToString("；") +
-            "（只取标注的这一件；裁剪中的其他衣物由各自的清单条目决定）"
-        return Item(name, source.fileName, part.bbox, ImagePrompts.GarmentInfo(part.type.slot, description, sourceBox = part.bbox))
-    }
+    /** 配饰单独裁剪以保留小物细节，其余同源衣物保留叠穿上下文。 */
+    private fun referenceGroups(items: List<Item>): List<List<Item>> =
+        items.filter { it.info.slot != TryOnSlot.ACCESSORY && it.info.slot != TryOnSlot.HAT }.groupBy { it.file }.values.toList() +
+            items.filter { it.info.slot == TryOnSlot.ACCESSORY || it.info.slot == TryOnSlot.HAT }.map { listOf(it) }
 
     private suspend fun references(items: List<Item>, budget: Int): List<TryOnAiService.GarmentReference> {
-        val sources = items.groupBy { it.file }.values.toList()
+        val sources = referenceGroups(items)
         // 同源叠穿保留完整照片与相互遮挡关系。只选一件才裁剪，不让重叠裁剪被误读为备选服装。
         if (sources.size <= budget) return sources.map { members ->
             val shared = members.size > 1

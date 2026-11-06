@@ -101,6 +101,7 @@ fun AppNavHost(
             TopLevelPage(TopLevelDestination.SEARCH, bottomBar) {
                 SearchScreen(
                     initialTab = entry.toRoute<SearchRoute>().tab,
+                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                     onOpenGarment = openGarment,
                     onCreateFromImage = { uri, handoffKey ->
                         navController.navigate(GarmentEditRoute(imageUris = listOf(uri), handoffKey = handoffKey))
@@ -134,11 +135,12 @@ fun AppNavHost(
         }
 
         // ---- 衣物
-        composable<GarmentDetailRoute> {
+        composable<GarmentDetailRoute> { entry ->
+            val partId = entry.toRoute<GarmentDetailRoute>().partId
             GarmentDetailScreen(
                 onBack = back,
                 onEdit = { id -> navController.navigate(GarmentEditRoute(id = id)) },
-                onTryOn = { id -> openTryOn(TryOnRoute(garmentId = id)) },
+                onTryOn = { id -> openTryOn(TryOnRoute(garmentId = id, partId = partId)) },
             )
         }
         composable<GarmentEditRoute> { entry ->
@@ -174,6 +176,7 @@ fun AppNavHost(
         composable<OutfitDetailRoute> {
             OutfitDetailScreen(
                 onBack = back,
+                onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                 onOpenGarment = openGarment,
                 onTryAgain = { id -> openTryOn(TryOnRoute(outfitId = id)) },
             )
