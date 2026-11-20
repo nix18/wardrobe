@@ -23,10 +23,17 @@ fi
 
 adb install -r "$apk"
 adb logcat -c || true
+
+# API 34 模拟器上先验证英文欢迎页，再用简体中文运行完整流程和截图。
+adb shell cmd locale set-app-locales "$pkg" --locales en-US
+adb shell am start -W -n "$pkg/.MainActivity"
+ui wait "Welcome to Wardrobe" 90
+adb shell cmd locale set-app-locales "$pkg" --locales zh-Hans-CN
+adb shell am force-stop "$pkg"
 adb shell am start -W -n "$pkg/.MainActivity"
 
 # 首次启动：隐私政策同意弹窗
-ui wait 同意 90
+ui wait 欢迎使用小衣柜 90
 ui shot 01-consent
 ui tap 同意
 ui wait 衣柜还是空的
