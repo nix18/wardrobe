@@ -22,7 +22,7 @@
   <a href="docs/architecture.md">Architecture (Chinese)</a>
 </p>
 
-![Wardrobe, garment details, AI try-on, search, and profile](docs/images/banner.png)
+![Wardrobe, garment details, AI try-on, search, and profile](docs/images/en/banner.png)
 
 Wardrobe follows your phone’s language. It supports English, Simplified Chinese, Traditional Chinese, French, Portuguese, Spanish, German, and Japanese. English is the fallback.
 
@@ -38,7 +38,7 @@ Search for “a coat for commuting in winter.” The app turns your wording into
 
 Choose a model and garments to generate front, side, and back views. The model’s reference views are generated together to keep the person consistent. Each try-on view is created directly from its reference to limit artifacts from repeated edits.
 
-![Garments and a model produce front, side, and back try-on views](docs/images/tryon.png)
+![Garments and a model produce front, side, and back try-on views](docs/images/en/tryon.png)
 
 - Layer up to eight garments, selecting inner layers first.
 - Choose one of six model presets or use your own photo. The app can suggest measurements using Chinese standard sizing.
@@ -54,7 +54,7 @@ Sync through Google Drive, WebDAV (Nutstore, Nextcloud, or Synology), or FTP/FTP
 
 ## Interface
 
-![Sidebar, add garment, dark mode, and dynamic colors](docs/images/more.png)
+![Sidebar, add garment, dark mode, and dynamic colors](docs/images/en/more.png)
 
 The interface uses pale gray backgrounds, white cards, original line icons, and a clay accent color. It supports dark mode, wallpaper colors, and Android 13 themed icons.
 
