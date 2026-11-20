@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_tab_tags">Nach Tag</string>
+    <string name="search_quick_tags">Gemeinsame Tags</string>
+    <string name="search_tab_image">Duplikate nach Foto finden</string>
+    <string name="search_hint">Geben Sie unten Keywords oder Tags aus</string>
+    <string name="search_hint_ai">z. B. „Weißes Oberteil für ein Sommerdatum. Drücken Sie Enter für die KI-Interpretation.</string>
+    <string name="search_ai_understand">Interpretieren mit KI</string>
+    <string name="search_result_count">Ergebnisse: %1$d</string>
+    <string name="search_matched">Kombiniert: %1$s</string>
+    <string name="search_empty_title">Keine passenden Kleidungsstücke</string>
+    <string name="search_empty_message">Versuchen Sie weniger Filter oder andere Formulierungen.</string>
+
+    <string name="dedupe_need_ai_title">Duplicate Checks erfordern einen KI Service</string>
+    <string name="dedupe_need_ai_message">Richten Sie ein Modell ein, das Bilder akzeptiert, und fotografieren Sie dann ein Kleidungsstück, um zu überprüfen, ob Sie es bereits haben.</string>
+    <string name="dedupe_intro_title">Habe ich das schon?</string>
+    <string name="dedupe_intro_message">Nehmen Sie ein Foto oder wählen Sie es aus. KI markiert es, der lokale Vektorindex findet ähnliche Elemente und KI vergleicht das Foto mit jedem Kandidaten.</string>
+    <string name="dedupe_result_duplicate">Möglicherweise haben Sie dieses Kleidungsstück bereits (%1$d starke Übereinstimmungen)</string>
+    <string name="dedupe_result_unique">Kein Duplikat gefunden. Sie können dieses Kleidungsstück hinzufügen.</string>
+    <string name="dedupe_add_as_new">Als neues Kleidungsstück hinzufügen</string>
+    <string name="dedupe_check_another">Wählen Sie ein anderes Foto</string>
+    <string name="dedupe_tag_similarity">%1$d%% Tag Ähnlichkeit</string>
+    <string name="dedupe_image_similarity">%1$d%% Bildähnlichkeit</string>
+    <string name="dedupe_compare_failed">Vergleich fehlgeschlagen: %1$s</string>
+    <string name="dedupe_not_compared">KI Vergleich übersprungen (Limit erreicht)</string>
+    <string name="dedupe_same">Gleiches Kleidungsstück · %1$d%% Vertrauen</string>
+    <string name="dedupe_different">Unterschiedliche Kleidung · %1$d%% Vertrauen</string>
+    <string name="dedupe_differences">Unterschiede: %1$s</string>
+</resources>

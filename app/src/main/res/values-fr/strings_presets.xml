@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">Position naturelle</string>
+    <string name="pose_hand_hip">Une main sur la hanche</string>
+    <string name="pose_hands_hips">Mains sur les hanches</string>
+    <string name="pose_pockets">Mains dans les poches</string>
+    <string name="pose_one_pocket">Une main dans la poche</string>
+    <string name="pose_walk">Marcher</string>
+    <string name="pose_arms_crossed">Bras croisés</string>
+    <string name="pose_wave">Détournement</string>
+    <string name="pose_cross_legs">Jambes croisées</string>
+    <string name="pose_hand_head">Main par tête</string>
+    <string name="pose_sit">Sièges</string>
+    <string name="background_preset_ivory">Studio ivoire chaleureux</string>
+    <string name="background_preset_stone">Mur gris doux</string>
+    <string name="background_preset_arch">Arche de crème</string>
+    <string name="background_preset_window">Fenêtre ensoleillée</string>
+    <string name="model_preset_female_fresh">look frais · 160 cm</string>
+    <string name="model_preset_female_tall">Grande femme · 170 cm</string>
+    <string name="model_preset_female_curvy">Femme courbée · 162 cm</string>
+    <string name="model_preset_male_standard">Construction standard · 175 cm</string>
+    <string name="model_preset_male_athletic">Homme sportif · 182 cm</string>
+    <string name="model_preset_male_relaxed">Homme bas · 172 cm</string>
+    <string name="model_appearance_female_fresh">Femme d\'Asie de l\'Est autour de 22, avec des cheveux noirs droits et des caractéristiques délicates.</string>
+    <string name="model_appearance_female_tall">Femme d\'Asie de l\'Est vers 26, avec de longs cheveux noirs dans une queue de cheval basse et un look poli.</string>
+    <string name="model_appearance_female_curvy">Femme d\'Asie de l\'Est vers 28, avec des boucles en châtaignier d\'épaule et un visage amical.</string>
+    <string name="model_appearance_male_standard">Homme d\'Asie de l\'Est vers 25, avec cheveux noirs courts et des caractéristiques propres.</string>
+    <string name="model_appearance_male_athletic">Homme d\'Asie de l\'Est vers 28, avec des cheveux noirs serrés, de larges épaules, et une construction athlétique.</string>
+    <string name="model_appearance_male_relaxed">Homme d\'Asie de l\'Est vers 30, avec des cheveux noirs courts, des lunettes à cadre mince, et un look facile.</string>
+</resources>

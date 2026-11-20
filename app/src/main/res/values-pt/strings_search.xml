@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_tab_tags">Por etiqueta</string>
+    <string name="search_quick_tags">Marcas comuns</string>
+    <string name="search_tab_image">Procurar duplicatas por foto</string>
+    <string name="search_hint">Digite palavras-chave ou selecione as tags abaixo</string>
+    <string name="search_hint_ai">Por exemplo, “Topa branca para uma data de verão”. Pressione Enter para interpretação IA.</string>
+    <string name="search_ai_understand">Interpretar a pesquisa com o IA</string>
+    <string name="search_result_count">Resultados: %1$d</string>
+    <string name="search_matched">Correspondente: %1$s</string>
+    <string name="search_empty_title">Nenhuma peça correspondente</string>
+    <string name="search_empty_message">Tente menos filtros ou palavras diferentes.</string>
+
+    <string name="dedupe_need_ai_title">Verificações duplicadas requerem um serviço IA</string>
+    <string name="dedupe_need_ai_message">Configure um modelo que aceite imagens, depois fotografe uma peça de vestuário para verificar se já a tem.</string>
+    <string name="dedupe_intro_title">Já tenho isto?</string>
+    <string name="dedupe_intro_message">Pegue ou selecione uma foto. IA marca-a, o índice vetorial local encontra itens semelhantes, e IA compara a foto com cada candidato.</string>
+    <string name="dedupe_result_duplicate">Você já pode ter esta roupa (%1$d jogos fortes)</string>
+    <string name="dedupe_result_unique">Não foi encontrada nenhuma cópia. Você pode adicionar esta roupa.</string>
+    <string name="dedupe_add_as_new">Adicionar como uma roupa nova</string>
+    <string name="dedupe_check_another">Escolha outra foto</string>
+    <string name="dedupe_tag_similarity">%1$d%% semelhança de etiquetas</string>
+    <string name="dedupe_image_similarity">%1$d%% semelhança de imagem</string>
+    <string name="dedupe_compare_failed">A comparação falhou: %1$s</string>
+    <string name="dedupe_not_compared">A comparação IA foi ignorada (limite atingido)</string>
+    <string name="dedupe_same">Mesmo vestuário · %1$d%% confiança</string>
+    <string name="dedupe_different">Roupa diferente · %1$d%% confiança</string>
+    <string name="dedupe_differences">Diferenças: %1$s</string>
+</resources>

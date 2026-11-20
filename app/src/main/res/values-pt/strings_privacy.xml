@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy_title">Política de privacidade</string>
+    <string name="privacy_policy_link">Política de privacidade</string>
+    <string name="privacy_consent_title">Boas-vindas ao Wardrobe</string>
+    <string name="privacy_consent_intro">Wardrobe gerencia roupas em seu dispositivo e não tem backend próprio. O desenvolvedor não coleta suas informações pessoais. Quando você usa o reconhecimento IA, prova virtual, ou sincronização na nuvem, fotos e dados relevantes vão para o serviço IA ou sincronização que você configurou.</string>
+    <string name="privacy_consent_read_before">Ler o\u0020</string>
+    <string name="privacy_consent_read_after">\u0020Para mais detalhes. Ao tocar em Concordo, você confirma que leu e aceitou a política.</string>
+    <string name="privacy_consent_agree">Aceitar</string>
+    <string name="privacy_consent_disagree">Recusar e sair</string>
+    <string name="privacy_revoke">Retirar o consentimento de privacidade</string>
+    <string name="privacy_revoke_title">Retirar o consentimento?</string>
+    <string name="privacy_revoke_message">O aplicativo irá fechar imediatamente. Você deve aceitar a política de privacidade novamente na próxima vez que você abri-lo. Seus dados locais serão mantidos.</string>
+    <string name="privacy_revoke_confirm">Retirar e sair</string>
+    <string name="portrait_consent_title">Confirmar antes de usar fotos de pessoas</string>
+    <string name="portrait_consent_message">Quando você gerar modelos e imagens de prova virtual, fotos de pessoas e medições corporais vão para o provedor de IA que você configurou.\n\n• Faces são informações pessoais confidenciais. Use fotos de si mesmo ou obter o consentimento das pessoas mostradas.\n• Apenas o provedor de IA escolhido recebe as fotos.O desenvolvedor não as recebe.\n• Imagens geradas carregam uma etiqueta gerada por IA. Não as use para imitar ou enganar outras.</string>
+    <string name="portrait_consent_agree">Concordar e continuar</string>
+</resources>

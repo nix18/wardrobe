@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">Tareas de antecedentes</string>
+    <string name="tasks_view">Vista</string>
+    <string name="tasks_tab_analysis">Tagging</string>
+    <string name="tasks_tab_images">Generación de imágenes</string>
+    <string name="tasks_tab_count">%1$s (%2$d)</string>
+    <string name="tasks_section_running">En curso</string>
+    <string name="tasks_section_queued">Queued · %1$d</string>
+    <string name="tasks_section_failed">Failed · %1$d</string>
+    <string name="tasks_cancel_all">Cancelar todo</string>
+    <string name="tasks_retry_all">Retry all</string>
+    <string name="tasks_dismiss_all">Quitar todo</string>
+    <string name="tasks_cancel">Cancela la tarea</string>
+    <string name="tasks_dismiss">Retirar</string>
+    <string name="tasks_position">Queued · Posición %1$d</string>
+    <string name="tasks_waiting">Esperando para empezar</string>
+    <string name="tasks_analyzing">Reconociendo…</string>
+    <string name="tasks_failed_unknown">El reconocimiento falló</string>
+    <string name="tasks_kind_tryon">Prueba virtual</string>
+    <string name="tasks_kind_model">Imágenes modelo</string>
+    <string name="tasks_retry_views">Retry %1$d vistas</string>
+    <string name="tasks_view_partial">Ver imágenes generadas</string>
+    <string name="tasks_analysis_empty_title">Sin tareas de etiquetado</string>
+    <string name="tasks_analysis_empty_message">Cuando agregas prendas, IA reconoce categorías, colores y estilos en el fondo. Se eliminan tareas exitosas.</string>
+    <string name="tasks_images_empty_title">Sin tareas de generación de imágenes</string>
+    <string name="tasks_images_empty_message">Prueba virtual y las tareas de generación de modelos se ejecutan desde esta cola. Se eliminan tareas exitosas y los resultados aparecen en la historia o modelos Prueba virtual.</string>
+    <string name="tasks_analysis_footer">Las tareas exitosas dejan la lista automáticamente. Si se cancela, las prendas permanecen sin ser reconocidas y pueden ser reconocidas más adelante desde la pantalla de edición.</string>
+    <string name="tasks_images_footer">Las tareas de generación de imágenes se ejecutan en orden y salen de la lista cuando tienen éxito. Las tareas pendientes se llevan a cabo en memoria.</string>
+    <string name="tasks_stalled">El reconocimiento se detuvo después de un error de servicio IA. Compruebe su configuración y reiniciar el reconocimiento de las prendas extenuadas.</string>
+    <string name="tasks_resume">Reconocimiento inicial</string>
+    <string name="tasks_setup_ai">Configuración</string>
+    <string name="tasks_no_ai">Agregue un servicio IA para iniciar el reconocimiento de prendas exquisitas.</string>
+
+    <string name="generation_channel">Progreso de la generación de imágenes</string>
+    <string name="generation_notification_title">Generar imágenes</string>
+    <string name="generation_notification_text">La generación continúa en el fondo. Comprobar tareas de fondo para el progreso.</string>
+    <string name="generation_notification_queue">La generación continúa en el fondo. Tareas todavía consultadas: %1$d</string>
+
+    <string name="generation_background_title">Mantenga la generación corriendo en el fondo</string>
+    <string name="generation_background_message">Este teléfono puede suspender la aplicación unos 30 segundos después de bloquear la pantalla o dejar la aplicación. La generación pausa hasta que regrese.\n\nEn la aplicación info › Batería, permitir actividad de fondo o elegir Sin restricciones para que la generación pueda continuar con la pantalla apagada.</string>
+    <string name="generation_background_settings">Configuración abierta</string>
+    <string name="generation_background_later">Entendido</string>
+    <string name="tasks_background_hint">Este teléfono puede suspender la aplicación cuando la pantalla se bloquea o la aplicación se mueve al fondo. En la aplicación info › Batería, permitir actividad de fondo o elegir Sin restricciones para mantener la generación en funcionamiento.</string>
+</resources>

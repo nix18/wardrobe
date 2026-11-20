@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_empty_title">暫無呼叫記錄</string>
+    <string name="log_empty_message">識圖、查重、試穿生圖、測試連線等 AI 請求會記錄在這裡（僅儲存在記憶體中）。</string>
+    <string name="about_version">版本 %1$s（%2$d）</string>
+    <string name="about_description">分類存放衣物資訊，用多模態大模型自動打標籤、以圖查重，並用影象生成模型讓模特試穿、生成正面/側面/背面三檢視。</string>
+    <string name="about_privacy">隱私</string>
+    <string name="about_privacy_text">所有資料預設只儲存在本機，小衣櫃沒有自己的伺服器。只有在你主動使用 AI 功能時，照片才會傳送到你配置的 AI 服務；只有開啟雲同步時，資料才會上傳到你自己的 WebDAV / FTP 伺服器或谷歌雲盤。API Key 使用 Android Keystore 加密儲存。</string>
+    <string name="about_licenses">開源元件</string>
+    <string name="licenses_title">開源許可</string>
+    <string name="licenses_google_terms">Google Play 服務（授權）與 Google ML Kit 姿態檢測不是開源元件，依據 Google APIs 服務條款與 ML Kit 條款使用。</string>
+    <string name="about_licenses_text">本應用基於以下開源專案構建：\n• Jetpack Compose / Material 3 / Room / DataStore / WorkManager / Navigation / Hilt（Apache 2.0）\n• Kotlin、kotlinx.coroutines、kotlinx.serialization（Apache 2.0）\n• OkHttp（Apache 2.0）\n• Coil（Apache 2.0）\n• Backdrop / AndroidLiquidGlass（Apache 2.0）\n• Apache Commons Net（Apache 2.0）\n• 介面圖示與應用標誌為本專案繪製\n\n本專案以 GPL-3.0 許可釋出。</string>
+</resources>

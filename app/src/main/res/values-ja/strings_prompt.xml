@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prompt_intro">各AIサービスは、テンプレートをモデルファミリーに自動的にマッチします。 また、サービス設定で家族を設定することもできます。 編集はすぐに効果をとり、いつでもデフォルトを復元できます。</string>
+    <string name="prompt_family_unused">サービスは、この家族のテンプレートを使用していません</string>
+    <string name="prompt_family_used_by">このテンプレートを使用するサービス: %1$s</string>
+    <string name="prompt_custom">カスタマイズ済み</string>
+    <string name="prompt_builtin">で造られる</string>
+    <string name="prompt_preview">サンプルデータのプレビュー</string>
+    <string name="prompt_variables">利用可能な変数(カーソルでインサートするタップ)</string>
+    <string name="prompt_unknown_vars">これらの変数は置換されません: %1$s</string>
+    <string name="prompt_system">システム プロンプト</string>
+    <string name="prompt_system_image">オプションのリードイン(下のプロンプトとともに画像モデルに送信)</string>
+    <string name="prompt_user">ユーザープロンプト</string>
+</resources>

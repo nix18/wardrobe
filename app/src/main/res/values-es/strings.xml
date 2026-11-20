@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wardrobe</string>
+
+    <!-- 通用 -->
+    <string name="action_back">Atrás</string>
+    <!-- AI 生成图片的显式标识：须同时含“AI”与“生成”字样 -->
+    <string name="ai_generated_mark">Generado con IA</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_add">Añadir</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_discard">Divulgación</string>
+    <string name="action_rename">Cambiar nombre</string>
+    <string name="action_move_up">Muévanse.</string>
+    <string name="action_move_down">Muévete.</string>
+    <string name="action_more">Más</string>
+    <string name="action_clear">Despejado</string>
+    <string name="action_done">Hecho</string>
+    <string name="action_reset">Restaurar predeterminados</string>
+    <string name="action_take_photo">Toma una foto.</string>
+    <string name="action_pick_photos">Elija entre las fotos</string>
+    <string name="none">Ninguno</string>
+    <string name="unknown">Desconocido</string>
+    <string name="saved">Guardado</string>
+    <string name="deleted">Suprimidos</string>
+    <string name="optional_hint">Facultativo</string>
+    <string name="error_prefix">Algo salió mal: %1$s</string>
+    <string name="camera_unavailable">No hay aplicación de cámara disponible</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_wardrobe">Wardrobe</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_try_on">Probar</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_me">Perfil</string>
+    <string name="nav_add">Añadir prenda</string>
+    <string name="nav_menu">Menú</string>
+    <string name="drawer_settings">Ajustes</string>
+    <string name="drawer_about">Acerca de Wardrobe</string>
+    <string name="drawer_sync">Sincronización en la nube</string>
+</resources>

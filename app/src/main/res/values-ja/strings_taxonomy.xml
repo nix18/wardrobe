@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taxonomy_add">%1$sを追加</string>
+    <string name="taxonomy_name">お名前 (必須)</string>
+    <string name="taxonomy_note">ノート(任意)</string>
+    <string name="taxonomy_garment_type">バーチャル試着カット</string>
+    <string name="taxonomy_garment_type_hint">3D バーチャル試着でこのカテゴリに使用するためのどの衣服カット</string>
+    <string name="taxonomy_try_on_type">バーチャル試着: %1$s</string>
+    <string name="taxonomy_delete_title">「%1$s」を削除します。</string>
+    <string name="taxonomy_delete_message">この値は、それを使用する衣服から消去されます。衣服は保持されます。</string>
+    <string name="taxonomy_hint_category">AIの認識は、これらのカテゴリから選択します。 カテゴリーはまた、3D バーチャル試着の衣服のカットを決定します。</string>
+    <string name="taxonomy_hint_style">AI の認識は、これらのスタイルの 3 つまで選択します。</string>
+    <string name="taxonomy_hint_location">衣服が保存されている場所を記録し、見つけやすくなります。</string>
+</resources>

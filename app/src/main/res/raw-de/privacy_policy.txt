@@ -1,0 +1,58 @@
+# Wardrobe Datenschutzrichtlinie
+
+Zuletzt aktualisiert am 5. November 2026
+Betreiber: Yujia Kang (unabhängiger Entwickler)
+Kontakt: kyj20167@gmail.com
+
+Wardrobe verwaltet Kleidung auf Ihrem Gerät und verwendet KI, um Fotos zu markieren und virtuelle Anprobe-Bilder zu generieren. Die App hat kein eigenes Backend und der Entwickler sammelt, empfängt oder speichert Ihre persönlichen Daten nicht. Diese Richtlinie beschreibt, was die App verarbeitet, wohin die Daten gehen und wie Sie sie verwalten können.
+
+## 1. Informationen auf Ihrem Gerät gespeichert
+
+- Kleidungsstücke: Fotos, die Sie aufnehmen oder importieren, Namen, Kategorien, Stile, Tags, Marken, Größen, Preise und Notizen.
+- Modelle: Namen, Höhen, Gewichte, Maße, Fotos, die Sie zur Verfügung stellen, und KI-generierte Modellbilder.
+- Virtuelle Anprobe Geschichte: Generierte Bilder und die verwendeten Kleidungsstücke, Modelle, Posen und Hintergründe.
+- Pose- und Hintergrundvorlagen: Quellfotos, leere Szenen, Fotos, die für die Extraktion verwendet werden, und Namen, die Sie angeben. Löschen Sie sie aus der Vorlagenvorschau.
+- KI-Dienste: Endpunktadressen, Modellnamen und API-Schlüssel. Android Keystore verschlüsselt die Schlüssel, die von Synchronisierung und Backups ausgeschlossen sind.
+- Cloud-Synchronisierung: WebDAV- oder FTP-Adressen und Kontodaten mit verschlüsselten Passwörtern oder Ihrem Google-Konto-Autorisierungsstatus.
+
+Die App speichert diese Informationen auf Ihrem Gerät. Durch die Deinstallation werden alle lokalen Daten gelöscht.
+
+## 2. Wenn Informationen Ihr Gerät verlassen
+
+- KI-Dienste: Wenn Sie Kleidungsstücke markieren, eine Abfrage interpretieren, Duplikate überprüfen, einen Hintergrund extrahieren oder ein Modell oder ein virtuelle Anprobe-Bild erzeugen, gehen relevante Fotos, Texte und Messungen an den KI-Anbieter, den Sie konfiguriert haben. Seine Datenschutzrichtlinie regelt die Verarbeitung. Der Entwickler kann nicht auf diese Daten zugreifen. Verwenden Sie Fotos von sich selbst oder holen Sie die Erlaubnis von den gezeigten Personen ein.
+- Cloud-Synchronisierung: Wenn Sie es aktivieren, werden Kleidungsstücke, Modelle, virtuelle Anprobe-Historie und Fotos auf Ihren konfigurierten WebDAV- oder FTP-Server oder in den app-spezifischen Ordner in Ihrem Google Drive hochgeladen.
+
+## 3. Komponenten Dritter
+
+- Mit der Autorisierung der Google Play Services kann die App auf ihren Google Drive-Ordner zugreifen, wenn Sie die Synchronisierung und Anmeldung von Google Drive auswählen.
+- Google ML Kit erkennt Posen auf Ihrem Gerät, ohne Ihre Fotos hochzuladen. Quellfotos bleiben auf dem Gerät. Wenn Sie eine Pose für virtuelle Anprobe verwenden, geht das Referenzfoto an den KI-Anbieter, den Sie konfiguriert haben. Wenn Sie die Synchronisierung aktivieren, geht es auch in Ihren konfigurierten Speicher. ML Kit sendet möglicherweise Leistungs- und Nutzungsstatistiken an Google, die Fotoinhalte ausschließen.
+
+Die app hat keine werbe-, analyse- oder push-benachrichtigungskomponenten.
+
+## 4. Genehmigungen
+
+- Der Netzwerkzugriff verbindet sich mit den KI- und Synchronisierungsdiensten, die Sie konfigurieren.
+- Die Systemkamera und der Fotowähler übernehmen und wählen Fotos aus. Die App fordert keine Kamera- oder Speicherberechtigungen an. Das Speichern von virtuelle Anprobe-Bildern verwendet die Systemmedienbibliothek ohne zusätzliche Berechtigungen.
+
+## 5. Fotos von Personen und KI-generierte Inhalte
+
+- Gesichter und andere biometrische Informationen sind sensible persönliche Informationen. Die App bittet um eine separate Zustimmung, bevor Sie zum ersten Mal ein Foto einer Person verwenden, um ein Modell oder ein virtuelle Anprobe-Bild zu erzeugen.
+- Generierte Bilder tragen ein KI-generiertes Label in der App. Gespeicherte oder geteilte Bilder enthalten ein sichtbares Label und eingebettete Metadaten. Bitte bewahren Sie diese Labels intakt auf und verwenden Sie keine generierten Bilder, um andere zu imitieren oder in die Irre zu führen.
+
+## 6. Ihre Rechte
+
+- Sehen und bearbeiten Sie Ihre Informationen direkt in der App.
+- Löschen Sie Kleidungsstücke, Modelle und virtuelle Anprobe-Historie aus der App. Mit der Deinstallation werden alle lokalen Daten gelöscht. Löschen Sie Cloud-Kopien über den entsprechenden Speicherdienst.
+- Entziehen Sie die Zustimmung unter Profil › Über Wardrobe. Die App wird nach dem Entzug geschlossen und benötigt die Zustimmung, wenn Sie sie das nächste Mal öffnen.
+
+## 7. Minderjährige
+
+Wardrobe ist für Erwachsene gedacht. Kinder unter 14 Jahren sollten es nur mit Zustimmung und Anleitung eines Vormunds verwenden.
+
+## 8. Politikänderungen
+
+Wenn sich diese Richtlinie ändert, wird die App Sie beim nächsten Öffnen benachrichtigen und erneut um Zustimmung bitten.
+
+## 9. Kontakt
+
+Verwenden Sie die Kontaktadresse oben, um nach dieser Richtlinie zu fragen oder Ihre Rechte auszuüben.

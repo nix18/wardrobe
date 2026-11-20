@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">面向镜头自然站立，双臂自然下垂，双脚与肩同宽</string>
+    <string name="pose_hand_hip_description">画面左侧那只手（人物的右手）叉腰、手肘向外，画面右侧的手臂自然下垂，重心落在画面左侧的腿上</string>
+    <string name="pose_hands_hips_description">双手叉腰、手肘向外，双脚分开站立，自信大方</string>
+    <string name="pose_pockets_description">双手插在裤兜里，肩膀放松，随意站立</string>
+    <string name="pose_one_pocket_description">画面左侧那只手（人物的右手）插兜，画面右侧的手臂自然下垂；画面右侧的膝盖微屈，重心在画面左侧的腿上</string>
+    <string name="pose_walk_description">朝镜头迈步行走：画面左侧的腿（人物的右腿）在前，画面右侧的腿在后、膝盖微屈，双臂与腿交替自然摆动</string>
+    <string name="pose_arms_crossed_description">双臂交叉抱在胸前，双脚与肩同宽</string>
+    <string name="pose_wave_description">画面左侧那只手（人物的右手）举过头顶向镜头挥手，画面右侧的手臂自然下垂</string>
+    <string name="pose_cross_legs_description">双腿在脚踝处交叉站立，画面左侧那只手（人物的右手）叉腰，画面右侧的手臂自然下垂</string>
+    <string name="pose_hand_head_description">画面右侧那只手（人物的左手）抬起轻扶头侧（像在整理头发），画面左侧的手臂自然下垂</string>
+    <string name="pose_sit_description">面向镜头坐在高凳上，大腿朝向镜头，小腿自然垂下，双手放在大腿上</string>
+</resources>

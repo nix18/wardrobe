@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">Natürliche Haltung</string>
+    <string name="pose_hand_hip">Eine Hand an der Hüfte</string>
+    <string name="pose_hands_hips">Hände an Hüften</string>
+    <string name="pose_pockets">Hände in Taschen</string>
+    <string name="pose_one_pocket">Eine Hand in der Tasche</string>
+    <string name="pose_walk">Wandern</string>
+    <string name="pose_arms_crossed">Verschränkte Arme</string>
+    <string name="pose_wave">Wellen</string>
+    <string name="pose_cross_legs">Gekreuzte Beine</string>
+    <string name="pose_hand_head">Hand an Kopf</string>
+    <string name="pose_sit">Sitzen</string>
+    <string name="background_preset_ivory">Warmweißes Studio</string>
+    <string name="background_preset_stone">Weiche graue Wand</string>
+    <string name="background_preset_arch">Cremebogen</string>
+    <string name="background_preset_window">Sonnenscheinfenster</string>
+    <string name="model_preset_female_fresh">Frischer Look · 160 cm</string>
+    <string name="model_preset_female_tall">Hohe Frau · 170 cm</string>
+    <string name="model_preset_female_curvy">Curvy Frau · 162 cm</string>
+    <string name="model_preset_male_standard">Standardaufbau · 175 cm</string>
+    <string name="model_preset_male_athletic">Athletischer Mann · 182 cm</string>
+    <string name="model_preset_male_relaxed">Stäblicher Mann · 172 cm</string>
+    <string name="model_appearance_female_fresh">Ostasiatische Frau um 22, mit geraden schulterlangen schwarzen Haaren und zarten Merkmalen.</string>
+    <string name="model_appearance_female_tall">Ostasiatische Frau um 26, mit langen schwarzen Haaren in einem niedrigen Pferdeschwanz und einem polierten Look.</string>
+    <string name="model_appearance_female_curvy">Ostasiatische Frau um 28, mit schulterlangen Kastanienlocken und einem freundlichen Gesicht.</string>
+    <string name="model_appearance_male_standard">Ostasiatischer Mann um 25, mit kurzen schwarzen Haaren und sauber geschnittenen Merkmalen.</string>
+    <string name="model_appearance_male_athletic">Ostasiatischer mann um 28, mit eng beschnittenem schwarzem haar, breiten schultern und einem athletischen körper.</string>
+    <string name="model_appearance_male_relaxed">Ostasiatischer mann um 30, mit kurzen schwarzen haaren, dünn gerahmten brillen und einem unbeschwerten look.</string>
+</resources>

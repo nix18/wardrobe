@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taxonomy_add">Adicionar %1$s</string>
+    <string name="taxonomy_name">Nome</string>
+    <string name="taxonomy_note">Notas (facultativo)</string>
+    <string name="taxonomy_garment_type">Corte Prova virtual</string>
+    <string name="taxonomy_garment_type_hint">Que corte de vestuário para usar para esta categoria em 3D prova virtual</string>
+    <string name="taxonomy_try_on_type">Prova virtual: %1$s</string>
+    <string name="taxonomy_delete_title">Excluir “%1$s”?</string>
+    <string name="taxonomy_delete_message">Este valor será limpo das vestes que o usam. As vestes serão guardadas.</string>
+    <string name="taxonomy_hint_category">O reconhecimento IA escolhe entre estas categorias. Categorias também determinam o corte de vestuário em 3D prova virtual.</string>
+    <string name="taxonomy_hint_style">O reconhecimento IA escolhe até três desses estilos.</string>
+    <string name="taxonomy_hint_location">Grave onde as roupas são armazenadas para que sejam mais fáceis de encontrar.</string>
+</resources>

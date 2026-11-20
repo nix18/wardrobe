@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">Stehen natürlich mit Blick auf die Kamera, Arme an den Seiten entspannt, Füße Schulterbreite auseinander</string>
+    <string name="pose_hand_hip_description">die Hand auf der linken Seite des Bildes (die rechte Hand des Modells) ruht mit dem Ellbogen auf die Hüfte; der Arm auf der rechten Seite des Bildes hängt entspannt; Gewicht auf dem Bein auf der linken Seite des Bildes</string>
+    <string name="pose_hands_hips_description">beide Hände an den Hüften mit Ellbogen aus, Füße auseinander, selbstbewusste Haltung</string>
+    <string name="pose_pockets_description">beide Hände in den Hosentaschen, Schultern entspannt, lässige Haltung</string>
+    <string name="pose_one_pocket_description">die Hand auf der linken Seite des Bildes (die rechte Hand des Modells) ist in der Tasche; der Arm auf der rechten Seite des Bildes hängt entspannt; das Knie auf der rechten Seite des Bildes ist leicht gebeugt, mit dem Gewicht auf dem Bein auf der linken Seite des Bildes</string>
+    <string name="pose_walk_description">Gehen in Richtung der Kamera mitten im Schritt: das Bein auf der linken Seite des Bildes (das rechte Bein des Modells) ist nach vorne, das Bein auf der rechten Seite des Bildes ist hinten mit dem Knie leicht gebeugt, Arme schwingen gegenüber den Beinen</string>
+    <string name="pose_arms_crossed_description">Arme über der Brust gekreuzt, Füße schulterbreite auseinander</string>
+    <string name="pose_wave_description">die Hand auf der linken Seite des Bildes (die rechte Hand des Modells) wird über dem Kopf angehoben und winkt der Kamera zu; der Arm auf der rechten Seite des Bildes hängt entspannt</string>
+    <string name="pose_cross_legs_description">Stehen mit den Beinen an den Knöcheln gekreuzt; die Hand auf der linken Seite des Bildes (die rechte Hand des Modells) ruht auf der Hüfte; der Arm auf der rechten Seite des Bildes hängt entspannt</string>
+    <string name="pose_hand_head_description">Die hand auf der rechten seite des bildes (die linke hand des modells) wird angehoben, um die seite des kopfes zu berühren, als ob das haar fixiert würde; der arm auf der linken seite des bildes hängt entspannt.</string>
+    <string name="pose_sit_description">Sitzen auf einem Hocker mit Blick auf die Kamera, auf die Kamera zeigende Oberschenkel, natürlich hängende Unterschenkel, auf den Oberschenkeln ruhende Hände</string>
+</resources>

@@ -1,7 +1,6 @@
 package io.github.nix18.wardrobe.ui.tryon
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.ModelPresets
@@ -29,12 +28,24 @@ internal fun PoseGuide.localizedName(): String {
 }
 
 @Composable
-internal fun PoseGuide.localizedDescription(): String =
-    if (isPreset && LocalConfiguration.current.locales[0].language != "zh") {
-        descriptionEn.ifBlank { description }
-    } else {
-        description
+internal fun PoseGuide.localizedDescription(): String {
+    if (!isPreset) return description
+    val label = when (id) {
+        "pose-stand" -> R.string.pose_stand_description
+        "pose-hand-hip" -> R.string.pose_hand_hip_description
+        "pose-hands-hips" -> R.string.pose_hands_hips_description
+        "pose-pockets" -> R.string.pose_pockets_description
+        "pose-one-pocket" -> R.string.pose_one_pocket_description
+        "pose-walk" -> R.string.pose_walk_description
+        "pose-arms-crossed" -> R.string.pose_arms_crossed_description
+        "pose-wave" -> R.string.pose_wave_description
+        "pose-cross-legs" -> R.string.pose_cross_legs_description
+        "pose-hand-head" -> R.string.pose_hand_head_description
+        "pose-sit" -> R.string.pose_sit_description
+        else -> return description
     }
+    return stringResource(label)
+}
 
 @Composable
 internal fun BackgroundTemplate.localizedName(): String {

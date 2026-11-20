@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prompt_intro">Jeder KI-Dienst passt eine Vorlage automatisch an seine Modellfamilie an. Sie können die Familie auch in den Diensteinstellungen festlegen.</string>
+    <string name="prompt_family_unused">Kein Dienst verwendet das Template dieser Familie</string>
+    <string name="prompt_family_used_by">Dienste mit diesem Template: %1$s</string>
+    <string name="prompt_custom">Angepasst</string>
+    <string name="prompt_builtin">Eingebaut</string>
+    <string name="prompt_preview">Vorschau mit Probendaten</string>
+    <string name="prompt_variables">Verfügbare Variablen (Tipp zum Einfügen am Cursor)</string>
+    <string name="prompt_unknown_vars">Diese Variablen werden nicht ersetzt: %1$s</string>
+    <string name="prompt_system">Systemaufforderung</string>
+    <string name="prompt_system_image">Optionaler Lead-in (gesendet an das Bildmodell zusammen mit der Eingabeaufforderung unten)</string>
+    <string name="prompt_user">Benutzereingabe</string>
+</resources>

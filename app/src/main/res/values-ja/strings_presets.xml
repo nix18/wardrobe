@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">ナチュラルスタンス</string>
+    <string name="pose_hand_hip">ヒップの片手</string>
+    <string name="pose_hands_hips">ヒップの手</string>
+    <string name="pose_pockets">ポケットの手</string>
+    <string name="pose_one_pocket">ポケットの片手</string>
+    <string name="pose_walk">ウォーキング</string>
+    <string name="pose_arms_crossed">腕を組む</string>
+    <string name="pose_wave">ウィービング</string>
+    <string name="pose_cross_legs">十字脚</string>
+    <string name="pose_hand_head">ヘッドで手作業</string>
+    <string name="pose_sit">シート</string>
+    <string name="background_preset_ivory">温かみのあるアイボリーのスタジオ</string>
+    <string name="background_preset_stone">柔らかい灰色の壁</string>
+    <string name="background_preset_arch">クリームアーチ</string>
+    <string name="background_preset_window">Sunlit ウィンドウ</string>
+    <string name="model_preset_female_fresh">フレッシュルック・160cm</string>
+    <string name="model_preset_female_tall">背の高い女性・170cm</string>
+    <string name="model_preset_female_curvy">曲線の女性・162cm</string>
+    <string name="model_preset_male_standard">スタンダードビルド・175cm</string>
+    <string name="model_preset_male_athletic">アスレチックマン・182cm</string>
+    <string name="model_preset_male_relaxed">ストリーマン・172cm</string>
+    <string name="model_appearance_female_fresh">直角の黒髪と繊細な特徴で、東アジアの女性22位。</string>
+    <string name="model_appearance_female_tall">東洋の女性の周り、26の長い黒い髪の低ポニーテールと磨かれた外観。</string>
+    <string name="model_appearance_female_curvy">肩こりのカールとフレンドリーな顔で、28周りのイーストアジアの女性。</string>
+    <string name="model_appearance_male_standard">短い黒い髪ときれいなカット機能で、東アジアの男は、約25です。</string>
+    <string name="model_appearance_male_athletic">イーストアジアの男性は28人前後で、黒髪、幅広の肩、そして運動的な造りが密接に刻まれています。</string>
+    <string name="model_appearance_male_relaxed">短い黒い髪、薄いメガネ、そして簡単な外観で、周りの東アジアの男30。</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taxonomy_add">Ajouter %1$s</string>
+    <string name="taxonomy_name">Dénomination</string>
+    <string name="taxonomy_note">Remarques (facultative)</string>
+    <string name="taxonomy_garment_type">Coupe Essayage virtuel</string>
+    <string name="taxonomy_garment_type_hint">Quel vêtement couper à utiliser pour cette catégorie en 3D essayage virtuel</string>
+    <string name="taxonomy_try_on_type">Essayage virtuel: %1$s</string>
+    <string name="taxonomy_delete_title">Supprime -%1$s?</string>
+    <string name="taxonomy_delete_message">Cette valeur sera effacée des vêtements qui l\'utilisent, et les vêtements seront conservés.</string>
+    <string name="taxonomy_hint_category">La reconnaissance IA choisit parmi ces catégories. Les catégories déterminent également le vêtement coupé en 3D essayage virtuel.</string>
+    <string name="taxonomy_hint_style">La reconnaissance IA choisit jusqu\'à trois de ces styles.</string>
+    <string name="taxonomy_hint_location">Notez où les vêtements sont entreposés afin qu\'ils soient plus faciles à trouver.</string>
+</resources>

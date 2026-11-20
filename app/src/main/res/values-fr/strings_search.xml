@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_tab_tags">Par étiquette</string>
+    <string name="search_quick_tags">Balises communes</string>
+    <string name="search_tab_image">Trouver des duplicatas par photo</string>
+    <string name="search_hint">Saisissez des mots-clés ou sélectionnez des balises ci-dessous</string>
+    <string name="search_hint_ai">Par exemple, le haut blanc pour une date d\'été. IA de l\'interprétation.</string>
+    <string name="search_ai_understand">Interpréter la recherche avec l’IA</string>
+    <string name="search_result_count">Résultats: %1$d</string>
+    <string name="search_matched">Correspond à: %1$s</string>
+    <string name="search_empty_title">Aucun vêtement correspondant</string>
+    <string name="search_empty_message">Essayez moins de filtres ou de formulations différentes.</string>
+
+    <string name="dedupe_need_ai_title">Les vérifications en double nécessitent un service IA</string>
+    <string name="dedupe_need_ai_message">Configurez un modèle qui accepte les images, puis photographiez un vêtement pour vérifier si vous l\'avez déjà.</string>
+    <string name="dedupe_intro_title">Est-ce que j\'ai déjà ça ?</string>
+    <string name="dedupe_intro_message">Prenez ou sélectionnez une photo. IA la marque, l\'index vectoriel local trouve des éléments similaires, et IA compare la photo avec chaque candidat.</string>
+    <string name="dedupe_result_duplicate">Vous pouvez déjà avoir ce vêtement (%1$d matches forts)</string>
+    <string name="dedupe_result_unique">Vous pouvez ajouter ce vêtement.</string>
+    <string name="dedupe_add_as_new">Ajouter comme nouveau vêtement</string>
+    <string name="dedupe_check_another">Choisissez une autre photo</string>
+    <string name="dedupe_tag_similarity">Similarité des étiquettes %1$d%%</string>
+    <string name="dedupe_image_similarity">Similarité d\'image %1$d%%</string>
+    <string name="dedupe_compare_failed">La comparaison a échoué : %1$s</string>
+    <string name="dedupe_not_compared">Comparaison IA dépassée (limite atteinte)</string>
+    <string name="dedupe_same">Même vêtement · %1$d%% confiance</string>
+    <string name="dedupe_different">Différents vêtements · %1$d%% confiance</string>
+    <string name="dedupe_differences">Différences: %1$s</string>
+</resources>

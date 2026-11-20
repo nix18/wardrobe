@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taxonomy_add">%1$s hinzufügen</string>
+    <string name="taxonomy_name">Name</string>
+    <string name="taxonomy_note">Anmerkungen (fakultativ)</string>
+    <string name="taxonomy_garment_type">Virtuelle Anprobe Schnitt</string>
+    <string name="taxonomy_garment_type_hint">Welches Kleidungsstück für diese Kategorie in 3D virtuelle Anprobe geschnitten wird</string>
+    <string name="taxonomy_try_on_type">Virtuelle Anprobe: %1$s</string>
+    <string name="taxonomy_delete_title">„%1$s löschen?</string>
+    <string name="taxonomy_delete_message">Dieser Wert wird von Kleidungsstücken, die ihn verwenden, gelöscht.</string>
+    <string name="taxonomy_hint_category">Die KI-Erkennung wählt aus diesen Kategorien. Kategorien bestimmen auch den Kleidungsstückschnitt in 3D virtuelle Anprobe.</string>
+    <string name="taxonomy_hint_style">Die KI-Erkennung wählt bis zu drei dieser Stile.</string>
+    <string name="taxonomy_hint_location">Notieren Sie, wo Kleidung gelagert wird, so dass sie leichter zu finden sind.</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">Hintergrundaufgaben</string>
+    <string name="tasks_view">Blickrichtung</string>
+    <string name="tasks_tab_analysis">Taggen</string>
+    <string name="tasks_tab_images">Bilderzeugung</string>
+    <string name="tasks_tab_count">%1$s (%2$d)</string>
+    <string name="tasks_section_running">Im Gange</string>
+    <string name="tasks_section_queued">Schlange · %1$d</string>
+    <string name="tasks_section_failed">Fehlgeschlagen · %1$d</string>
+    <string name="tasks_cancel_all">Stornieren alle</string>
+    <string name="tasks_retry_all">Alle Wiederholungen</string>
+    <string name="tasks_dismiss_all">Entfernen Sie alle</string>
+    <string name="tasks_cancel">Aufgabe abbrechen</string>
+    <string name="tasks_dismiss">Entfernen</string>
+    <string name="tasks_position">Schlange · Position %1$d</string>
+    <string name="tasks_waiting">Warten auf den Beginn</string>
+    <string name="tasks_analyzing">Erkennung läuft…</string>
+    <string name="tasks_failed_unknown">Anerkennung fehlgeschlagen</string>
+    <string name="tasks_kind_tryon">Virtuelle Anprobe</string>
+    <string name="tasks_kind_model">Modellbilder</string>
+    <string name="tasks_retry_views">%1$d Ansichten wiederholen</string>
+    <string name="tasks_view_partial">Generierte Bilder ansehen</string>
+    <string name="tasks_analysis_empty_title">Keine Tagging-Aufgaben</string>
+    <string name="tasks_analysis_empty_message">Wenn Sie Kleidungsstücke hinzufügen, erkennt KI Kategorien, Farben und Stile im Hintergrund. Erfolgreiche Aufgaben werden entfernt.</string>
+    <string name="tasks_images_empty_title">Keine Bilderzeugungsaufgaben</string>
+    <string name="tasks_images_empty_message">Virtuelle Anprobe- und Modellgenerierungsaufgaben werden aus dieser Warteschlange ausgeführt. Erfolgreiche Aufgaben werden entfernt, und die Ergebnisse werden in der Virtuelle Anprobe-Historie oder in Modellen angezeigt.</string>
+    <string name="tasks_analysis_footer">Erfolgreiche Aufgaben verlassen die Liste automatisch. Wenn sie abgebrochen werden, bleiben Kleidungsstücke unerkannt und können später auf dem Bearbeitungsbildschirm erkannt werden.</string>
+    <string name="tasks_images_footer">Bildgenerierungsaufgaben laufen in der Reihenfolge und verlassen die Liste, wenn sie erfolgreich sind. Ausstehende Aufgaben werden im Speicher gespeichert. Senden Sie sie erneut, wenn Android die App schließt.</string>
+    <string name="tasks_stalled">Die Erkennung wurde nach einem KI-Servicefehler unterbrochen. Überprüfen Sie Ihre Einstellungen und starten Sie die Erkennung für die in der Warteschlange stehenden Kleidungsstücke neu.</string>
+    <string name="tasks_resume">Beginn der Anerkennung</string>
+    <string name="tasks_setup_ai">Konfigurieren</string>
+    <string name="tasks_no_ai">Fügen Sie einen KI-Dienst hinzu, um die Erkennung für Schlangenkleidungsstücke zu starten.</string>
+
+    <string name="generation_channel">Fortschritte bei der Bilderzeugung</string>
+    <string name="generation_notification_title">Generierung von Bildern</string>
+    <string name="generation_notification_text">Generation setzt sich im Hintergrund fort. Überprüfen Sie Hintergrundaufgaben auf Fortschritt.</string>
+    <string name="generation_notification_queue">Die Generation setzt sich im Hintergrund fort. Aufgaben stehen noch in der Warteschlange: %1$d</string>
+
+    <string name="generation_background_title">Generation im Hintergrund laufen lassen</string>
+    <string name="generation_background_message">Dieses Telefon kann die App etwa 30 Sekunden nach dem Sperren des Bildschirms oder Verlassen der App aussetzen. Die Generation hält an, bis Sie zurückkehren.\n\nIn App-Info › Batterie, Hintergrundaktivität zulassen oder Unrestricted auswählen, damit die Generation mit dem Ausschalten des Bildschirms fortfahren kann.</string>
+    <string name="generation_background_settings">Offene Einstellungen</string>
+    <string name="generation_background_later">Verstanden</string>
+    <string name="tasks_background_hint">Dieses Telefon kann die App aussetzen, wenn der Bildschirm gesperrt wird oder die App in den Hintergrund wechselt. In App-Info › Batterie, Hintergrundaktivität zulassen oder Unrestricted auswählen, um die Generation am Laufen zu halten.</string>
+</resources>

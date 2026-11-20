@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_empty_title">Noch keine Anfragen</string>
+    <string name="log_empty_message">KI-Anforderungen für Tagging, Duplikatprüfungen, virtuelle Anprobe und Verbindungstests werden hier angezeigt.</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_description">Organisieren Sie Kleidungsstücke nach Kategorie, markieren Sie Fotos und finden Sie Duplikate mit KI und generieren Sie Vorder-, Seiten- und Rückseitenansichten von Outfits auf einem Modell.</string>
+    <string name="about_privacy">Datenschutz</string>
+    <string name="about_privacy_text">Wardrobe hat kein eigenes Backend und alle Daten bleiben standardmäßig auf Ihrem Gerät. Fotos gehen zu dem KI-Provider, den Sie nur konfigurieren, wenn Sie KI-Funktionen verwenden. Wenn Sie die Synchronisierung aktivieren, gehen die Daten zu Ihrem eigenen WebDAV- oder FTP-Server oder Google Drive. Android Keystore verschlüsselt Ihre API-Schlüssel.</string>
+    <string name="about_licenses">Open Source Komponenten</string>
+    <string name="licenses_title">Open-Source-Lizenzen</string>
+    <string name="licenses_google_terms">Google Play Services Autorisierung und Google ML Kit Pose Detection sind proprietäre Komponenten, die unter den Google APIs und ML Kit Bedingungen verwendet werden.</string>
+    <string name="about_licenses_text">Gebaut mit diesen Open-Source-Projekten:\n• Jetpack Compose / Material 3 / Room / DataStore / WorkManager / Navigation / Hilt (Apache 2.0)\n• Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache 2.0)\n• OkHttp (Apache 2.0)\n• Coil (Apache 2.0)\n• Backdrop / AndroidLiquidGlass (Apache 2.0)\n• Apache Commons Net (Apache 2.0)\n• Interface-Symbole und das Logo wurden für dieses Projekt\n\nWardrobe unter GPL-3.0 veröffentlicht.</string>
+</resources>

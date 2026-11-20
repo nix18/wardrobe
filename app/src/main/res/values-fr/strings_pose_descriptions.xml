@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">debout naturellement face à la caméra, bras détendus sur les côtés, pieds largeur des épaules</string>
+    <string name="pose_hand_hip_description">la main sur le côté gauche de l\'image (la main droite du modèle) repose sur la hanche avec le coude pointé vers l\'extérieur; le bras sur le côté droit de l\'image pend détendue; le poids sur la jambe sur le côté gauche de l\'image</string>
+    <string name="pose_hands_hips_description">les deux mains sur les hanches avec les coudes sortis, les pieds écartés, position confiante</string>
+    <string name="pose_pockets_description">les deux mains dans les poches du pantalon, épaules détendues, position décontractée</string>
+    <string name="pose_one_pocket_description">la main sur le côté gauche de l\'image (la main droite du modèle) est dans la poche; le bras sur le côté droit de l\'image s\'accroche détendue; le genou sur le côté droit de l\'image est légèrement plié, avec le poids sur la jambe sur le côté gauche de l\'image</string>
+    <string name="pose_walk_description">marche vers la caméra à mi-parcours: la jambe sur le côté gauche de l\'image (la jambe droite du modèle) est en avant, la jambe sur le côté droit de l\'image est en arrière avec le genou légèrement plié, bras oscillant en face des jambes</string>
+    <string name="pose_arms_crossed_description">bras croisés au-dessus de la poitrine, pieds écartés de la largeur des épaules</string>
+    <string name="pose_wave_description">la main sur le côté gauche de l\'image (la main droite du modèle) est levée au-dessus de la tête, agitant à la caméra; le bras sur le côté droit de l\'image pend détendue</string>
+    <string name="pose_cross_legs_description">debout avec les jambes croisées aux chevilles; la main sur le côté gauche de l\'image (la main droite du modèle) repose sur la hanche; le bras sur le côté droit de l\'image pend détendue</string>
+    <string name="pose_hand_head_description">la main sur le côté droit de l\'image (la main gauche du modèle) est levée pour toucher le côté de la tête comme si elle fixait les cheveux; le bras sur le côté gauche de l\'image pend détendue</string>
+    <string name="pose_sit_description">assis sur un tabouret face à la caméra, cuisses pointées vers la caméra, jambes inférieures suspendues naturellement, mains reposant sur les cuisses</string>
+</resources>

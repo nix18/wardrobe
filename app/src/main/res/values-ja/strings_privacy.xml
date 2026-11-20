@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy_title">プライバシーポリシー</string>
+    <string name="privacy_policy_link">プライバシーポリシー</string>
+    <string name="privacy_consent_title">Wardrobe へようこそ</string>
+    <string name="privacy_consent_intro">Wardrobeは、あなたのデバイス上で服を管理し、それ自体のバックエンドを持っていません。 開発者は、あなたの個人情報を収集しません。 AIの認識、バーチャル試着、またはクラウドの同期、関連する写真やデータは、あなたが設定したAIまたは同期サービスに行きます。</string>
+    <string name="privacy_consent_read_before">読んで下さい\u0020</string>
+    <string name="privacy_consent_read_after">\u0020詳細については、Agreeをタップすると、ポリシーを読み、同意したことを確認してください。</string>
+    <string name="privacy_consent_agree">同意する</string>
+    <string name="privacy_consent_disagree">同意せず終了</string>
+    <string name="privacy_revoke">プライバシーの同意の撤退</string>
+    <string name="privacy_revoke_title">同意を撤回しますか?</string>
+    <string name="privacy_revoke_message">アプリは、すぐに閉じます。 開いたら、再びプライバシーポリシーを承諾する必要があります。 ローカルデータは保存されます。</string>
+    <string name="privacy_revoke_confirm">撤退と退出</string>
+    <string name="portrait_consent_title">人の写真を撮る前に確認</string>
+    <string name="portrait_consent_message">モデルとモデルを生成するとき バーチャル試着 人や体の測定の画像、写真は行く AI 設定したプロバイダ。\n\n• 顔は、機密性の高い個人情報です。 自分の写真を使用して、または表示された人々から同意を得る。\n• 選択しただけ AI プロバイダーは写真を受け取ります。開発者はそれらを受け取ることはありません。\n• 生成されたイメージは運びます AI-生成されたラベル。他人を偽装したり誤解したりするために使用しないでください。</string>
+    <string name="portrait_consent_agree">同意して続行する</string>
+</resources>

@@ -1,0 +1,58 @@
+# Politique de confidentialité de Wardrobe
+
+Dernière mise à jour le 5 novembre 2026
+Opérateur: Yujia Kang (développeur indépendant)
+Personne-ressource: kyj20167@gmail.com
+
+Wardrobe gère des vêtements sur votre appareil et utilise IA pour marquer des photos et générer des images d’essayage virtuel. L'application n'a pas de backend propre, et le développeur ne recueille pas, ne reçoit pas ou ne stocke pas vos informations personnelles. Cette politique décrit ce que l'application gère, où les données vont, et comment vous pouvez les gérer.
+
+## 1. Informations stockées sur votre appareil
+
+- Vêtements: photos que vous prenez ou importez, noms, catégories, styles, étiquettes, marques, tailles, prix et notes.
+- Modèles : noms, hauteurs, poids, mesures, photos que vous fournissez, et images de modèles générées par IA.
+- Historique de Essayage virtuel : images générées et vêtements, modèles, poses et fonds utilisés.
+- Modèles de position et d'arrière-plan : photos sources, scènes vides, photos utilisées pour l'extraction, et noms que vous fournissez.
+- Services IA : adresses de fin d'année, noms de modèles et clés API. Android Keystore chiffre les clés, qui sont exclues de la synchronisation et des sauvegardes.
+- Synchronisation Cloud : adresses et détails de compte WebDAV ou FTP, avec mots de passe chiffrés, ou votre statut d'autorisation de compte Google.
+
+L'application stocke ces informations sur votre appareil. La désinstaller supprime toutes les données locales.
+
+## 2. Quand l'information quitte votre appareil
+
+- Services IA : Lorsque vous marquez des vêtements, que vous interprétez une requête, que vous cochez des duplicata, que vous extraitz un arrière-plan ou que vous générez une image de modèle ou essayage virtuel, les photos, textes et mesures pertinents vont au fournisseur d’IA que vous avez configuré. Sa politique de confidentialité régit le traitement.
+- Synchronisation Cloud : Si vous l'activez, les enregistrements de vêtements, les modèles, l'historique essayage virtuel et le téléchargement de photos sur votre serveur WebDAV ou FTP configuré ou sur le dossier spécifique de l'application dans votre lecteur Google.
+
+## 3. Éléments de tiers
+
+- L'autorisation de Google Play Services permet à l'application d'accéder à son dossier Google Drive lorsque vous choisissez Google Drive synchroniser et vous connecter.
+- Lorsque vous utilisez une pose pour essayage virtuel, sa photo de référence va au fournisseur d’IA que vous avez configuré. Si vous activez la synchronisation, elle va également à votre stockage configuré. ML Kit peut envoyer des statistiques de performances et d'utilisation à Google qui excluent le contenu photo.
+
+L'application n'a pas de composants publicitaires, analytiques ou de notification de poussée.
+
+## 4. Autorisations
+
+- L'accès réseau se connecte au IA et aux services de synchronisation que vous configurez.
+- L'appareil photo système et le picteur de photo poignée capture et sélection des photos. L'application ne demande pas de caméra ou de permissions de stockage. essayage virtuel images utilise la médiathèque système sans permissions supplémentaires.
+
+## 5. Photos de personnes et contenu généré par IA
+
+- Les visages et autres informations biométriques sont des renseignements personnels sensibles. L'application demande un consentement séparé avant d'utiliser une photo d'une personne pour générer un modèle ou une image essayage virtuel.
+- Les images générées portent une étiquette générée par IA dans l'application. Les images sauvegardées ou partagées comprennent une étiquette visible et des métadonnées intégrées. Veuillez garder ces étiquettes intactes et ne pas utiliser les images générées pour imiter ou induire en erreur les autres.
+
+## 6. Vos droits
+
+- Affichez et modifiez vos informations directement dans l'application.
+- Supprimer les vêtements, les modèles et l'historique essayage virtuel de l'application. Désinstaller supprime toutes les données locales. Supprimer les copies de cloud à travers le service de stockage pertinent.
+- Retirez le consentement sous Profil › À propos de Wardrobe. L'application ferme après le retrait et nécessite le consentement la prochaine fois que vous l'ouvrez.
+
+## 7. Mineurs
+
+Wardrobe est destiné aux adultes. Les enfants de moins de 14 ans ne devraient l'utiliser qu'avec le consentement et les conseils d'un tuteur.
+
+## 8. Changements de politique générale
+
+Si cette politique change, l'application vous en informera lorsque vous l'ouvrirez et vous demandera de nouveau votre consentement.
+
+## 9. Personne-ressource
+
+Utilisez l'adresse de contact ci-dessus pour vous renseigner sur cette politique ou exercer vos droits.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">Tarefas de base</string>
+    <string name="tasks_view">Ver</string>
+    <string name="tasks_tab_analysis">Marcação</string>
+    <string name="tasks_tab_images">Geração de imagens</string>
+    <string name="tasks_tab_count">%1$s (%2$d)</string>
+    <string name="tasks_section_running">Em curso</string>
+    <string name="tasks_section_queued">Em fila · %1$d</string>
+    <string name="tasks_section_failed">Falha · %1$d</string>
+    <string name="tasks_cancel_all">Cancelar tudo</string>
+    <string name="tasks_retry_all">Repetir todos</string>
+    <string name="tasks_dismiss_all">Remover todos</string>
+    <string name="tasks_cancel">Cancelar tarefa</string>
+    <string name="tasks_dismiss">Remover</string>
+    <string name="tasks_position">Em fila · Posição %1$d</string>
+    <string name="tasks_waiting">Esperando para começar</string>
+    <string name="tasks_analyzing">Reconhecendo…</string>
+    <string name="tasks_failed_unknown">O reconhecimento falhou</string>
+    <string name="tasks_kind_tryon">Prova virtual</string>
+    <string name="tasks_kind_model">Modelar imagens</string>
+    <string name="tasks_retry_views">Repetir as visualizações do %1$d</string>
+    <string name="tasks_view_partial">Ver as imagens geradas</string>
+    <string name="tasks_analysis_empty_title">Sem tarefas de marcação</string>
+    <string name="tasks_analysis_empty_message">Quando você adiciona roupas, IA reconhece categorias, cores e estilos no fundo. As tarefas bem-sucedidas são removidas.</string>
+    <string name="tasks_images_empty_title">Sem tarefas de geração de imagens</string>
+    <string name="tasks_images_empty_message">As tarefas Prova virtual e de geração de modelos são executadas a partir desta fila. As tarefas bem- sucedidas são removidas e os resultados aparecem no histórico ou modelos Prova virtual.</string>
+    <string name="tasks_analysis_footer">As tarefas bem- sucedidas deixam a lista automaticamente. Se canceladas, as peças de vestuário permanecem não reconhecidas e podem ser reconhecidas mais tarde na tela de edição.</string>
+    <string name="tasks_images_footer">As tarefas de geração de imagens são executadas em ordem e deixar a lista quando tiver sucesso. As tarefas pendentes são realizadas na memória. Envie-as novamente se o Android fechar o aplicativo.</string>
+    <string name="tasks_stalled">O reconhecimento parou após um erro de serviço do IA. Verifique suas configurações e reinicie o reconhecimento para as roupas em fila.</string>
+    <string name="tasks_resume">Iniciar o reconhecimento</string>
+    <string name="tasks_setup_ai">Configurar</string>
+    <string name="tasks_no_ai">Adicione um serviço IA para iniciar o reconhecimento de roupas em fila.</string>
+
+    <string name="generation_channel">Progresso na geração de imagens</string>
+    <string name="generation_notification_title">Gerando imagens</string>
+    <string name="generation_notification_text">A geração continua em segundo plano. Verifique as tarefas de plano de fundo para o progresso.</string>
+    <string name="generation_notification_queue">A geração continua em segundo plano. As tarefas ainda estão em fila: %1$d</string>
+
+    <string name="generation_background_title">Manter a geração em execução em segundo plano</string>
+    <string name="generation_background_message">Este telefone pode suspender o aplicativo cerca de 30 segundos após você bloquear a tela ou deixar o aplicativo. Geração pausas até que você retorne.\n\nIn Informações do aplicativo › Bateria, permitir a atividade de fundo ou escolher Sem restrições para que a geração pode continuar com a tela desligada.</string>
+    <string name="generation_background_settings">Abrir as configurações</string>
+    <string name="generation_background_later">Entendi</string>
+    <string name="tasks_background_hint">Este telefone pode suspender o aplicativo quando a tela trava ou o aplicativo se move para o fundo. Em informações do aplicativo › Bateria, permitir a atividade de fundo ou escolher Sem restrições para manter a geração em execução.</string>
+</resources>

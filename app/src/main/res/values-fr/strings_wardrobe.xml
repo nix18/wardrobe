@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wardrobe_add">Ajouter</string>
+    <string name="wardrobe_add_title">Ajouter un vêtement</string>
+    <string name="wardrobe_import_busy">Une importation est déjà en cours. Attendez qu\'elle finisse.</string>
+    <string name="card_favorite">Ajouter aux favoris</string>
+    <string name="card_unfavorite">Supprimer des favoris</string>
+    <string name="wardrobe_filter_title">Filtrer et trier</string>
+    <string name="wardrobe_filter_count">Vêtements: %1$d</string>
+    <string name="wardrobe_filter_location_title">Emplacement de rangement</string>
+    <string name="wardrobe_filter_sort_title">Tri</string>
+    <string name="wardrobe_favorites_empty_title">Pas encore de favoris</string>
+    <string name="wardrobe_favorites_empty_message">Appuyez sur le cœur sur une carte de vêtement pour l\'ajouter aux favoris.</string>
+    <string name="wardrobe_add_camera">Prenez une photo</string>
+    <string name="wardrobe_add_camera_desc">Photographier un vêtement avec votre appareil photo</string>
+    <string name="wardrobe_add_gallery">Ajouter à partir des photos</string>
+    <string name="wardrobe_add_gallery_desc">Sélectionnez une ou plusieurs photos du même vêtement</string>
+    <string name="wardrobe_batch_import">Importations en vrac</string>
+    <string name="wardrobe_batch_import_desc">Créez un vêtement par photo et marquez-les en arrière-plan</string>
+    <string name="wardrobe_count">Éléments: %1$d</string>
+    <string name="wardrobe_all">Tous</string>
+    <string name="wardrobe_all_locations">Tous les emplacements</string>
+    <string name="wardrobe_favorites_only">Favoris seulement</string>
+    <string name="wardrobe_filter_location">Filtrer par emplacement</string>
+    <string name="wardrobe_sort">Tri</string>
+    <string name="wardrobe_importing">Importation de %1$d / %2$d</string>
+    <string name="wardrobe_pending_analysis">IA reconnaît les vêtements en arrière-plan (%1$d)...</string>
+    <string name="wardrobe_failed_analysis">La reconnaissance a échoué pour les vêtements %1$d</string>
+    <string name="wardrobe_empty_title">Votre garde-robe est vide</string>
+    <string name="wardrobe_empty_message">Prendre ou importer une photo et IA marquera les catégories, les couleurs et les styles.</string>
+    <string name="wardrobe_empty_message_no_ai">Prenez ou importez une photo de vêtement. Configurez un service IA pour identifier les catégories, les couleurs, les styles et plus encore.</string>
+    <string name="wardrobe_setup_ai">Configuration des services IA</string>
+    <string name="wardrobe_filtered_empty_title">Aucun vêtement correspondant</string>
+    <string name="wardrobe_filtered_empty_message">Essayez une autre catégorie ou retirez un filtre.</string>
+</resources>

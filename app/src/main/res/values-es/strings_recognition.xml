@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recog_section_auto">Automatización</string>
+    <string name="recog_auto_analyze">Reconocer nuevas prendas automáticamente</string>
+    <string name="recog_auto_analyze_desc">Utilice IA para rellenar etiquetas tan pronto como elija una foto. Las importaciones a granel se reconocen en el fondo.</string>
+    <string name="recog_check_dup">Compruebe los duplicados al añadir prendas</string>
+    <string name="recog_check_dup_desc">Después del reconocimiento, busque prendas similares en el índice de vectores local. Utilice IA para comparar si es necesario.</string>
+
+    <string name="recog_section_routing">Tareas asignadas</string>
+    <string name="recog_routing_desc">Por ejemplo, utilice un modelo de visión para etiquetar y un modelo de texto más barato para buscar. IA prueba virtual y la creación de modelos necesitan un proveedor de generación de imágenes, como Doubao Seedream o Qwen Image.</string>
+    <string name="recog_use_first_image">Utilice el primer servicio de generación de imágenes</string>
+    <string name="recog_needs_image_provider">(generación de imágenes)</string>
+    <string name="recog_use_default">Utilice el servicio predeterminado</string>
+    <string name="recog_needs_vision">(requiere la entrada de imagen)</string>
+
+    <string name="recog_section_dedupe">Encontrar duplicados por foto</string>
+    <string name="recog_dedupe_desc">La aplicación etiqueta la foto, recupera candidatos del índice de vectores, y pide a IA que compare los partidos de arriba en par. Un umbral inferior recupera más candidatos. Más comparaciones pueden mejorar la precisión pero cuestan más.</string>
+    <string name="recog_min_similarity">Candidato de similitud</string>
+    <string name="recog_top_k">Cuenta de candidato de búsqueda vectorial</string>
+    <string name="recog_max_pairs">Comparaciones máximas de IA</string>
+    <string name="recog_image_weight">Peso de la huella dactilar</string>
+    <string name="recog_stop_confidence">Deténgase temprano en alta confianza</string>
+    <string name="recog_verify_single">Confirme incluso un solo candidato con IA</string>
+    <string name="recog_verify_single_desc">Cuando está apagado, la comparación de pares solo funciona si hay múltiples candidatos.</string>
+
+    <string name="recog_section_vector">Índice local de vectores</string>
+    <string name="recog_vector_desc">Las etiquetas de Garment se almacenan como vectores en el dispositivo para buscar etiquetas y comprobar duplicados. Los vectores de hash sin conexión predeterminados son gratuitos y admiten los sinónimos chinos y las familias de color.</string>
+    <string name="recog_pick_provider">Seleccione una opción</string>
+    <string name="recog_embedding_provider">Proveedor de inserción</string>
+    <string name="recog_embedding_provider_hint">Reutiliza la dirección y la clave de este servicio con el punto final de OpenAI-compatible /embeddings.</string>
+    <string name="recog_embedding_model">Modelo de integración</string>
+    <string name="recog_embedding_dimension">Dimensiones vectoriales</string>
+    <string name="recog_probe">Detectar automáticamente</string>
+    <string name="recog_send_dimensions">Enviar el parámetro dimensiones</string>
+    <string name="recog_apply_hint">Los cambios están pendientes. Aplicarlos reconstruye el índice con la nueva configuración de la incrustación.</string>
+    <string name="recog_apply">Aplicar y reconstruir el índice</string>
+    <string name="recog_index_stats">Índice actual: %1$s (Dimensiones %2$d), Entradas %3$d</string>
+    <string name="recog_reindexing">Índice de reconstrucción %1$d / %2$d</string>
+    <string name="recog_reindex_failed">No podía reconstruir el índice</string>
+    <string name="recog_rebuild">Índice de recuperación</string>
+</resources>

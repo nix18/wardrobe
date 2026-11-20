@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小衣櫃</string>
+
+    <!-- 通用 -->
+    <string name="action_back">返回</string>
+    <!-- AI 生成图片的显式标识：须同时含“AI”与“生成”字样 -->
+    <string name="ai_generated_mark">AI生成</string>
+    <string name="action_ok">確定</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_save">儲存</string>
+    <string name="action_delete">刪除</string>
+    <string name="action_edit">編輯</string>
+    <string name="action_add">新增</string>
+    <string name="action_retry">重試</string>
+    <string name="action_close">關閉</string>
+    <string name="action_discard">放棄</string>
+    <string name="action_rename">重新命名</string>
+    <string name="action_move_up">上移</string>
+    <string name="action_move_down">下移</string>
+    <string name="action_more">更多</string>
+    <string name="action_clear">清空</string>
+    <string name="action_done">完成</string>
+    <string name="action_reset">恢復預設</string>
+    <string name="action_take_photo">拍照</string>
+    <string name="action_pick_photos">從相簿選擇</string>
+    <string name="none">無</string>
+    <string name="unknown">未知</string>
+    <string name="saved">已儲存</string>
+    <string name="deleted">已刪除</string>
+    <string name="optional_hint">可選</string>
+    <string name="error_prefix">出錯了：%1$s</string>
+    <string name="camera_unavailable">沒有可用的相機應用</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_wardrobe">衣櫃</string>
+    <string name="nav_search">搜尋</string>
+    <string name="nav_try_on">試穿</string>
+    <string name="nav_settings">設定</string>
+    <string name="nav_me">我的</string>
+    <string name="nav_add">新增衣物</string>
+    <string name="nav_menu">選單</string>
+    <string name="drawer_settings">設定</string>
+    <string name="drawer_about">關於小衣櫃</string>
+    <string name="drawer_sync">雲同步</string>
+</resources>

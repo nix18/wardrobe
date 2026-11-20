@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">カメラを横向きに立たせ、腕をリラックスさせ、足の肩の幅を離れて</string>
+    <string name="pose_hand_hip_description">画像の左側(モデルの右手)の手は、肘が指摘してヒップに残ります。 画像の右側の腕はリラックスして吊り下げます。 画像の左側の脚に重量を</string>
+    <string name="pose_hands_hips_description">肘、足を離れて、自信のあるスタンスとヒップの両手</string>
+    <string name="pose_pockets_description">ズボンのポケット、肩のリラックス、カジュアルな姿勢の両手</string>
+    <string name="pose_one_pocket_description">画像の左側(モデルの右手)の手はポケットの中にあります。画像の右側の腕はリラックスして吊り下げられます。画像の右側の膝はわずかに曲がり下げられ、画像の左側の足の体重が</string>
+    <string name="pose_walk_description">カメラのミッドストライドに向かって歩く:画像の左側の足(モデルの右足)が進むと、画像の右側の足は膝の後ろに少し曲がり、足の反対をスイングする腕が後ろにあります</string>
+    <string name="pose_arms_crossed_description">腕は箱、フィートの肩幅を離れて交差させました</string>
+    <string name="pose_wave_description">頭の上には、カメラで振る舞い、イメージの右側の腕が落ち着きます。</string>
+    <string name="pose_cross_legs_description">足首に交差する足で立ちます。 左の上の手(モデルの右手)は、ヒップに残ります。 画像の右側の腕はリラックスしてぶら下がります</string>
+    <string name="pose_hand_head_description">毛を固定して頭の側面に触れるために、イメージ(モデルの左手)の右側に手を上げます。イメージの左側の腕はリラックスします</string>
+    <string name="pose_sit_description">カメラに面したスツールに座って、カメラに向かって指す太もも、自然にぶら下がる足は太もに落ちる</string>
+</resources>

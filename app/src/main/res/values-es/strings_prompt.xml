@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prompt_intro">Cada servicio IA coincide con una plantilla a su familia modelo automáticamente. También puede configurar la familia en la configuración del servicio. Las ediciones tienen efecto inmediatamente, y puede restaurar predeterminados en cualquier momento.</string>
+    <string name="prompt_family_unused">Ningún servicio utiliza la plantilla de esta familia</string>
+    <string name="prompt_family_used_by">Servicios usando esta plantilla: %1$s</string>
+    <string name="prompt_custom">Personalizado</string>
+    <string name="prompt_builtin">Construido en</string>
+    <string name="prompt_preview">Vista previa con datos de muestra</string>
+    <string name="prompt_variables">Variables disponibles (tap para insertar en el cursor)</string>
+    <string name="prompt_unknown_vars">Estas variables no serán sustituidas: %1$s</string>
+    <string name="prompt_system">Inmediación del sistema</string>
+    <string name="prompt_system_image">Directo opcional (enviado al modelo de imagen junto con el siguiente indicador)</string>
+    <string name="prompt_user">Instrucciones del usuario</string>
+</resources>
