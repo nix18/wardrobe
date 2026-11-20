@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -219,7 +220,7 @@ private fun ModelCard(
             Column(Modifier.weight(1f)) {
                 Text(profile.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    stringResource(R.string.body_summary, profile.gender.label, profile.heightCm.format(), profile.weightKg.format()),
+                    stringResource(R.string.body_summary, profile.gender.localizedLabel(), profile.heightCm.format(), profile.weightKg.format()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -269,11 +270,12 @@ private fun AddModelSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
-            ModelPresets.all.forEach { preset ->
+            ModelPresets.all.forEach { builtIn ->
+                val preset = builtIn.localized()
                 SheetOption(
                     icon = R.drawable.ic_mannequin,
                     title = preset.name,
-                    subtitle = "${preset.gender.label} · ${preset.heightCm.format()}cm · ${preset.weightKg.format()}kg\n${preset.appearance}",
+                    subtitle = "${preset.gender.localizedLabel()} · ${preset.heightCm.format()}cm · ${preset.weightKg.format()}kg\n${preset.appearance}",
                     onClick = { onPreset(preset) },
                 )
             }

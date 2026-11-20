@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.ui.components.localizedName
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
@@ -117,7 +118,7 @@ fun GarmentEditScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(
-                title = if (state.draft.tryOn.detected.size > 1) "编辑穿搭" else stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
+                title = if (state.draft.tryOn.detected.size > 1) stringResource(R.string.edit_outfit) else stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
                 onBack = handleBack,
                 actions = {
                     TextButton(onClick = viewModel::save, enabled = !state.saving && !state.loading) {
@@ -166,7 +167,7 @@ fun GarmentEditScreen(
                         is DraftImage.New -> image.stored.width.toFloat() / image.stored.height
                         is DraftImage.Existing -> image.image.width.toFloat() / image.image.height
                     }
-                    PartImageSource(image.key, image.fileName, aspect, "照片 ${i + 1}")
+                    PartImageSource(image.key, image.fileName, aspect, stringResource(R.string.source_photo_number, i + 1))
                 },
                 catalog = state.taxonomy.catalog,
                 onSave = viewModel::savePart,
@@ -202,14 +203,14 @@ fun GarmentEditScreen(
                 )
                 FormBlock(label = stringResource(R.string.edit_style)) {
                     ChoiceChips(
-                        options = state.taxonomy.styles.map { it.id to it.name },
+                        options = state.taxonomy.styles.map { it.id to it.localizedName() },
                         selected = state.draft.styleIds.toSet(),
                         onToggle = viewModel::toggleStyle,
                     )
                 }
                 FormBlock(label = stringResource(R.string.edit_location)) {
                     ChoiceChips(
-                        options = state.taxonomy.locations.map { it.id to it.name },
+                        options = state.taxonomy.locations.map { it.id to it.localizedName() },
                         selected = setOfNotNull(state.draft.locationId),
                         onToggle = viewModel::setLocation,
                     )

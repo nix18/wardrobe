@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -493,7 +494,7 @@ fun BodyProfileEditScreen(
                     SegmentedChoice(
                         options = BodyGender.entries,
                         selected = form.gender,
-                        label = { it.label },
+                        label = { it.localizedLabel() },
                         onSelect = viewModel::setGender,
                     )
                 }

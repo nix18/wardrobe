@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings.ai
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -198,12 +199,12 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                val autoFamilyLabel = stringResource(R.string.provider_family_auto, state.detectedFamily.label)
+                val autoFamilyLabel = stringResource(R.string.provider_family_auto, state.detectedFamily.localizedLabel())
                 SelectField(
                     label = stringResource(R.string.provider_family),
                     value = form.family,
                     options = listOf<ModelFamily?>(null) + ModelFamily.entries,
-                    optionLabel = { it?.label ?: autoFamilyLabel },
+                    optionLabel = { it?.localizedLabel() ?: autoFamilyLabel },
                     onSelect = { f -> viewModel.update { it.copy(family = f) } },
                     supportingText = stringResource(R.string.provider_family_hint),
                 )
@@ -253,7 +254,7 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 }
                 when (val result = state.testResult) {
                     is TestResult.Success -> NoticeCard(
-                        text = stringResource(R.string.provider_test_ok, result.latencyMs, result.reply.ifBlank { "(空)" }),
+                        text = stringResource(R.string.provider_test_ok, result.latencyMs, result.reply.ifBlank { stringResource(R.string.provider_empty_reply) }),
                         icon = R.drawable.ic_done_all,
                         onCanvas = true,
                     )

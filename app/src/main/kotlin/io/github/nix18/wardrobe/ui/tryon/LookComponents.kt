@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,7 @@ internal fun ModelLookCard(look: ModelLook, onChange: (ModelLook) -> Unit) {
             label = stringResource(R.string.look_makeup),
             value = look.makeup,
             options = Makeup.entries,
-            optionLabel = { it.label },
+            optionLabel = { it.localizedLabel() },
             onSelect = { onChange(look.copy(makeup = it)) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -53,7 +54,7 @@ internal fun ModelLookCard(look: ModelLook, onChange: (ModelLook) -> Unit) {
             label = stringResource(R.string.look_retouch),
             value = look.retouch,
             options = Retouch.entries,
-            optionLabel = { it.label },
+            optionLabel = { it.localizedLabel() },
             onSelect = { onChange(look.copy(retouch = it)) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -61,7 +62,7 @@ internal fun ModelLookCard(look: ModelLook, onChange: (ModelLook) -> Unit) {
             label = stringResource(R.string.look_expression),
             value = look.expression,
             options = Expression.entries,
-            optionLabel = { it.label },
+            optionLabel = { it.localizedLabel() },
             onSelect = { onChange(look.copy(expression = it)) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -69,7 +70,7 @@ internal fun ModelLookCard(look: ModelLook, onChange: (ModelLook) -> Unit) {
             label = stringResource(R.string.look_style),
             value = look.style,
             options = PhotoStyle.entries,
-            optionLabel = { it.label },
+            optionLabel = { it.localizedLabel() },
             onSelect = { onChange(look.copy(style = it)) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -104,10 +105,10 @@ internal fun HeadReferenceRow(path: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun LookOverrideRow(base: ModelLook, override: LookOverride, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val changed = listOfNotNull(
-        override.makeup?.takeIf { it != base.makeup }?.label,
-        override.retouch?.takeIf { it != base.retouch }?.label,
-        override.expression?.takeIf { it != base.expression }?.label,
-        override.style?.takeIf { it != base.style }?.label,
+        override.makeup?.takeIf { it != base.makeup }?.localizedLabel(),
+        override.retouch?.takeIf { it != base.retouch }?.localizedLabel(),
+        override.expression?.takeIf { it != base.expression }?.localizedLabel(),
+        override.style?.takeIf { it != base.style }?.localizedLabel(),
     )
     FormValueRow(
         label = stringResource(R.string.tryon_look),
@@ -147,12 +148,12 @@ internal fun LookOverrideContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        LookGroup(R.string.look_makeup, base.makeup, override.makeup, Makeup.entries, { it.label }) { onChange(override.copy(makeup = it)) }
-        LookGroup(R.string.look_retouch, base.retouch, override.retouch, Retouch.entries, { it.label }) { onChange(override.copy(retouch = it)) }
-        LookGroup(R.string.look_expression, base.expression, override.expression, Expression.entries, { it.label }) {
+        LookGroup(R.string.look_makeup, base.makeup, override.makeup, Makeup.entries, { it.localizedLabel() }) { onChange(override.copy(makeup = it)) }
+        LookGroup(R.string.look_retouch, base.retouch, override.retouch, Retouch.entries, { it.localizedLabel() }) { onChange(override.copy(retouch = it)) }
+        LookGroup(R.string.look_expression, base.expression, override.expression, Expression.entries, { it.localizedLabel() }) {
             onChange(override.copy(expression = it))
         }
-        LookGroup(R.string.look_style, base.style, override.style, PhotoStyle.entries, { it.label }) { onChange(override.copy(style = it)) }
+        LookGroup(R.string.look_style, base.style, override.style, PhotoStyle.entries, { it.localizedLabel() }) { onChange(override.copy(style = it)) }
         Row(
             Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -174,7 +175,7 @@ private fun <T> LookGroup(
     base: T,
     selected: T?,
     options: List<T>,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onSelect: (T?) -> Unit,
 ) {
     Text(

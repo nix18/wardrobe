@@ -1,46 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">小衣柜</string>
+    <string name="app_name">Wardrobe</string>
 
     <!-- 通用 -->
-    <string name="action_back">返回</string>
+    <string name="action_back">Back</string>
     <!-- AI 生成图片的显式标识：须同时含“AI”与“生成”字样 -->
-    <string name="ai_generated_mark">AI生成</string>
-    <string name="action_ok">确定</string>
-    <string name="action_cancel">取消</string>
-    <string name="action_save">保存</string>
-    <string name="action_delete">删除</string>
-    <string name="action_edit">编辑</string>
-    <string name="action_add">添加</string>
-    <string name="action_retry">重试</string>
-    <string name="action_close">关闭</string>
-    <string name="action_discard">放弃</string>
-    <string name="action_rename">重命名</string>
-    <string name="action_move_up">上移</string>
-    <string name="action_move_down">下移</string>
-    <string name="action_more">更多</string>
-    <string name="action_clear">清空</string>
-    <string name="action_done">完成</string>
-    <string name="action_reset">恢复默认</string>
-    <string name="action_take_photo">拍照</string>
-    <string name="action_pick_photos">从相册选择</string>
-    <string name="none">无</string>
-    <string name="unknown">未知</string>
-    <string name="saved">已保存</string>
-    <string name="deleted">已删除</string>
-    <string name="optional_hint">可选</string>
-    <string name="error_prefix">出错了：%1$s</string>
-    <string name="camera_unavailable">没有可用的相机应用</string>
+    <string name="ai_generated_mark">AI-generated</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_add">Add</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_close">Close</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
+    <string name="action_more">More</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_done">Done</string>
+    <string name="action_reset">Restore defaults</string>
+    <string name="action_take_photo">Take a photo</string>
+    <string name="action_pick_photos">Choose from photos</string>
+    <string name="none">None</string>
+    <string name="unknown">Unknown</string>
+    <string name="saved">Saved</string>
+    <string name="deleted">Deleted</string>
+    <string name="optional_hint">Optional</string>
+    <string name="error_prefix">Something went wrong: %1$s</string>
+    <string name="camera_unavailable">No camera app available</string>
 
     <!-- 底部导航 -->
-    <string name="nav_wardrobe">衣柜</string>
-    <string name="nav_search">搜索</string>
-    <string name="nav_try_on">试穿</string>
-    <string name="nav_settings">设置</string>
-    <string name="nav_me">我的</string>
-    <string name="nav_add">添加衣物</string>
-    <string name="nav_menu">菜单</string>
-    <string name="drawer_settings">设置</string>
-    <string name="drawer_about">关于小衣柜</string>
-    <string name="drawer_sync">云同步</string>
+    <string name="nav_wardrobe">Wardrobe</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_try_on">Try on</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_me">Profile</string>
+    <string name="nav_add">Add garment</string>
+    <string name="nav_menu">Menu</string>
+    <string name="drawer_settings">Settings</string>
+    <string name="drawer_about">About Wardrobe</string>
+    <string name="drawer_sync">Cloud sync</string>
 </resources>

@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.ui.components.localizedNames
+import io.github.nix18.wardrobe.ui.components.localizedName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,7 +115,7 @@ fun GarmentDetailScreen(
             if (garment != null) {
                 DetailBottomBar(
                     favorite = garment.favorite,
-                    tryOnLabel = if (viewModel.focusedPartId != null) "试穿这件" else if (garment.tryOn.detected.size > 1) "试穿整套" else null,
+                    tryOnLabel = if (viewModel.focusedPartId != null) stringResource(R.string.detail_try_on_this) else if (garment.tryOn.detected.size > 1) stringResource(R.string.detail_try_on_outfit) else null,
                     onEdit = { onEdit(garment.id) },
                     onToggleFavorite = viewModel::toggleFavorite,
                     onTryOn = { onTryOn(garment.id) },
@@ -214,14 +216,14 @@ internal fun GarmentDetailContent(
 
             if (garment.tags.description.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
-                Text(if (garment.tryOn.detected.size > 1) "主体识别摘要" else "衣物描述", style = MaterialTheme.typography.titleSmall)
+                Text(if (garment.tryOn.detected.size > 1) stringResource(R.string.detail_outfit_summary) else stringResource(R.string.detail_garment_description), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 Text(garment.tags.description, fontSize = 15.sp, lineHeight = 24.sp)
             }
 
             // 标签：类别、风格与 AI 识别的各维度标签
             val tags = (
-                taxonomy.names(garment.categoryIds) + taxonomy.names(garment.styleIds) +
+                taxonomy.localizedNames(garment.categoryIds) + taxonomy.localizedNames(garment.styleIds) +
                     TagDimension.entries.flatMap { garment.tags[it] }
                 ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             if (tags.isNotEmpty()) {
@@ -234,7 +236,7 @@ internal fun GarmentDetailContent(
             Spacer(Modifier.height(10.dp))
             Text(
                 listOfNotNull(
-                    taxonomy.name(garment.locationId),
+                    taxonomy.localizedName(garment.locationId),
                     stringResource(R.string.detail_added, DateFormat.getDateInstance().format(Date(garment.createdAt))),
                     stringResource(R.string.detail_ai_tagged).takeIf { garment.analyzedBy != null },
                 ).joinToString(" · "),
@@ -259,7 +261,7 @@ internal fun GarmentDetailContent(
             if (garment.brand.isNotBlank()) InfoRow(stringResource(R.string.edit_brand), garment.brand)
             if (garment.size.isNotBlank()) InfoRow(stringResource(R.string.edit_size), garment.size)
             garment.price?.let { InfoRow(stringResource(R.string.edit_price), "¥" + it.toBigDecimal().stripTrailingZeros().toPlainString()) }
-            taxonomy.name(garment.locationId)?.let { InfoRow(stringResource(R.string.detail_location), it) }
+            taxonomy.localizedName(garment.locationId)?.let { InfoRow(stringResource(R.string.detail_location), it) }
             garment.analyzedBy?.let { model ->
                 InfoRow(
                     stringResource(R.string.detail_analyzed_by),

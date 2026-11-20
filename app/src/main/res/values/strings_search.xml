@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="search_tab_tags">按标签</string>
-    <string name="search_quick_tags">常用标签</string>
-    <string name="search_tab_image">以图查重</string>
-    <string name="search_hint">输入关键词，或点选下方标签</string>
-    <string name="search_hint_ai">如“适合夏天约会的白色上衣”，回车用 AI 理解</string>
-    <string name="search_ai_understand">AI 理解搜索语句</string>
-    <string name="search_result_count">找到 %1$d 件</string>
-    <string name="search_matched">命中：%1$s</string>
-    <string name="search_empty_title">没有找到匹配的衣物</string>
-    <string name="search_empty_message">减少几个条件，或换个说法试试</string>
+    <string name="search_tab_tags">By tag</string>
+    <string name="search_quick_tags">Common tags</string>
+    <string name="search_tab_image">Find duplicates by photo</string>
+    <string name="search_hint">Enter keywords or select tags below</string>
+    <string name="search_hint_ai">e.g. “White top for a summer date.” Press Enter for AI interpretation.</string>
+    <string name="search_ai_understand">Interpret search with AI</string>
+    <string name="search_result_count">Results: %1$d</string>
+    <string name="search_matched">Matched: %1$s</string>
+    <string name="search_empty_title">No matching garments</string>
+    <string name="search_empty_message">Try fewer filters or different wording.</string>
 
-    <string name="dedupe_need_ai_title">以图查重需要 AI 服务</string>
-    <string name="dedupe_need_ai_message">配置一个支持图片输入的模型后，即可拍照检查衣物是否已经在衣柜里。</string>
-    <string name="dedupe_intro_title">这件衣服我是不是已经有了？</string>
-    <string name="dedupe_intro_message">拍照或选择一张照片：先由 AI 识别标签，再在本地向量库中匹配相似衣物，最后把候选逐一与照片交给 AI 成对比对。</string>
-    <string name="dedupe_result_duplicate">衣柜中可能已有这件衣物（%1$d 件高度一致）</string>
-    <string name="dedupe_result_unique">没有发现同一件衣物，可以放心添加</string>
-    <string name="dedupe_add_as_new">添加为新衣物</string>
-    <string name="dedupe_check_another">换一张</string>
-    <string name="dedupe_tag_similarity">标签相似 %1$d%%</string>
-    <string name="dedupe_image_similarity">图像相似 %1$d%%</string>
-    <string name="dedupe_compare_failed">比对失败：%1$s</string>
-    <string name="dedupe_not_compared">未进行 AI 比对（超出比对次数上限）</string>
-    <string name="dedupe_same">同一件 · 置信度 %1$d%%</string>
-    <string name="dedupe_different">不是同一件 · 置信度 %1$d%%</string>
-    <string name="dedupe_differences">差异：%1$s</string>
+    <string name="dedupe_need_ai_title">Duplicate checks require an AI service</string>
+    <string name="dedupe_need_ai_message">Set up a model that accepts images, then photograph a garment to check whether you already have it.</string>
+    <string name="dedupe_intro_title">Do I already have this?</string>
+    <string name="dedupe_intro_message">Take or select a photo. AI tags it, the local vector index finds similar items, and AI compares the photo with each candidate.</string>
+    <string name="dedupe_result_duplicate">You may already have this garment (%1$d strong matches)</string>
+    <string name="dedupe_result_unique">No duplicate found. You can add this garment.</string>
+    <string name="dedupe_add_as_new">Add as a new garment</string>
+    <string name="dedupe_check_another">Choose another photo</string>
+    <string name="dedupe_tag_similarity">%1$d%% tag similarity</string>
+    <string name="dedupe_image_similarity">%1$d%% image similarity</string>
+    <string name="dedupe_compare_failed">Comparison failed: %1$s</string>
+    <string name="dedupe_not_compared">AI comparison skipped (limit reached)</string>
+    <string name="dedupe_same">Same garment · %1$d%% confidence</string>
+    <string name="dedupe_different">Different garment · %1$d%% confidence</string>
+    <string name="dedupe_differences">Differences: %1$s</string>
 </resources>

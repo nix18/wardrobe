@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.ui.search
 
+import io.github.nix18.wardrobe.ui.components.localizedNames
+import io.github.nix18.wardrobe.ui.components.localizedName
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -206,7 +209,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                     state.suggestion?.let { suggestion ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                             Text("AI 建议：" + (listOfNotNull(suggestion.category) + suggestion.styles + suggestion.tags.allValues()).distinct().joinToString("、"), style = MaterialTheme.typography.bodySmall)
-                            Row { TextButton(onClick = actions.onApplySuggestion) { Text("应用筛选") }; TextButton(onClick = actions.onDismissSuggestion) { Text("忽略") } }
+                            Row { TextButton(onClick = actions.onApplySuggestion) { Text(stringResource(R.string.search_apply_filters)) }; TextButton(onClick = actions.onDismissSuggestion) { Text(stringResource(R.string.search_dismiss_filters)) } }
                         }
                     }
                     // 已选标签
@@ -216,7 +219,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             selected.forEach { (d, v) ->
                                 TagPill(
-                                    text = "${d.label}：$v",
+                                    text = "${d.localizedLabel()}: $v",
                                     selected = true,
                                     onClick = { actions.onToggleTag(d, v) },
                                     leading = { AppIcon(R.drawable.ic_close, null, size = 14.dp) },
@@ -227,14 +230,14 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         val count = state.categoryIds.size + state.styleIds.size + state.locationIds.size + if (state.favoritesOnly) 1 else 0
-                        TextButton(onClick = { filtersExpanded = !filtersExpanded }) { Text(if (filtersExpanded) "收起筛选" else "筛选" + if (count > 0) " · $count 项" else "") }
-                        if (count > 0) Text((state.taxonomy.names(state.categoryIds.toList()) + state.taxonomy.names(state.styleIds.toList()) + state.taxonomy.names(state.locationIds.toList())).joinToString("、"), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        TextButton(onClick = { filtersExpanded = !filtersExpanded }) { Text(if (filtersExpanded) stringResource(R.string.search_hide_filters) else stringResource(R.string.search_filters) + if (count > 0) stringResource(R.string.search_filter_count, count) else "") }
+                        if (count > 0) Text((state.taxonomy.localizedNames(state.categoryIds.toList()) + state.taxonomy.localizedNames(state.styleIds.toList()) + state.taxonomy.localizedNames(state.locationIds.toList())).joinToString("、"), style = MaterialTheme.typography.bodySmall, maxLines = 2)
                     }
                     if (filtersExpanded) {
                     // 结构化筛选
-                    FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.name }, state.categoryIds, actions.onToggleCategory)
-                    FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.name }, state.styleIds, actions.onToggleStyle)
-                    FilterRow(stringResource(R.string.edit_location), state.taxonomy.locations.map { it.id to it.name }, state.locationIds, actions.onToggleLocation)
+                    FilterRow(stringResource(R.string.edit_category), state.taxonomy.categories.map { it.id to it.localizedName() }, state.categoryIds, actions.onToggleCategory)
+                    FilterRow(stringResource(R.string.edit_style), state.taxonomy.styles.map { it.id to it.localizedName() }, state.styleIds, actions.onToggleStyle)
+                    FilterRow(stringResource(R.string.edit_location), state.taxonomy.locations.map { it.id to it.localizedName() }, state.locationIds, actions.onToggleLocation)
                     Spacer(Modifier.height(10.dp))
                     TagPill(
                         text = stringResource(R.string.wardrobe_favorites_only),
@@ -268,7 +271,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                             val terms = state.vocabulary[dimension].orEmpty().map { it.value }.ifEmpty { dimension.examples.take(10) }
                             if (terms.isNotEmpty()) {
                                 Text(
-                                    dimension.label,
+                                    dimension.localizedLabel(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
@@ -312,17 +315,18 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                 }
                 items(state.results, key = { it.garment.id }) { result ->
                     val subtitle = if (result.matchedParts.isNotEmpty()) {
-                        "命中：" + result.matchedParts.joinToString("、") { it.name }
+                        stringResource(R.string.search_matched, result.matchedParts.joinToString(", ") { it.name })
                     } else if (result.matchedTerms.isNotEmpty()) {
                         stringResource(R.string.search_matched, result.matchedTerms.joinToString("、"))
                     } else {
                         listOfNotNull(
-                            state.taxonomy.names(result.garment.categoryIds).joinToString("/").ifEmpty { null },
-                            state.taxonomy.name(result.garment.locationId),
+                            state.taxonomy.localizedNames(result.garment.categoryIds).joinToString("/").ifEmpty { null },
+                            state.taxonomy.localizedName(result.garment.locationId),
                         ).joinToString(" · ")
                     }
                     Column {
-                        GarmentCard(garment = result.garment, subtitle = subtitle, onClick = { actions.onOpenGarment(result.garment.id) })
+                        GarmentCard(garment = result.garment, subtitle = subtitle, onClick = { actions.onOpenGarment(result.garment.id) },
+                            showMatchingSubtitle = result.matchedParts.isNotEmpty() || result.matchedTerms.isNotEmpty())
                         result.matchedParts.take(3).forEach { part ->
                             Row(Modifier.fillMaxWidth().clickable { actions.onOpenPiece(result.garment.id, part.id) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 GarmentPartImage(result.partImages[part.id], part.bbox, part.name, Modifier.size(40.dp))

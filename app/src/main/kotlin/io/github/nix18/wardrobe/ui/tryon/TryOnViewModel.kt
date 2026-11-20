@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
@@ -160,15 +162,14 @@ data class TryOnUiState(
     /** 除 [job] 外的其他生图任务（试穿与模特形象，含失败的） */
     val otherImageTasks: Int get() = jobs.count { it.id != job?.id } + modelJobs.size + backgroundJobs.size
 
-    val referenceWarning: String?
-        get() {
-            val required = 2 + (if (pose != null) 1 else 0) + (if (backgroundId != null) 1 else 0)
-            return if (hasImageProvider && maxReferences < required)
-                "当前服务最多支持 $maxReferences 张参考图，这次至少需要 $required 张。请取消动作或背景，或在 AI 服务里更换模型。" else null
-        }
+    val requiredReferences: Int
+        get() = 2 + (if (pose != null) 1 else 0) + (if (backgroundId != null) 1 else 0)
+
+    val exceedsReferenceLimit: Boolean
+        get() = hasImageProvider && maxReferences < requiredReferences
 
     val canGenerate: Boolean
-        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty() && referenceWarning == null
+        get() = hasImageProvider && model?.frontImage != null && worn.isNotEmpty() && views.isNotEmpty() && !exceedsReferenceLimit
 
     /** 将调用图像模型的次数：分别生成时每个视角一次，并排画在一张图里时一次；组图按张数计费，等同于每个视角一次 */
     val imageCalls: Int get() = if (generatesTogether && !imageSets) 1 else views.size
@@ -193,6 +194,7 @@ data class TryOnUiState(
 
 @HiltViewModel
 class TryOnViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     bodies: BodyProfileRepository,
     private val outfits: OutfitRepository,
@@ -349,7 +351,7 @@ class TryOnViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(poseCreation = PoseCreation.Failed(e.message ?: "动作保存失败，请重试")) }
+                _state.update { it.copy(poseCreation = PoseCreation.Failed(e.message ?: context.getString(R.string.pose_save_failed))) }
                 return@launch
             }
             _state.update { it.copy(poseCreation = null, poseId = template.id) }

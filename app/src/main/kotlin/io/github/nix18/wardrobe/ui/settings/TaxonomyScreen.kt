@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import io.github.nix18.wardrobe.ui.components.localizedName
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,8 +105,8 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
     var menuFor by remember { mutableStateOf<TaxonomyItem?>(null) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { SubPageTopBar(kind.label, onBack) },
-        bottomBar = { BottomActionBar(stringResource(R.string.taxonomy_add, kind.label), onClick = { adding = true }) },
+        topBar = { SubPageTopBar(kind.localizedLabel(), onBack) },
+        bottomBar = { BottomActionBar(stringResource(R.string.taxonomy_add, kind.localizedLabel()), onClick = { adding = true }) },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
@@ -151,9 +153,9 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(item.name, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
+                            Text(item.localizedName(), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
                             val parts = listOfNotNull(
-                                item.parentId?.let { id -> items.firstOrNull { it.id == id }?.name },
+                                item.parentId?.let { id -> items.firstOrNull { it.id == id }?.localizedName() },
                                 item.note.takeIf { it.isNotBlank() },
                             )
                             if (parts.isNotEmpty()) {
@@ -182,7 +184,7 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
         val index = items.indexOfFirst { it.id == item.id }
         ActionSheet(
             onDismissRequest = { menuFor = null },
-            title = item.name,
+            title = item.localizedName(),
             actions = listOfNotNull(
                 if (index > 0) SheetAction(stringResource(R.string.action_move_up), { viewModel.move(item, -1) }) else null,
                 if (index in 0 until items.lastIndex) SheetAction(stringResource(R.string.action_move_down), { viewModel.move(item, 1) }) else null,
@@ -194,7 +196,7 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
 
     if (adding) {
         TaxonomyDialog(
-            title = stringResource(R.string.taxonomy_add, kind.label),
+            title = stringResource(R.string.taxonomy_add, kind.localizedLabel()),
             kind = kind,
             initial = null,
             categories = items,
@@ -214,7 +216,7 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
     }
     deleting?.let { item ->
         ConfirmDialog(
-            title = stringResource(R.string.taxonomy_delete_title, item.name),
+            title = stringResource(R.string.taxonomy_delete_title, item.localizedName()),
             message = stringResource(R.string.taxonomy_delete_message),
             confirmText = stringResource(R.string.action_delete),
             destructive = true,
@@ -233,7 +235,8 @@ private fun TaxonomyDialog(
     categories: List<TaxonomyItem>,
     onDismiss: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    val displayName = initial?.localizedName().orEmpty()
+    var name by remember(initial, displayName) { mutableStateOf(displayName) }
     var note by remember { mutableStateOf(initial?.note.orEmpty()) }
     var parent by remember { mutableStateOf(initial?.parentId) }
     AppDialog(
@@ -241,7 +244,12 @@ private fun TaxonomyDialog(
         title = title,
         confirmText = stringResource(R.string.action_ok),
         confirmEnabled = name.isNotBlank(),
-        onConfirm = { onConfirm(name.trim(), note.trim(), parent); onDismiss() },
+        onConfirm = {
+            val edited = name.trim()
+            val savedName = if (edited == displayName && initial != null) initial.name else edited
+            onConfirm(savedName, note.trim(), parent)
+            onDismiss()
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AppTextField(
@@ -260,15 +268,15 @@ private fun TaxonomyDialog(
             )
             if (kind == TaxonomyKind.CATEGORY) {
                 SelectField(
-                    label = "所属分类",
+                    label = stringResource(R.string.taxonomy_parent),
                     value = parent,
                     options = listOf<String?>(null) + categories.filter { candidate ->
                         val catalog = io.github.nix18.wardrobe.core.model.CategoryCatalog(categories)
                         candidate.id != initial?.id && catalog.lineage(candidate.id).none { it.id == initial?.id }
                     }.map { it.id },
-                    optionLabel = { id -> categories.firstOrNull { it.id == id }?.name ?: "顶级分类" },
+                    optionLabel = { id -> categories.firstOrNull { it.id == id }?.localizedName() ?: stringResource(R.string.taxonomy_top_level) },
                     onSelect = { parent = it },
-                    supportingText = "子分类沿用所属分类的穿着位置",
+                    supportingText = stringResource(R.string.taxonomy_parent_notice),
                 )
             }
         }

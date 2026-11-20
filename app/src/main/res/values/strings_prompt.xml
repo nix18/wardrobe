@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="prompt_intro">每个 AI 服务会按模型名自动识别所属家族（也可在服务配置中手动指定），并使用该家族的模板。修改后立即生效，可随时恢复默认。</string>
-    <string name="prompt_family_unused">当前没有服务使用该家族的模板</string>
-    <string name="prompt_family_used_by">使用此模板的服务：%1$s</string>
-    <string name="prompt_custom">已自定义</string>
-    <string name="prompt_builtin">内置</string>
-    <string name="prompt_preview">用示例数据预览</string>
-    <string name="prompt_variables">可用变量（点击插入到用户提示词光标处）</string>
-    <string name="prompt_unknown_vars">以下变量不会被替换：%1$s</string>
-    <string name="prompt_system">System 提示词</string>
-    <string name="prompt_system_image">前置说明（可选，与下方提示词合并后发送给图像模型）</string>
-    <string name="prompt_user">User 提示词</string>
+    <string name="prompt_intro">Each AI service matches a template to its model family automatically. You can also set the family in the service settings. Edits take effect immediately, and you can restore defaults at any time.</string>
+    <string name="prompt_family_unused">No service uses this family’s template</string>
+    <string name="prompt_family_used_by">Services using this template: %1$s</string>
+    <string name="prompt_custom">Customized</string>
+    <string name="prompt_builtin">Built in</string>
+    <string name="prompt_preview">Preview with sample data</string>
+    <string name="prompt_variables">Available variables (tap to insert at the cursor)</string>
+    <string name="prompt_unknown_vars">These variables will not be substituted: %1$s</string>
+    <string name="prompt_system">System prompt</string>
+    <string name="prompt_system_image">Optional lead-in (sent to the image model together with the prompt below)</string>
+    <string name="prompt_user">User prompt</string>
 </resources>

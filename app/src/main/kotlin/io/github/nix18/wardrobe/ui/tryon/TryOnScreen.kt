@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -365,8 +366,11 @@ internal fun TryOnContent(
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     )
-                    state.referenceWarning?.let { warning ->
-                        NoticeCard(text = warning, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    if (state.exceedsReferenceLimit) {
+                        NoticeCard(
+                            text = stringResource(R.string.tryon_reference_limit, state.maxReferences, state.requiredReferences),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
                     }
                     Button(
                         onClick = actions.onGenerate,
@@ -506,7 +510,7 @@ private fun GarmentPicker(
         items(TryOnUiState.SLOTS, key = { it.name }) { slot ->
             val count = state.garmentsFor(slot).size
             TagPill(
-                text = if (count > 0) "${slot.label} $count" else slot.label,
+                text = if (count > 0) "${slot.localizedLabel()} $count" else slot.localizedLabel(),
                 selected = slot == state.slot,
                 onClick = { onSlot(slot) },
                 leading = if (!state.selection[slot].isNullOrEmpty()) {
@@ -544,13 +548,13 @@ private fun GarmentPicker(
         }
     }
     if (selected.size > 1 && state.slot != TryOnSlot.ACCESSORY) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("已选${state.slot.label} · 由内到外", style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.tryon_slot_layer_order, state.slot.localizedLabel()), style = MaterialTheme.typography.labelMedium)
         selected.forEachIndexed { i, id ->
             val item = items.firstOrNull { it.id == id } ?: return@forEachIndexed
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. ${item.name}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = { onMoveLayer(item, -1) }, enabled = i > 0, modifier = Modifier.size(40.dp)) { AppIcon(R.drawable.ic_arrow_upward, "${item.name}向内层移动", size = 18.dp) }
-                IconButton(onClick = { onMoveLayer(item, 1) }, enabled = i < selected.lastIndex, modifier = Modifier.size(40.dp)) { AppIcon(R.drawable.ic_arrow_downward, "${item.name}向外层移动", size = 18.dp) }
+                IconButton(onClick = { onMoveLayer(item, -1) }, enabled = i > 0, modifier = Modifier.size(40.dp)) { AppIcon(R.drawable.ic_arrow_upward, stringResource(R.string.parts_move_in, item.name), size = 18.dp) }
+                IconButton(onClick = { onMoveLayer(item, 1) }, enabled = i < selected.lastIndex, modifier = Modifier.size(40.dp)) { AppIcon(R.drawable.ic_arrow_downward, stringResource(R.string.parts_move_out, item.name), size = 18.dp) }
             }
         }
     }
@@ -729,7 +733,7 @@ private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier 
             )
             if (outfit.views.size > 1) {
                 ImageLabel(
-                    outfit.views.joinToString("·") { it.label.take(1) },
+                    outfit.views.map { stringResource(it.labelRes()).take(1) }.joinToString("·"),
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                 )
             }

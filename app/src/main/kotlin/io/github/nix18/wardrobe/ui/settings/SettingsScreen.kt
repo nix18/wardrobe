@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -235,7 +236,7 @@ fun SettingsScreen(
             onDismissRequest = { themeDialog = false },
             title = stringResource(R.string.settings_theme),
             actions = ThemeMode.entries.map { mode ->
-                SheetAction(mode.label, { viewModel.setThemeMode(mode) }, selected = state.settings.themeMode == mode)
+                SheetAction(mode.localizedLabel(), { viewModel.setThemeMode(mode) }, selected = state.settings.themeMode == mode)
             },
         )
     }
@@ -339,7 +340,7 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions) {
                     title = stringResource(R.string.settings_sync),
                     subtitle = when (state.settings.sync.type) {
                         SyncBackendType.NONE -> stringResource(R.string.settings_sync_off)
-                        else -> state.settings.sync.type.label + when {
+                        else -> state.settings.sync.type.localizedLabel() + when {
                             !state.settings.sync.isReady -> " · " + stringResource(R.string.settings_sync_not_signed_in)
                             else -> state.settings.lastSyncMessage?.let { " · $it" }.orEmpty()
                         }
@@ -353,7 +354,7 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions) {
             SettingsGroup {
                 SettingsItem(
                     title = stringResource(R.string.settings_theme),
-                    value = state.settings.themeMode.label,
+                    value = state.settings.themeMode.localizedLabel(),
                     icon = R.drawable.ic_dark_mode,
                     onClick = actions.onTheme,
                 )
@@ -432,8 +433,8 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
                     Text(
                         when {
                             sync.type == SyncBackendType.NONE -> stringResource(R.string.me_sync_off)
-                            !sync.isReady -> sync.type.label + " · " + stringResource(R.string.settings_sync_not_signed_in)
-                            else -> sync.type.label + (state.settings.lastSyncMessage?.let { " · $it" }.orEmpty())
+                            !sync.isReady -> sync.type.localizedLabel() + " · " + stringResource(R.string.settings_sync_not_signed_in)
+                            else -> sync.type.localizedLabel() + (state.settings.lastSyncMessage?.let { " · $it" }.orEmpty())
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

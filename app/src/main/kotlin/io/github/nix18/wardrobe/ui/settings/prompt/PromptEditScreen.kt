@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings.prompt
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -177,7 +178,7 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(
-                title = "${viewModel.family.label} · ${viewModel.task.label}",
+                title = "${viewModel.family.localizedLabel()} · ${viewModel.task.localizedLabel()}",
                 onBack = onBack,
                 actions = {
                     TextButton(onClick = viewModel::save) { Text(stringResource(R.string.action_save)) }

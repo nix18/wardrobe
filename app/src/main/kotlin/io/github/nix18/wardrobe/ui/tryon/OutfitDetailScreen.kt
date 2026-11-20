@@ -307,7 +307,7 @@ internal fun OutfitInfo(state: OutfitDetailUiState, onOpenPiece: (String, String
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         InfoRow(stringResource(R.string.outfit_model), state.modelName ?: stringResource(R.string.outfit_model_deleted))
         state.poseName?.let { InfoRow(stringResource(R.string.outfit_pose), it) }
-        if (outfit.backgroundId != null) InfoRow("背景", state.backgroundName ?: "背景模板已删除")
+        if (outfit.backgroundId != null) InfoRow(stringResource(R.string.outfit_background), state.backgroundName ?: stringResource(R.string.outfit_deleted_background))
         if (outfit.note.isNotBlank()) InfoRow(stringResource(R.string.outfit_note), outfit.note)
         if (outfit.generatedBy.isNotBlank()) InfoRow(stringResource(R.string.outfit_generated_by), outfit.generatedBy)
         InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))

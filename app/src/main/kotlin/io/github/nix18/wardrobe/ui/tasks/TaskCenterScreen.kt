@@ -395,7 +395,7 @@ private fun ImageTaskCard(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        if (item.kind == ImageTaskItem.Kind.BACKGROUND) "背景提取" else stringResource(if (item.kind == ImageTaskItem.Kind.TRY_ON) R.string.tasks_kind_tryon else R.string.tasks_kind_model),
+                        if (item.kind == ImageTaskItem.Kind.BACKGROUND) stringResource(R.string.background_extraction) else stringResource(if (item.kind == ImageTaskItem.Kind.TRY_ON) R.string.tasks_kind_tryon else R.string.tasks_kind_model),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -432,7 +432,7 @@ private fun ImageTaskCard(
                     }
                     val retryable = progress.retryableViews.size
                     if (retryable > 0) {
-                        OutlinedButton(onClick = onRetry) { Text(if (item.kind == ImageTaskItem.Kind.BACKGROUND) "重试提取" else stringResource(R.string.tasks_retry_views, retryable)) }
+                        OutlinedButton(onClick = onRetry) { Text(if (item.kind == ImageTaskItem.Kind.BACKGROUND) stringResource(R.string.background_retry_extract) else stringResource(R.string.tasks_retry_views, retryable)) }
                     }
                 } else {
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.tasks_cancel)) }

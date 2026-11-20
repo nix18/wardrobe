@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">自然站立</string>
+    <string name="pose_hand_hip">单手叉腰</string>
+    <string name="pose_hands_hips">双手叉腰</string>
+    <string name="pose_pockets">双手插兜</string>
+    <string name="pose_one_pocket">单手插兜</string>
+    <string name="pose_walk">行走</string>
+    <string name="pose_arms_crossed">双臂交叉</string>
+    <string name="pose_wave">挥手</string>
+    <string name="pose_cross_legs">交叉腿站立</string>
+    <string name="pose_hand_head">单手扶头</string>
+    <string name="pose_sit">坐姿</string>
+    <string name="background_preset_ivory">暖白影棚</string>
+    <string name="background_preset_stone">柔灰墙面</string>
+    <string name="background_preset_arch">奶油拱廊</string>
+    <string name="background_preset_window">日光窗边</string>
+    <string name="model_preset_female_fresh">清爽女生 160</string>
+    <string name="model_preset_female_tall">高挑女生 170</string>
+    <string name="model_preset_female_curvy">丰满女生 162</string>
+    <string name="model_preset_male_standard">标准男生 175</string>
+    <string name="model_preset_male_athletic">健壮男生 182</string>
+    <string name="model_preset_male_relaxed">微胖男生 172</string>
+    <string name="model_appearance_female_fresh">22 岁左右的东亚女性，黑色及肩直发，五官清秀</string>
+    <string name="model_appearance_female_tall">26 岁左右的东亚女性，黑色长发扎成低马尾，气质干练</string>
+    <string name="model_appearance_female_curvy">28 岁左右的东亚女性，栗色中长卷发，面容亲和</string>
+    <string name="model_appearance_male_standard">25 岁左右的东亚男性，黑色短发，五官干净</string>
+    <string name="model_appearance_male_athletic">28 岁左右的东亚男性，黑色寸头，肩宽背厚，身材健硕</string>
+    <string name="model_appearance_male_relaxed">30 岁左右的东亚男性，黑色短发，戴细框眼镜，面容随和</string>
+</resources>

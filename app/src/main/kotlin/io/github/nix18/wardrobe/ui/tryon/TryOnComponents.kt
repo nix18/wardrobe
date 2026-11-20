@@ -145,7 +145,7 @@ fun ViewProgressRows(progress: ViewsProgress) {
         progress.views.forEach { (view, step) ->
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(view.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(view.labelRes()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     StepIndicator(step)
                 }
                 if (step is StepState.Failed) {

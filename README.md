@@ -2,120 +2,124 @@
   <img src="docs/images/icon.png" width="84" alt="">
 </p>
 
-<h1 align="center">小衣柜</h1>
+<h1 align="center">Wardrobe</h1>
 
-<p align="center">拍照收衣服，AI 补标签，一句话找出来，挑几件让模特穿给你看。</p>
+<p align="center">Photograph your clothes, tag them with AI, find them in your own words, and see outfits on a model.</p>
 
 <p align="center">
-  <a href="https://nix18.github.io/wardrobe-website/download/"><img src="https://img.shields.io/github/v/release/nix18/wardrobe-website?label=%E4%B8%8B%E8%BD%BD&color=B85A35" alt="下载"></a>
+  English · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="https://nix18.github.io/wardrobe-website/download/?lang=en"><img src="https://img.shields.io/github/v/release/nix18/wardrobe-website?label=Download&color=B85A35" alt="Download"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/license-GPL--3.0-6B5E53" alt="GPL-3.0">
 </p>
 
 <p align="center">
-  <a href="https://nix18.github.io/wardrobe-website/">网站</a> ·
-  <a href="https://nix18.github.io/wardrobe-website/changelog/">更新日志</a> ·
-  <a href="docs/architecture.md">设计文档</a>
+  <a href="https://nix18.github.io/wardrobe-website/?lang=en">Website</a> ·
+  <a href="https://nix18.github.io/wardrobe-website/changelog/?lang=en">Changelog</a> ·
+  <a href="docs/architecture.md">Architecture (Chinese)</a>
 </p>
 
-![衣柜、衣物详情、AI 试穿、搜索和「我的」](docs/images/banner.png)
+![Wardrobe, garment details, AI try-on, search, and profile](docs/images/banner.png)
 
-## 整理
+Wardrobe follows your phone’s language. It supports English and Simplified Chinese, with English as the fallback.
 
-拍照或从相册导入，多模态模型认出类别、颜色、季节、材质和风格，顺手写一句描述。一件衣服可以同时算“上衣”和“衬衫”；类别、风格、存放位置都能自己加。批量导入时在后台并发识别，失败的点一下重试。
+## Organize
 
-## 查找
+Take a photo or import one from your gallery. A multimodal model identifies categories, colors, seasons, materials, and styles and writes a short description. A garment can belong to more than one category, and you can add your own categories, styles, and storage locations. Bulk recognition runs in the background and supports retrying individual failures.
 
-搜“秋冬通勤穿的外套”，这句话会被拆成季节、场合等条件，再用本机的向量索引排序；没网时照样能按标签和关键词搜。买新衣服前可以拍一张查重：先找出长得像的，再让模型一件件比对是不是同一件。
+## Find
 
-## 试穿
+Search for “a coat for commuting in winter.” The app turns your wording into filters such as season and occasion and ranks results with a local vector index. Tag and keyword search also work offline. Before buying something new, take a photo to find similar items and ask AI to compare them individually.
 
-选模特、挑衣服，正面、侧面、背面一起出图。模特的几个视角是一次画出来的，同一个人、同一身打扮；每张试穿图只在模特形象基础上生成一次，避免反复编辑放大脸部和身体缺陷。
+## Try on
 
-![衣物加模特，生成正面、侧面、背面](docs/images/tryon.png)
+Choose a model and garments to generate front, side, and back views. The model’s reference views are generated together to keep the person consistent. Each try-on view is created directly from its reference to limit artifacts from repeated edits.
 
-- 每个部位都能多选，一次最多 8 件，先选的穿在里面
-- 6 个预置模特，也可以用自己的照片；身高三围可以按国标号型推荐
-- 11 个内置动作，或从照片创建动作，试穿直接参考原图的手势与透视
-- 可选背景：4 个内置影棚，或从照片提取空场景；背景与换装一次完成
-- 模特带一张头肩特写，试穿时当长相参考，脸清楚、像本人
-- 妆容、美颜、表情、画面风格可选，试穿时还能临时换个妆
-- 生成在后台排队，离开页面不会中断
+![Garments and a model produce front, side, and back try-on views](docs/images/tryon.png)
 
-## 同步
+- Layer up to eight garments, selecting inner layers first.
+- Choose one of six model presets or use your own photo. The app can suggest measurements using Chinese standard sizing.
+- Select one of 11 built-in poses or create one from a photo. Try-on uses its gestures and perspective as references.
+- Use one of four studio backgrounds or extract an empty scene from a photo. Background and outfit are generated together.
+- A head-and-shoulders reference helps preserve facial detail and likeness.
+- Choose makeup, retouching, expressions, and visual style, or override them for a single try-on.
+- Generation continues in the background when you leave the screen.
 
-谷歌云盘、WebDAV（坚果云、Nextcloud、群晖）、FTP/FTPS 都行。开了自动同步，改动约半分钟后上传，打开应用时拉取别的设备的改动；也能导出 zip。API Key 只留在本机，同步时会去掉，换手机后重填一次。
+## Sync
 
-## 界面
+Sync through Google Drive, WebDAV (Nutstore, Nextcloud, or Synology), or FTP/FTPS. Automatic sync uploads changes in the background and pulls updates on launch. You can also export a ZIP backup. API keys stay on your device and must be re-entered on a new phone.
 
-![侧边栏、添加衣物、深色模式、壁纸取色](docs/images/more.png)
+## Interface
 
-浅灰底、白卡片，陶土色 `#B85A35` 只用在选中、收藏和主按钮上。图标都是自己画的线条图标；应用图标是一面落地试衣镜加两颗星光，支持 Android 13 的主题图标。
+![Sidebar, add garment, dark mode, and dynamic colors](docs/images/more.png)
 
-## 接哪些 AI
+The interface uses pale gray backgrounds, white cards, original line icons, and a clay accent color. It supports dark mode, wallpaper colors, and Android 13 themed icons.
 
-| 用来做什么 | 可以接 |
+## AI providers
+
+| Task | Supported providers and APIs |
 | --- | --- |
-| 识图、查重、理解搜索 | OpenAI Chat Completions / Responses、Anthropic Messages 三种接口；内置 OpenAI、Claude、Gemini、DeepSeek、通义千问、智谱、豆包、Kimi、硅基流动、OpenRouter、Ollama |
-| 生成模特、试穿 | 豆包 Seedream、通义千问图像、通义万相、Gemini（Nano Banana）、OpenAI gpt-image，以及在 Chat Completions 里出图的平台 |
+| Tagging, duplicate checks, and query interpretation | OpenAI Chat Completions, Responses, and Anthropic Messages. Presets include OpenAI, Claude, Gemini, DeepSeek, Qwen, Zhipu, Doubao, Kimi, SiliconFlow, OpenRouter, and Ollama. |
+| Model images and try-on | Doubao Seedream, Qwen Image, Wanxiang, Gemini (Nano Banana), OpenAI gpt-image, and providers that return images through Chat Completions. |
 
-每类任务可以用不同的服务，并发数、重试次数分别设。提示词按模型家族套模板，都能在应用里改。
+Assign providers to individual tasks, configure concurrency and retries per provider, and edit model-family prompt templates in the app.
 
-## 隐私
+## Privacy
 
-- 没有自己的服务器。照片只在你用 AI 功能时发给你配的服务商。
-- 首次打开要同意[隐私政策](app/src/main/res/raw/privacy_policy.txt)；第一次把人物照片交给 AI 前会再问一次，可以在「关于」里撤回。
-- AI 生成的图带「AI生成」角标；保存或分享时图上画同样的标识，并按 GB 45438-2025 在 XMP 里写入隐式标识。
+- Wardrobe has no app backend. Photos go to your configured AI provider only when you use AI features.
+- The app asks you to accept the [privacy policy](app/src/main/res/raw/privacy_policy.txt) on first launch and asks separately before sending photos of people for AI processing. You can withdraw consent in About.
+- AI-generated images display a label. Saved or shared images also include a visible label and embedded XMP metadata under GB 45438-2025.
 
-## 开发
+## Development
 
-JDK 21，Android SDK（compileSdk 37）。
+Use JDK 21 and Android SDK 37.
 
 ```bash
-./gradlew :app:assemblePreview                   # 平时装这个
-./gradlew :app:assembleDebug                     # 可调试，但滑动会明显卡
+./gradlew :app:assemblePreview
+./gradlew :app:assembleDebug
 ./gradlew :core:model:test :core:ai:test :core:vector:test :core:domain:test :core:sync:test
-./gradlew :app:testDebugUnitTest -Pscreenshots   # 界面截图 → app/build/screens/
+./gradlew :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest -Pscreenshots  # app/build/screens/
 ```
 
-| 模块 | 放了什么 |
+| Module | Contents |
 | --- | --- |
-| `core/model` | 衣物、标签、分类、人体、AI 与同步配置 |
-| `core/ai` | 对话与图像接口、提示词模板、服务商预设 |
-| `core/vector` | 离线哈希向量和余弦索引 |
-| `core/domain` | 尺码推荐、查重、检索排序、图片清理、模特设定图切分 |
-| `core/sync` | 谷歌云盘 / WebDAV / FTP 存储与合并 |
-| `app` | Compose 界面、Room、DataStore、WorkManager、Hilt |
+| `core/model` | Garments, tags, categories, body profiles, AI and sync settings |
+| `core/ai` | Chat and image APIs, prompts, provider presets |
+| `core/vector` | Offline hash vectors and cosine indexing |
+| `core/domain` | Size suggestions, duplicate checks, ranking, image cleanup, model sheet slicing |
+| `core/sync` | Google Drive, WebDAV, and FTP storage and merging |
+| `app` | Compose, Room, DataStore, WorkManager, Hilt |
 
-除了 `app`，其余模块都是纯 Kotlin，测试直接跑在 JVM 上。算法和取舍写在 [docs/architecture.md](docs/architecture.md)。
+The core modules run their tests on the JVM. CI builds Debug and Preview APKs. Both use `app/debug.keystore` and share the same application ID so they can replace one another. The version code is the Git commit count. The local version name is `0.2.<commit count>`, and releases take their name from the tag.
 
-CI 跑全部单元测试，产出调试包和流畅版。两者用仓库里的 `app/debug.keystore` 签名，包名相同，能互相覆盖。`versionCode` 是提交数，版本名平时是 `0.2.<提交数>`，发布时由标签决定。
+### Releases
 
-### 发布
+The release application ID is `io.github.nix18.wardrobe`. Release builds use R8 and the release key. APKs include both v1 and v2 signatures for installer compatibility.
 
-正式版包名 `io.github.nix18.wardrobe`，开 R8，用发布密钥签名，能和调试包装在同一台手机上。所有包都同时带 v1（JAR）和 v2 签名：只有 v2 时，部分手机的安装器会报“安装包内没有签名文件”，冒烟测试会检查这一点。
+1. Set `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` in repository secrets. The default alias is `wardrobe`; set `RELEASE_KEY_ALIAS` to override it. Keep a separate copy of the signing key to update existing installs.
+2. CI builds, tests, and generates screenshots. To check R8 manually, run CI with `release_check`.
+3. Write `docs/releases/v1.2.3.md` and push the `v1.2.3` tag. The release workflow builds, verifies signatures, runs a smoke test, and attaches the R8 mapping.
+4. Publish the APK through the public [website repository](https://github.com/nix18/wardrobe-website) using its release command with `--source-repo`. See the [release guide in Chinese](docs/releasing.md).
 
-1. 在仓库 Secrets 里配 `RELEASE_KEYSTORE_BASE64` 和 `RELEASE_KEYSTORE_PASSWORD`；别名默认 `wardrobe`，可以用变量 `RELEASE_KEY_ALIAS` 改。**密钥另外备份**，丢了之后新版本没法覆盖安装。
-2. PR CI 一次完成构建、测试与截图。需要提前验 R8 时手动触发 CI 并勾选 `release_check`。
-3. 写好 `docs/releases/v1.2.3.md`，推标签 `v1.2.3`。`release.yml` 构建、校验签名、跑冒烟测试，然后建 Release，附 R8 映射文件。
-4. 这个仓库是私有的，外人下不到这里的安装包。到 [wardrobe-website](https://github.com/nix18/wardrobe-website) 运行带 `--source-repo` 的 `npm run release`，提交并推送更新说明，网站自动检查、构建和部署。完整步骤见 [发布与验证](docs/releasing.md)。
+For a local release build, set `RELEASE_STORE_FILE` and `RELEASE_STORE_PASSWORD`, with optional `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, then run `./gradlew :app:assembleRelease -PappVersion=1.2.3`. Without release credentials the APK uses the debug key for local testing.
 
-在本机打正式包：设好 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`（可选 `RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`），运行 `./gradlew :app:assembleRelease -PappVersion=1.2.3`。没设的话会退回调试签名，只能自己测。
+### Google Drive
 
-### 谷歌云盘
+Enable the Drive API in [Google Cloud Console](https://console.cloud.google.com/), use an external OAuth consent screen, and add the `https://www.googleapis.com/auth/drive.appdata` scope. Add your account as a test user while the app is in testing.
 
-Google 授权要在 Cloud 项目里登记包名和签名证书，应用里不放任何密钥。
+Create an Android OAuth client for each package and signing certificate:
 
-1. 在 [Google Cloud 控制台](https://console.cloud.google.com/)启用 Google Drive API。
-2. OAuth 同意屏幕选“外部”，加范围 `https://www.googleapis.com/auth/drive.appdata`（非敏感范围，不用审核）。测试阶段把自己的账号加进测试用户；最好发布成正式版，不然授权会隔段时间失效。
-3. 建 Android 客户端：
-   - 调试包 `io.github.nix18.wardrobe.debug`，SHA-1 `94:B8:C6:1D:57:6C:0F:FA:37:C7:C9:B4:0E:97:D3:68:3D:F1:7C:90`
-   - 正式版 `io.github.nix18.wardrobe`，SHA-1 用 `keytool -list -v -keystore <发布密钥库> -storetype PKCS12` 查
+- Debug and Preview: `io.github.nix18.wardrobe.debug`, SHA-1 `94:B8:C6:1D:57:6C:0F:FA:37:C7:C9:B4:0E:97:D3:68:3D:F1:7C:90`
+- Release: `io.github.nix18.wardrobe`. Read the SHA-1 with `keytool -list -v -keystore <release-keystore> -storetype PKCS12`.
 
-没配好时登录会提示“Google 登录尚未配置”，并显示当前的包名和 SHA-1。手机上没有 Google Play 服务的话，换 WebDAV 或 FTP。
+The app shows the active package name and SHA-1 if Google sign-in is unconfigured. On devices without Google Play Services, use WebDAV or FTP.
 
-## 许可
+## License
 
-[GPL-3.0](LICENSE)。第三方组件见应用里的「关于 › 开源许可」。
+[GPL-3.0](LICENSE). See About › Open source licenses for third-party components.
 
-按件识别、叠穿编辑与三视角坐标约定见 [单品与叠穿](docs/garment-parts.md)。
+For item recognition, layering, and view coordinates, see [Garment pieces and layers (Chinese)](docs/garment-parts.md).

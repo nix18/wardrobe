@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.ui.wardrobe
 
+import io.github.nix18.wardrobe.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,6 +52,7 @@ data class WardrobeUiState(
 
 @HiltViewModel
 class WardrobeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val garments: GarmentRepository,
     taxonomy: TaxonomyRepository,
     providers: AiProviderRepository,
@@ -129,7 +133,7 @@ class WardrobeViewModel @Inject constructor(
 
     /** 空衣橱页面上的“批量导入” */
     fun batchImport(uris: List<Uri>) {
-        if (!importer.import(uris) && uris.isNotEmpty()) _messages.value = "正在导入，请等当前导入完成"
+        if (!importer.import(uris) && uris.isNotEmpty()) _messages.value = context.getString(R.string.wardrobe_import_busy)
     }
 
     fun consumeMessage() {
@@ -142,7 +146,7 @@ class WardrobeViewModel @Inject constructor(
             val count = garments.requeueFailed()
             if (count > 0) {
                 scheduler.enqueuePendingAnalysis()
-                _messages.value = "已重新识别 $count 件衣物"
+                _messages.value = context.getString(R.string.wardrobe_reanalyze_count, count)
             }
         }
     }
