@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 详情 -->
+    <string name="detail_favorite">Favorito</string>
+    <string name="detail_not_found">Vestuário não encontrado</string>
+    <string name="detail_delete_title">Apagar esta roupa?</string>
+    <string name="detail_delete_message">As suas fotografias e marcas serão apagadas. Isto não pode ser desfeito.</string>
+    <string name="detail_try_on">Provar</string>
+    <string name="detail_ai_failed">Falha no reconhecimento por IA: %1$s</string>
+    <string name="detail_description">Descrição da aparência</string>
+    <string name="detail_tags">Etiquetas</string>
+    <string name="detail_notes">Notas</string>
+    <string name="detail_info">Detalhes</string>
+    <string name="detail_created">Adicionado em</string>
+    <string name="detail_analyzed_by">Modelo de reconhecimento</string>
+    <string name="detail_more">Mais</string>
+    <string name="detail_edit_info">Editar detalhes</string>
+    <string name="detail_try_on_this">Experimenta esta roupa.</string>
+    <string name="detail_added">Adicionado %1$s</string>
+    <string name="detail_ai_tagged">Reconhecimento IA</string>
+    <string name="detail_category">Categorias</string>
+    <string name="detail_style">Estilos</string>
+    <string name="detail_location">Localização</string>
+    <string name="detail_image_index">%1$d/%2$d</string>
+
+    <!-- 编辑 -->
+    <string name="edit_title_new">Adicionar peça</string>
+    <string name="edit_title_edit">Editar o vestuário</string>
+    <string name="edit_name">Nome</string>
+    <string name="edit_name_hint">Por exemplo, T-shirt de gola branca de algodão</string>
+    <string name="edit_category">Categorias (selecionar múltiplos)</string>
+    <string name="edit_style">Estilo</string>
+    <string name="edit_location">Local de armazenamento</string>
+    <string name="edit_notes">Notas</string>
+    <string name="edit_notes_hint">Onde o compraste, ideias de roupa, instruções de cuidados...</string>
+    <string name="edit_tags">Marcas por atributo</string>
+    <string name="edit_section_basic">Detalhes básicos</string>
+    <string name="edit_description">Descrição da aparência (ajuda a distinguir o vestuário similar)</string>
+    <string name="edit_more_info">Mais detalhes</string>
+    <string name="edit_brand">Marca</string>
+    <string name="edit_size">Tamanho</string>
+    <string name="edit_price">Preço</string>
+    <string name="edit_try_on_settings">Configuração do Prova virtual</string>
+    <string name="edit_try_on_hint">Escolha onde esta roupa é usada no IA prova virtual. Várias roupas podem ser em camadas na mesma área. Auto usa categorias e resultados de reconhecimento, e seleciona cada tipo detectado em uma foto de roupa. Selecione um ou mais tipos manualmente, se necessário. Quando uma foto aparece em várias áreas, selecionando uma área usa apenas esse tipo de roupa.</string>
+    <string name="edit_try_on_detected">Também detectou %1$s. Você pode selecionar esses também.</string>
+    <string name="edit_try_on_auto">Selecionou automaticamente o %1$s. Deseleccione qualquer tipo para mudar para seleção manual.</string>
+    <string name="edit_try_on_type">Categoria Prova virtual</string>
+    <string name="edit_cover">Cobertura</string>
+    <string name="edit_add_photo">Adicionar fotos</string>
+    <string name="edit_add_more">Adicionar mais</string>
+    <string name="edit_no_options">Sem opções ainda. Adicione algumas em Configurações › Gerenciar categorias.</string>
+    <string name="edit_ai_not_configured">Configure um serviço IA para identificar categorias, cores, estilos e outras marcas.</string>
+    <string name="edit_ai_setup">Configurar</string>
+    <string name="edit_ai_idle">IA pode preencher etiquetas da foto da capa.</string>
+    <string name="edit_ai_running">Reconhecendo…</string>
+    <string name="edit_ai_done">Reconhecida pela %1$s. Reveja os resultados.</string>
+    <string name="edit_ai_start">Reconhecimento IA</string>
+    <string name="edit_ai_again">Reconhecer novamente</string>
+    <string name="edit_discard_title">Descartar as alterações?</string>
+    <string name="edit_discard_message">As mudanças não salvas serão perdidas.</string>
+    <string name="edit_reanalyze_title">Reconhecer novamente</string>
+    <string name="edit_reanalyze_message">O reconhecimento substituirá o nome, categorias, estilos e tags.</string>
+    <string name="edit_reanalyze_overwrite">Substituir</string>
+    <string name="edit_dup_found">Roupas semelhantes no seu wardrobe: %1$d</string>
+    <string name="edit_dup_confirmed">Possíveis duplicatas identificadas pelo IA: %1$d</string>
+    <string name="edit_dup_none_same">O IA não encontrou duplicatas</string>
+    <string name="edit_dup_error">A comparação falhou</string>
+    <string name="edit_dup_similarity">%1$d%% semelhante</string>
+    <string name="edit_dup_same">Mesmo vestuário · %1$d%%</string>
+    <string name="edit_dup_different">Vestuário diferente</string>
+    <string name="edit_dup_verify">Compare com IA</string>
+
+    <!-- 标签编辑 -->
+    <string name="tag_add">Adicionar</string>
+    <string name="tag_add_title">Adicionar %1$s</string>
+    <string name="tag_custom_value">Personalizado</string>
+    <string name="tag_suggestions">Frequentes</string>
+    <string name="tag_show_all_dimensions">Mostrar todos os atributos</string>
+</resources>

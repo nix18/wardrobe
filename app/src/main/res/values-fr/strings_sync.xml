@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_section_cloud">Synchronisation cloud</string>
+    <string name="sync_intro">Synchroniser les vêtements, les photos, les catégories, les modèles et les résultats essayage virtuel, ainsi que les paramètres de service IA, les instructions et les paramètres de l\'application. Les dernières modifications gagnent et les suppressions sont synchronisées. Les touches API restent sur votre appareil.</string>
+    <string name="sync_google_intro">Les données vont dans un dossier spécifique à une application cachée dans votre lecteur Google. Wardrobe peut accéder uniquement à ce dossier. Votre appareil a besoin de Google Play Services et d\'accès à Google.</string>
+    <string name="sync_google_no_play_services">Google Play Services n\'est pas disponible sur cet appareil, vous ne pouvez donc pas vous connecter à Google. Utilisez plutôt WebDAV (comme Nutstore) ou FTP.</string>
+    <string name="sync_google_sign_in">Connectez-vous à Google</string>
+    <string name="sync_google_signed_in">Signé</string>
+    <string name="sync_google_sign_out">Déconnexion</string>
+    <string name="sync_webdav_url">Adresse WebDAV</string>
+    <string name="sync_webdav_hint">Pour Nutstore, utilisez un mot de passe d\'application tiers. Pour Nextcloud, utilisez https://host/remote.php/dav/files/username/</string>
+    <string name="sync_ftp_host">Serveur FTP</string>
+    <string name="sync_ftp_hint">Nom d\'hôte ou adresse IP, comme l\'adresse locale d\'un NAS</string>
+    <string name="sync_port">Port</string>
+    <string name="sync_username">Nom de famille</string>
+    <string name="sync_password">Mot de passe</string>
+    <string name="sync_remote_dir">Dossier distant</string>
+    <string name="sync_auto">Synchronisation automatique</string>
+    <string name="sync_auto_desc">Synchroniser les changements dans le fond et vérifier les mises à jour au lancement. L\'application se synchronise également toutes les six heures sur Wi-Fi.</string>
+    <string name="sync_test">Raccord d\'essai</string>
+    <string name="sync_now">Synchronisez maintenant</string>
+    <string name="sync_last">Dernière synchronisation : %1$s %2$s</string>
+    <string name="sync_section_backup">Sauvegarde locale</string>
+    <string name="sync_backup_intro">Exportez un ZIP avec des photos et enregistrez-les n\'importe où. Restaurer fusionne la sauvegarde avec des données locales et maintient les modifications les plus récentes.</string>
+    <string name="sync_export">Exporter la sauvegarde</string>
+    <string name="sync_import">Restaurer depuis la sauvegarde</string>
+    <string name="sync_export_desc">Enregistrer sous ZIP</string>
+    <string name="sync_import_desc">Sélectionnez le ZIP exporté</string>
+</resources>

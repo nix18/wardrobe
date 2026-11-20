@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prompt_intro">Cada serviço IA corresponde a um modelo para a sua família de modelos automaticamente. Você também pode definir a família nas configurações de serviço. As edições entram em vigor imediatamente, e você pode restaurar os padrões a qualquer momento.</string>
+    <string name="prompt_family_unused">Nenhum serviço usa o modelo desta família</string>
+    <string name="prompt_family_used_by">Serviços que utilizam este modelo: %1$s</string>
+    <string name="prompt_custom">Personalizado</string>
+    <string name="prompt_builtin">Construído em</string>
+    <string name="prompt_preview">Antevisão com dados de amostra</string>
+    <string name="prompt_variables">Variáveis disponíveis (faça um toque para inserir no cursor)</string>
+    <string name="prompt_unknown_vars">Estas variáveis não serão substituídas: %1$s</string>
+    <string name="prompt_system">Solicitação do sistema</string>
+    <string name="prompt_system_image">Lead-in opcional (enviado para o modelo de imagem juntamente com o prompt abaixo)</string>
+    <string name="prompt_user">Prompt do usuário</string>
+</resources>

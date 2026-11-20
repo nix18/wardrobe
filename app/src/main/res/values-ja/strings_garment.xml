@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 详情 -->
+    <string name="detail_favorite">お気に入り</string>
+    <string name="detail_not_found">衣服が見つかりませんでした</string>
+    <string name="detail_delete_title">この衣服を削除しますか?</string>
+    <string name="detail_delete_message">その写真やタグは削除されます。これは元に戻すことができません。</string>
+    <string name="detail_try_on">試着する</string>
+    <string name="detail_ai_failed">AIの認識は失敗しました:%1$s</string>
+    <string name="detail_description">出現の記述</string>
+    <string name="detail_tags">投稿ナビゲーション</string>
+    <string name="detail_notes">インフォメーション</string>
+    <string name="detail_info">インフォメーション</string>
+    <string name="detail_created">追加された</string>
+    <string name="detail_analyzed_by">認識モデル</string>
+    <string name="detail_more">もっと詳しく</string>
+    <string name="detail_edit_info">編集の詳細</string>
+    <string name="detail_try_on_this">この衣服を試す</string>
+    <string name="detail_added">追加された%1$s</string>
+    <string name="detail_ai_tagged">AIの認識</string>
+    <string name="detail_category">カテゴリー</string>
+    <string name="detail_style">スタイル</string>
+    <string name="detail_location">交通アクセス</string>
+    <string name="detail_image_index">%1$d/%2$d</string>
+
+    <!-- 编辑 -->
+    <string name="edit_title_new">衣類を追加</string>
+    <string name="edit_title_edit">衣服を編集する</string>
+    <string name="edit_name">お名前 (必須)</string>
+    <string name="edit_name_hint">例:ホワイトコットンクルーネックTシャツ</string>
+    <string name="edit_category">カテゴリー (複数選択)</string>
+    <string name="edit_style">スタイル</string>
+    <string name="edit_location">収納場所</string>
+    <string name="edit_notes">インフォメーション</string>
+    <string name="edit_notes_hint">買った場所、服のアイデア、ケアの指示...</string>
+    <string name="edit_tags">属性別タグ</string>
+    <string name="edit_section_basic">基本情報</string>
+    <string name="edit_description">出現の記述(助けは同じような衣服を離れて告げます)</string>
+    <string name="edit_more_info">詳細情報</string>
+    <string name="edit_brand">ブランド</string>
+    <string name="edit_size">サイズ:</string>
+    <string name="edit_price">【料金】</string>
+    <string name="edit_try_on_settings">バーチャル試着の設定</string>
+    <string name="edit_try_on_hint">この衣服がAI バーチャル試着で着用されている場所を選択します。複数の衣服は同じ領域でレイヤーすることができます。自動では、カテゴリと認識結果を使用し、衣服の写真で検出された各タイプを選択します。必要に応じて、手動で1つまたは複数のタイプを選択します。複数の領域に写真が表示されたら、その衣服の種類だけを選択してください。</string>
+    <string name="edit_try_on_detected">また、%1$s が検出されました。また、それらも選択できます。</string>
+    <string name="edit_try_on_auto">%1$s を自動的に選択します。 手動選択に切り替えるタイプを選択解除します。</string>
+    <string name="edit_try_on_type">バーチャル試着カテゴリ</string>
+    <string name="edit_cover">カバー</string>
+    <string name="edit_add_photo">写真を追加</string>
+    <string name="edit_add_more">もっと追加</string>
+    <string name="edit_no_options">オプションはありません。 [設定] › [カテゴリの管理] でいくつか追加します。</string>
+    <string name="edit_ai_not_configured">AIサービスを構成し、カテゴリ、色、スタイル、その他のタグを識別します。</string>
+    <string name="edit_ai_setup">セットアップ</string>
+    <string name="edit_ai_idle">AIはカバー写真からタグを埋めることができます。</string>
+    <string name="edit_ai_running">認識中…</string>
+    <string name="edit_ai_done">%1$sで認識。結果を確認する。</string>
+    <string name="edit_ai_start">AIの認識</string>
+    <string name="edit_ai_again">再度認識して下さい</string>
+    <string name="edit_discard_title">変更を破棄しますか?</string>
+    <string name="edit_discard_message">変更が無くなり次第終了となります。</string>
+    <string name="edit_reanalyze_title">再度認識して下さい</string>
+    <string name="edit_reanalyze_message">認識は、名前、カテゴリ、スタイル、タグを置き換えます。</string>
+    <string name="edit_reanalyze_overwrite">リプレース</string>
+    <string name="edit_dup_found">あなたのwardrobeの同じような衣服:%1$d</string>
+    <string name="edit_dup_confirmed">AIで識別できる重複:%1$d</string>
+    <string name="edit_dup_none_same">AI は重複が見つかりませんでした</string>
+    <string name="edit_dup_error">比較失敗</string>
+    <string name="edit_dup_similarity">%1$d%% 同じような</string>
+    <string name="edit_dup_same">同じ衣服 · %1$d%%</string>
+    <string name="edit_dup_different">別の衣服</string>
+    <string name="edit_dup_verify">AIと比較して下さい</string>
+
+    <!-- 标签编辑 -->
+    <string name="tag_add">追加</string>
+    <string name="tag_add_title">%1$sを追加</string>
+    <string name="tag_custom_value">カスタム</string>
+    <string name="tag_suggestions">よくある質問</string>
+    <string name="tag_show_all_dimensions">すべての属性を表示</string>
+</resources>

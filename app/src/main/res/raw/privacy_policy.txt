@@ -1,60 +1,58 @@
-# 小衣柜隐私政策
+# Wardrobe privacy policy
 
-更新日期：2026 年 11 月 5 日
-运营者：Yujia Kang（个人开发者）
-联系方式：kyj20167@gmail.com
+Last updated November 5, 2026
+Operator: Yujia Kang (independent developer)
+Contact: kyj20167@gmail.com
 
-小衣柜是一款在本机管理衣物、用 AI 识别标签和生成试穿图的工具。我们尽量少处理你的个人信息：小衣柜没有自己的服务器，运营者不会收集、接收或保存你的任何个人信息。下面说明应用会处理哪些信息、会发送到哪里，以及你如何管理它们。
+Wardrobe manages clothes on your device and uses AI to tag photos and generate try-on images. The app has no backend of its own, and the developer does not collect, receive, or store your personal information. This policy describes what the app handles, where data goes, and how you can manage it.
 
-## 一、应用在本机保存的信息
+## 1. Information stored on your device
 
-- 衣物：你拍摄或导入的衣物照片，以及名称、类别、风格、标签、品牌、尺码、价格、备注等。
-- 模特：名称、身高、体重、三围等身材数据，你上传的人物照片，以及 AI 生成的模特形象图。
-- 试穿记录：AI 生成的试穿图及其使用的衣物、模特、动作和背景。
-- 动作与背景模板：动作来源照片、空场景照片、提取前的来源照片及你填写的名称；可在模板预览中删除。
-- AI 服务配置：服务地址、模型名称与 API 密钥。API 密钥用 Android Keystore 加密保存，不会被同步或备份。
-- 云同步配置：WebDAV / FTP 的地址与账号（密码加密保存），或谷歌账号的授权状态。
+- Garments: photos you take or import, names, categories, styles, tags, brands, sizes, prices, and notes.
+- Models: names, heights, weights, measurements, photos you provide, and AI-generated model images.
+- Try-on history: generated images and the garments, models, poses, and backgrounds used.
+- Pose and background templates: source photos, empty scenes, photos used for extraction, and names you supply. Delete them from the template preview.
+- AI services: endpoint addresses, model names, and API keys. Android Keystore encrypts the keys, which are excluded from sync and backups.
+- Cloud sync: WebDAV or FTP addresses and account details, with encrypted passwords, or your Google account authorization status.
 
-以上信息只保存在你的设备上。卸载应用会删除全部本地数据。
+The app stores this information on your device. Uninstalling it deletes all local data.
 
-## 二、信息会被发送到哪里
+## 2. When information leaves your device
 
-只有在你使用对应功能时，相关信息才会离开设备：
+- AI services: When you tag garments, interpret a query, check duplicates, extract a background, or generate a model or try-on image, relevant photos, text, and measurements go to the AI provider you configured. Its privacy policy governs processing. The developer cannot access this data. Use photos of yourself or obtain permission from the people shown.
+- Cloud sync: If you enable it, garment records, models, try-on history, and photos upload to your configured WebDAV or FTP server or to the app-specific folder in your Google Drive.
 
-- AI 服务：识别衣物标签、理解搜索文字、以图查重、提取空背景、生成模特形象与试穿图时，相关照片、文字与身材数据会发送到你自己配置的 AI 服务商（例如通义千问、豆包、OpenAI 等）。这些数据由该服务商按其隐私政策处理，运营者无法获取。请只使用你本人的照片，或在取得照片中本人同意后再使用他人照片。
-- 云同步：开启后，衣物、模特、试穿记录等数据与照片会上传到你指定的 WebDAV / FTP 服务器，或你的谷歌云盘中仅本应用可见的专属文件夹。
+## 3. Third-party components
 
-## 三、第三方组件
+- Google Play Services authorization lets the app access its Google Drive folder when you choose Google Drive sync and sign in. Google’s privacy policy applies.
+- Google ML Kit detects poses on your device without uploading your photos. Source photos stay on the device. When you use a pose for try-on, its reference photo goes to the AI provider you configured. If you enable sync, it also goes to your configured storage. ML Kit may send performance and usage statistics to Google that exclude photo content.
 
-- Google Play 服务（授权）：仅在你选择谷歌云盘同步并登录时使用，用于取得访问你谷歌云盘应用专属文件夹的授权，由 Google 按其隐私权政策处理。
-- Google ML Kit 姿态检测：在本机识别照片中的人体姿态，用于调整试穿动作，识别过程不会上传照片。动作来源照片保存在本机；使用该动作生成试穿图时，照片会作为动作参考发送到你配置的 AI 服务；开启云同步后也会同步到你指定的存储。ML Kit 可能向 Google 发送接口性能与使用情况等统计信息（不含照片内容）。
+The app has no advertising, analytics, or push notification components.
 
-应用不包含广告、统计分析或推送类组件。
+## 4. Permissions
 
-## 四、权限
+- Network access connects to the AI and sync services you configure.
+- The system camera and photo picker handle capturing and selecting photos. The app does not request camera or storage permissions. Saving try-on images uses the system media library without additional permissions.
 
-- 网络：访问你配置的 AI 服务与同步服务。
-- 相机与相册：拍照通过系统相机完成，选图通过系统照片选择器完成，应用不申请相机或存储权限；保存试穿图到相册时使用系统媒体库，无需额外权限。
+## 5. Photos of people and AI-generated content
 
-## 五、人物照片与 AI 生成内容
+- Faces and other biometric information are sensitive personal information. The app asks for separate consent before you first use a photo of a person to generate a model or try-on image.
+- Generated images carry an AI-generated label in the app. Saved or shared images include a visible label and embedded metadata. Please keep these labels intact and do not use generated images to impersonate or mislead others.
 
-- 人脸等生物识别信息属于敏感个人信息。第一次使用人物照片生成模特或试穿图前，应用会单独征求你的同意。
-- AI 生成的图片在应用内显示“AI生成”标识；保存或分享时，图片中会加上“AI生成”字样，并在文件元数据中写入隐式标识。请勿删除或篡改这些标识，也不要用生成内容冒充他人或误导他人。
+## 6. Your rights
 
-## 六、你的权利
+- View and edit your information directly in the app.
+- Delete garments, models, and try-on history from the app. Uninstalling deletes all local data. Delete cloud copies through the relevant storage service.
+- Withdraw consent under Profile › About Wardrobe. The app closes after withdrawal and requires consent the next time you open it.
 
-- 查看与更正：在应用内直接查看和编辑各项信息。
-- 删除：在应用内删除衣物、模特与试穿记录；卸载应用会删除全部本地数据；云端副本请在对应服务中删除。
-- 撤回同意：在“我的 › 关于小衣柜”中撤回对本政策的同意，撤回后应用将退出，下次打开时需重新同意才能使用。
+## 7. Minors
 
-## 七、未成年人
+Wardrobe is intended for adults. Children under 14 should use it only with a guardian’s consent and guidance.
 
-小衣柜面向成年人。未满 14 周岁的未成年人请在监护人同意和指导下使用。
+## 8. Policy changes
 
-## 八、政策更新
+If this policy changes, the app will notify you when you next open it and ask for consent again.
 
-本政策更新后，应用会在你下次打开时提示，并重新征得你的同意。
+## 9. Contact
 
-## 九、联系我们
-
-如对本政策有疑问，或需要行使上述权利，请通过上方的联系方式与我们联系。
+Use the contact address above to ask about this policy or exercise your rights.

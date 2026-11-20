@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 详情 -->
+    <string name="detail_favorite">Favorito</string>
+    <string name="detail_not_found">Garment no encontrado</string>
+    <string name="detail_delete_title">¿Supir esta prenda?</string>
+    <string name="detail_delete_message">Sus fotos y etiquetas serán borradas. Esto no se puede deshacer.</string>
+    <string name="detail_try_on">Probar</string>
+    <string name="detail_ai_failed">El reconocimiento IA falló: %1$s</string>
+    <string name="detail_description">Descripción de la apariencia</string>
+    <string name="detail_tags">Etiquetas</string>
+    <string name="detail_notes">Notas</string>
+    <string name="detail_info">Detalles</string>
+    <string name="detail_created">Añadido el</string>
+    <string name="detail_analyzed_by">Modelo de reconocimiento</string>
+    <string name="detail_more">Más</string>
+    <string name="detail_edit_info">Editar detalles</string>
+    <string name="detail_try_on_this">Pruebe esta prenda</string>
+    <string name="detail_added">%1$s</string>
+    <string name="detail_ai_tagged">Reconocimiento IA</string>
+    <string name="detail_category">Categorías</string>
+    <string name="detail_style">Estilos</string>
+    <string name="detail_location">Ubicación</string>
+    <string name="detail_image_index">%1$d/%2$d</string>
+
+    <!-- 编辑 -->
+    <string name="edit_title_new">Añadir prenda</string>
+    <string name="edit_title_edit">Editar la prenda</string>
+    <string name="edit_name">Nombre</string>
+    <string name="edit_name_hint">Camiseta de cuello de algodón blanco</string>
+    <string name="edit_category">Categorías (seleccionar múltiples)</string>
+    <string name="edit_style">Estilo</string>
+    <string name="edit_location">Lugar de almacenamiento</string>
+    <string name="edit_notes">Notas</string>
+    <string name="edit_notes_hint">Donde lo compraste, ideas de atuendo, instrucciones de cuidado...</string>
+    <string name="edit_tags">Etiquetas por atributo</string>
+    <string name="edit_section_basic">Información básica</string>
+    <string name="edit_description">Descripción de la apariencia (ayudas a distinguir prendas similares)</string>
+    <string name="edit_more_info">Más detalles</string>
+    <string name="edit_brand">Marca</string>
+    <string name="edit_size">Tamaño</string>
+    <string name="edit_price">Precio</string>
+    <string name="edit_try_on_settings">Ajustes Prueba virtual</string>
+    <string name="edit_try_on_hint">Elige dónde se usa esta prenda en IA prueba virtual. Las prendas múltiples pueden ser capas en el mismo área. Utiliza las categorías y los resultados de reconocimiento automáticos, y selecciona cada tipo detectado en una foto de atuendo. Seleccione uno o más tipos manualmente si es necesario. Cuando una foto aparece en múltiples áreas, seleccionando un área utiliza sólo ese tipo de prenda.</string>
+    <string name="edit_try_on_detected">También detectó %1$s. También puede seleccionarlos.</string>
+    <string name="edit_try_on_auto">Seleccione automáticamente %1$s. Deseleccione cualquier tipo para cambiar a la selección manual.</string>
+    <string name="edit_try_on_type">Prueba virtual categoría</string>
+    <string name="edit_cover">Cubierta</string>
+    <string name="edit_add_photo">Agregar fotos</string>
+    <string name="edit_add_more">Añadir más</string>
+    <string name="edit_no_options">Aún no hay opciones. Añadir algunas en Configuración › Administrar categorías.</string>
+    <string name="edit_ai_not_configured">Configure un servicio IA para identificar categorías, colores, estilos y otras etiquetas.</string>
+    <string name="edit_ai_setup">Configuración</string>
+    <string name="edit_ai_idle">IA puede rellenar las etiquetas de la foto de portada.</string>
+    <string name="edit_ai_running">Reconociendo…</string>
+    <string name="edit_ai_done">Reconocido por %1$s. Revisar los resultados.</string>
+    <string name="edit_ai_start">Reconocimiento IA</string>
+    <string name="edit_ai_again">Reconozca nuevamente</string>
+    <string name="edit_discard_title">¿Cambios discretos?</string>
+    <string name="edit_discard_message">Se perderán los cambios insalvados.</string>
+    <string name="edit_reanalyze_title">Reconozca nuevamente</string>
+    <string name="edit_reanalyze_message">El reconocimiento sustituirá el nombre, categorías, estilos y etiquetas.</string>
+    <string name="edit_reanalyze_overwrite">Reemplazamiento</string>
+    <string name="edit_dup_found">Ropas similares en su wardrobe: %1$d</string>
+    <string name="edit_dup_confirmed">Posibles duplicados identificados por IA: %1$d</string>
+    <string name="edit_dup_none_same">IA no encontró duplicados</string>
+    <string name="edit_dup_error">La comparación falló.</string>
+    <string name="edit_dup_similarity">%1$d%% similar</string>
+    <string name="edit_dup_same">La misma prenda · %1$d%%</string>
+    <string name="edit_dup_different">Diferente prenda</string>
+    <string name="edit_dup_verify">Comparar con IA</string>
+
+    <!-- 标签编辑 -->
+    <string name="tag_add">Añadir</string>
+    <string name="tag_add_title">Añadir %1$s</string>
+    <string name="tag_custom_value">Personalizado</string>
+    <string name="tag_suggestions">Común</string>
+    <string name="tag_show_all_dimensions">Mostrar todos los atributos</string>
+</resources>

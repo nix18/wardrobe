@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy_title">Política de privacidad</string>
+    <string name="privacy_policy_link">Política de privacidad</string>
+    <string name="privacy_consent_title">Te damos la bienvenida a Wardrobe</string>
+    <string name="privacy_consent_intro">Wardrobe gestiona la ropa en su dispositivo y no tiene ningún backend propio. El desarrollador no recopila su información personal. Cuando usted utiliza el reconocimiento IA, prueba virtual, o sincronización en la nube, las fotos y datos relevantes van al IA o servicio de sincronización que usted configura.</string>
+    <string name="privacy_consent_read_before">Leer el\u0020</string>
+    <string name="privacy_consent_read_after">\u0020Para obtener más detalles. Al tocar Agree, confirma que ha leído y aceptado la política.</string>
+    <string name="privacy_consent_agree">Aceptar</string>
+    <string name="privacy_consent_disagree">Rechazar y salir</string>
+    <string name="privacy_revoke">Retirar el consentimiento de privacidad</string>
+    <string name="privacy_revoke_title">¿Retirar el consentimiento?</string>
+    <string name="privacy_revoke_message">La aplicación se cerrará inmediatamente. Usted debe aceptar la política de privacidad de nuevo la próxima vez que la abra. Se guardarán sus datos locales.</string>
+    <string name="privacy_revoke_confirm">Retiro y salida</string>
+    <string name="portrait_consent_title">Confirme antes de usar fotos de personas</string>
+    <string name="portrait_consent_message">Cuando usted genera modelos y prueba virtual imágenes, fotos de personas y mediciones del cuerpo van a las IA proveedor configurado.\n\n• Las caras son información personal sensible. Use fotos de usted mismo o obtenga el consentimiento de la gente mostrada.\n• Sólo tu elegido IA El proveedor recibe las fotos. El desarrollador no las recibe.\n• Las imágenes generadas llevan un IANo los use para imitar o engañar a otros.</string>
+    <string name="portrait_consent_agree">Acordar y continuar</string>
+</resources>

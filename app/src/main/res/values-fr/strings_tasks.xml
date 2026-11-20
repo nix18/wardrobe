@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">Tâches de fond</string>
+    <string name="tasks_view">Affichage</string>
+    <string name="tasks_tab_analysis">Marquage</string>
+    <string name="tasks_tab_images">Génération d\'images</string>
+    <string name="tasks_tab_count">%1$s (%2$d)</string>
+    <string name="tasks_section_running">En cours</string>
+    <string name="tasks_section_queued">Saisie · %1$d</string>
+    <string name="tasks_section_failed">Échec · %1$d</string>
+    <string name="tasks_cancel_all">Tout annuler</string>
+    <string name="tasks_retry_all">Réessayez tout</string>
+    <string name="tasks_dismiss_all">Tout supprimer</string>
+    <string name="tasks_cancel">Annuler la tâche</string>
+    <string name="tasks_dismiss">Supprimer</string>
+    <string name="tasks_position">Saisie · Position %1$d</string>
+    <string name="tasks_waiting">Attendre de commencer</string>
+    <string name="tasks_analyzing">Reconnaissance en cours…</string>
+    <string name="tasks_failed_unknown">La reconnaissance a échoué</string>
+    <string name="tasks_kind_tryon">Essayage virtuel</string>
+    <string name="tasks_kind_model">Modèles d\'images</string>
+    <string name="tasks_retry_views">Réessayer les vues %1$d</string>
+    <string name="tasks_view_partial">Affichage des images générées</string>
+    <string name="tasks_analysis_empty_title">Aucune tâche de marquage</string>
+    <string name="tasks_analysis_empty_message">Lorsque vous ajoutez des vêtements, IA reconnaît les catégories, les couleurs et les styles en arrière-plan. Les tâches réussies sont supprimées.</string>
+    <string name="tasks_images_empty_title">Pas de tâches de génération d\'images</string>
+    <string name="tasks_images_empty_message">Les tâches de génération Essayage virtuel et de modèle sont exécutées depuis cette file d\'attente. Les tâches réussies sont supprimées et les résultats apparaissent dans l\'historique ou les modèles Essayage virtuel.</string>
+    <string name="tasks_analysis_footer">Les tâches réussies quittent automatiquement la liste. Si elles sont annulées, les vêtements restent non reconnus et peuvent être reconnus plus tard à partir de l\'écran de modification.</string>
+    <string name="tasks_images_footer">Les tâches de génération d\'images s\'exécutent dans l\'ordre et laissent la liste lorsqu\'elle est réussie. Les tâches en attente sont conservées en mémoire.</string>
+    <string name="tasks_stalled">La reconnaissance s\'est arrêtée après une erreur de service IA. Vérifiez vos paramètres et redémarrez la reconnaissance des vêtements en attente.</string>
+    <string name="tasks_resume">Début de la reconnaissance</string>
+    <string name="tasks_setup_ai">Configurer</string>
+    <string name="tasks_no_ai">Ajoutez un service IA pour commencer la reconnaissance des vêtements en attente.</string>
+
+    <string name="generation_channel">Progrès de la génération d\'images</string>
+    <string name="generation_notification_title">Générer des images</string>
+    <string name="generation_notification_text">La génération se poursuit en arrière-plan.</string>
+    <string name="generation_notification_queue">La génération se poursuit en arrière-plan. Tâches toujours en attente: %1$d</string>
+
+    <string name="generation_background_title">Gardez la génération en marche en arrière-plan</string>
+    <string name="generation_background_message">Ce téléphone peut suspendre l\'application environ 30 secondes après que vous verrouillez l\'écran ou quittez l\'application.La génération s\'arrête jusqu\'à ce que vous retourniez.\n\nIn App info › Batterie, permettre l\'activité d\'arrière-plan ou choisir Unrestricted de sorte que la génération puisse continuer avec l\'écran désactivé.</string>
+    <string name="generation_background_settings">Ouvrir les paramètres</string>
+    <string name="generation_background_later">Compris</string>
+    <string name="tasks_background_hint">Ce téléphone peut suspendre l\'application lorsque l\'écran se verrouille ou que l\'application se déplace vers l\'arrière-plan. Dans l\'application info › Batterie, laissez l\'activité arrière-plan ou choisissez Unrestricted pour maintenir la génération en marche.</string>
+</resources>

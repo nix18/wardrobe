@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy_title">Datenschutzerklärung</string>
+    <string name="privacy_policy_link">Datenschutzerklärung</string>
+    <string name="privacy_consent_title">Willkommen bei Wardrobe</string>
+    <string name="privacy_consent_intro">Wardrobe verwaltet Kleidung auf Ihrem Gerät und hat kein eigenes Backend. Der Entwickler sammelt Ihre persönlichen Daten nicht. Wenn Sie KI-Erkennung, virtuelle Anprobe oder Cloud-Synchronisierung verwenden, gehen relevante Fotos und Daten an den KI- oder Synchronisationsdienst, den Sie konfiguriert haben.</string>
+    <string name="privacy_consent_read_before">Lesen Sie\u0020</string>
+    <string name="privacy_consent_read_after">\u0020Wenn Sie zustimmen, bestätigen Sie, dass Sie die Richtlinie gelesen und akzeptiert haben.</string>
+    <string name="privacy_consent_agree">Zustimmen</string>
+    <string name="privacy_consent_disagree">Ablehnen und beenden</string>
+    <string name="privacy_revoke">Widerruf der Datenschutz-Zustimmung</string>
+    <string name="privacy_revoke_title">Die Zustimmung zurückziehen?</string>
+    <string name="privacy_revoke_message">Die App wird sofort geschlossen. Sie müssen die Datenschutzerklärung beim nächsten Öffnen erneut akzeptieren. Ihre lokalen Daten werden gespeichert.</string>
+    <string name="privacy_revoke_confirm">Rücknahme und Ausstieg</string>
+    <string name="portrait_consent_title">Bestätigen Sie, bevor Sie Fotos von Personen verwenden</string>
+    <string name="portrait_consent_message">Wenn Sie Modelle und virtuelle Anprobe-Bilder generieren, gehen Fotos von Personen und Körpermaße an den KI-Anbieter, den Sie konfiguriert haben.\n\n• Gesichter sind sensible persönliche Informationen. Verwenden Sie Fotos von sich selbst oder erhalten Sie die Zustimmung der gezeigten Personen.\n• Nur Ihr ausgewählter KI-Anbieter erhält die Fotos.\n• Generated Images tragen ein KI-generiertes Label. Verwenden Sie sie nicht, um andere zu imitieren oder in die Irre zu führen.</string>
+    <string name="portrait_consent_agree">Zustimmen und weitermachen</string>
+</resources>

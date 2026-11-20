@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wardrobe</string>
+
+    <!-- 通用 -->
+    <string name="action_back">戻る</string>
+    <!-- AI 生成图片的显式标识：须同时含“AI”与“生成”字样 -->
+    <string name="ai_generated_mark">AI 生成</string>
+    <string name="action_ok">お問い合わせ</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_save">保存</string>
+    <string name="action_delete">削除</string>
+    <string name="action_edit">編集</string>
+    <string name="action_add">追加</string>
+    <string name="action_retry">再試行</string>
+    <string name="action_close">閉じる</string>
+    <string name="action_discard">ディスクガード</string>
+    <string name="action_rename">名前を変更</string>
+    <string name="action_move_up">移動する</string>
+    <string name="action_move_down">移動する</string>
+    <string name="action_more">もっと詳しく</string>
+    <string name="action_clear">クリア</string>
+    <string name="action_done">ドネ</string>
+    <string name="action_reset">デフォルトを復元する</string>
+    <string name="action_take_photo">写真を撮る</string>
+    <string name="action_pick_photos">写真から選ぶ</string>
+    <string name="none">ふりがな</string>
+    <string name="unknown">未知の</string>
+    <string name="saved">保存済み</string>
+    <string name="deleted">削除された</string>
+    <string name="optional_hint">オプション</string>
+    <string name="error_prefix">何かが間違っていた: %1$s</string>
+    <string name="camera_unavailable">カメラアプリは使用できません。</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_wardrobe">Wardrobe</string>
+    <string name="nav_search">検索</string>
+    <string name="nav_try_on">試着する</string>
+    <string name="nav_settings">設定</string>
+    <string name="nav_me">プロフィール</string>
+    <string name="nav_add">衣類を追加</string>
+    <string name="nav_menu">メニュー</string>
+    <string name="drawer_settings">設定</string>
+    <string name="drawer_about">Wardrobeについて</string>
+    <string name="drawer_sync">クラウド同期</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">Posicionamento natural</string>
+    <string name="pose_hand_hip">Uma mão na anca</string>
+    <string name="pose_hands_hips">Mãos nas ancas</string>
+    <string name="pose_pockets">Mãos nos bolsos</string>
+    <string name="pose_one_pocket">Uma mão no bolso</string>
+    <string name="pose_walk">Caminhando</string>
+    <string name="pose_arms_crossed">Braços cruzados</string>
+    <string name="pose_wave">Acenar</string>
+    <string name="pose_cross_legs">Pernas cruzadas</string>
+    <string name="pose_hand_head">Mão por cabeça</string>
+    <string name="pose_sit">Assentado</string>
+    <string name="background_preset_ivory">Estúdio marfim quente</string>
+    <string name="background_preset_stone">Parede cinza suave</string>
+    <string name="background_preset_arch">Arco de creme</string>
+    <string name="background_preset_window">Janela iluminada ao sol</string>
+    <string name="model_preset_female_fresh">Vista fresca · 160 cm</string>
+    <string name="model_preset_female_tall">Mulher alta · 170 cm</string>
+    <string name="model_preset_female_curvy">Curvy woman · 162 cm</string>
+    <string name="model_preset_male_standard">Construção padrão · 175 cm</string>
+    <string name="model_preset_male_athletic">Homem atlético · 182 cm</string>
+    <string name="model_preset_male_relaxed">Homem atarracado · 172 cm</string>
+    <string name="model_appearance_female_fresh">East Asian mulher em torno de 22, com cabelos pretos de comprimento de ombro reto e características delicadas.</string>
+    <string name="model_appearance_female_tall">Mulher asiática oriental em torno de 26, com cabelos pretos longos em um rabo de cavalo baixo e um olhar polido.</string>
+    <string name="model_appearance_female_curvy">Mulher asiática oriental por volta de 28, com cachos de castanha com comprimento de ombro e um rosto amigável.</string>
+    <string name="model_appearance_male_standard">Homem oriental asiático em torno de 25, com cabelo preto curto e características de corte limpo.</string>
+    <string name="model_appearance_male_athletic">Homem do leste asiático por volta de 28, com cabelo preto, ombros largos e uma formação atlética.</string>
+    <string name="model_appearance_male_relaxed">Homem asiático oriental por volta de 30, com cabelo preto curto, óculos finos e um olhar fácil.</string>
+</resources>

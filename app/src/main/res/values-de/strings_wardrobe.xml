@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wardrobe_add">Hinzufügen</string>
+    <string name="wardrobe_add_title">Kleidungsstück hinzufügen</string>
+    <string name="wardrobe_import_busy">Ein Import läuft bereits. Warten Sie, bis er fertig ist.</string>
+    <string name="card_favorite">Zu den Favoriten hinzufügen</string>
+    <string name="card_unfavorite">Aus Favoriten entfernen</string>
+    <string name="wardrobe_filter_title">Filter und Sortierung</string>
+    <string name="wardrobe_filter_count">Bekleidung: %1$d</string>
+    <string name="wardrobe_filter_location_title">Aufbewahrungsort</string>
+    <string name="wardrobe_filter_sort_title">Sort</string>
+    <string name="wardrobe_favorites_empty_title">Noch keine Favoriten</string>
+    <string name="wardrobe_favorites_empty_message">Tippen Sie auf das Herz auf eine Kleiderkarte, um es zu den Favoriten hinzuzufügen.</string>
+    <string name="wardrobe_add_camera">Machen Sie ein Foto</string>
+    <string name="wardrobe_add_camera_desc">Fotografieren Sie ein Kleidungsstück mit Ihrer Kamera</string>
+    <string name="wardrobe_add_gallery">Hinzufügen von Fotos</string>
+    <string name="wardrobe_add_gallery_desc">Wählen Sie ein oder mehrere Fotos des gleichen Kleidungsstücks</string>
+    <string name="wardrobe_batch_import">Masseneinfuhren</string>
+    <string name="wardrobe_batch_import_desc">Erstellen Sie ein Kleidungsstück pro Foto und markieren Sie es im Hintergrund</string>
+    <string name="wardrobe_count">Artikel: %1$d</string>
+    <string name="wardrobe_all">alle</string>
+    <string name="wardrobe_all_locations">Alle Standorte</string>
+    <string name="wardrobe_favorites_only">Nur Favoriten</string>
+    <string name="wardrobe_filter_location">Filter nach Standort</string>
+    <string name="wardrobe_sort">Sort</string>
+    <string name="wardrobe_importing">Importieren von %1$d / %2$d</string>
+    <string name="wardrobe_pending_analysis">KI erkennt Kleidung im Hintergrund (%1$d)...</string>
+    <string name="wardrobe_failed_analysis">Anerkennung fehlgeschlagen für %1$d Kleidungsstücke</string>
+    <string name="wardrobe_empty_title">Dein Kleiderschrank ist leer</string>
+    <string name="wardrobe_empty_message">Nehmen oder importieren Sie ein Foto und KI wird Kategorien, Farben und Stile markieren.</string>
+    <string name="wardrobe_empty_message_no_ai">Nehmen oder importieren Sie ein Kleidungsstückfoto. Richten Sie einen KI-Service ein, um Kategorien, Farben, Stile und mehr zu identifizieren.</string>
+    <string name="wardrobe_setup_ai">KI Dienste einrichten</string>
+    <string name="wardrobe_filtered_empty_title">Keine passenden Kleidungsstücke</string>
+    <string name="wardrobe_filtered_empty_message">Versuchen Sie eine andere Kategorie oder entfernen Sie einen Filter.</string>
+</resources>

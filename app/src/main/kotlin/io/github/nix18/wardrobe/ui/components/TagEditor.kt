@@ -47,7 +47,7 @@ fun TagEditor(
         visible.forEach { dimension ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
                 Text(
-                    dimension.label,
+                    dimension.localizedLabel(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.extraColors.formLabel,
                     modifier = Modifier.width(56.dp).padding(top = 10.dp),
@@ -104,7 +104,7 @@ fun AddTagDialog(
     var text by remember { mutableStateOf("") }
     AppDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(R.string.tag_add_title, dimension.label),
+        title = stringResource(R.string.tag_add_title, dimension.localizedLabel()),
         confirmText = stringResource(R.string.action_add),
         confirmEnabled = text.isNotBlank(),
         onConfirm = { onAdd(text.trim()); onDismiss() },

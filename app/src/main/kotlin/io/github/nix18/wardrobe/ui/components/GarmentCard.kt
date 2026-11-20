@@ -51,6 +51,7 @@ fun GarmentCard(
     modifier: Modifier = Modifier,
     onToggleFavorite: (() -> Unit)? = null,
     badge: String? = null,
+    showMatchingSubtitle: Boolean = false,
 ) {
     Column(
         modifier
@@ -65,8 +66,8 @@ fun GarmentCard(
                 modifier = Modifier.fillMaxWidth().aspectRatio(feedAspectRatio(garment.coverAspect)),
             )
             val statusText = when (garment.aiStatus) {
-                AnalysisStatus.PENDING, AnalysisStatus.RUNNING, AnalysisStatus.FAILED -> garment.aiStatus.label
-                else -> badge ?: garment.parts.takeIf { it.size > 1 }?.let { "穿搭 · ${it.size} 件" }
+                AnalysisStatus.PENDING, AnalysisStatus.RUNNING, AnalysisStatus.FAILED -> garment.aiStatus.localizedLabel()
+                else -> badge ?: garment.parts.takeIf { it.size > 1 }?.let { stringResource(R.string.garment_outfit_badge, it.size) }
             }
             if (statusText != null) {
                 ImageLabel(
@@ -89,7 +90,7 @@ fun GarmentCard(
             modifier = Modifier.padding(start = 10.dp, end = 2.dp, bottom = 2.dp),
         ) {
             Text(
-                if (garment.parts.size > 1 && subtitle?.startsWith("命中：") != true) garment.parts.map { it.type.label }.distinct().joinToString(" · ") else subtitle.orEmpty(),
+                if (garment.parts.size > 1 && !showMatchingSubtitle) garment.parts.map { it.type.localizedLabel() }.distinct().joinToString(" · ") else subtitle.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

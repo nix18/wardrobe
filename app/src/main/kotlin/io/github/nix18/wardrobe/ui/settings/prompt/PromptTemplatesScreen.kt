@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings.prompt
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -119,7 +120,7 @@ fun PromptTemplatesScreen(
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ModelFamily.entries) { f ->
-                        TagPill(f.label, selected = f == family, onClick = { viewModel.select(f) }, onCanvas = true)
+                        TagPill(f.localizedLabel(), selected = f == family, onClick = { viewModel.select(f) }, onCanvas = true)
                     }
                 }
             }

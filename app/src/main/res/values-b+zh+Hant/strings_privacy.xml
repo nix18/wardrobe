@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy_title">隱私政策</string>
+    <string name="privacy_policy_link">《隱私政策》</string>
+    <string name="privacy_consent_title">歡迎使用小衣櫃</string>
+    <string name="privacy_consent_intro">小衣櫃在本機管理你的衣物，沒有自己的伺服器，運營者不會收集你的個人資訊。只有在你使用 AI 識別、試穿生成或雲同步時，相關照片和資料才會傳送到你自己配置的 AI 服務或同步服務。</string>
+    <string name="privacy_consent_read_before">請閱讀</string>
+    <string name="privacy_consent_read_after">瞭解詳細內容。點“同意”即表示你已閱讀並同意該政策。</string>
+    <string name="privacy_consent_agree">同意</string>
+    <string name="privacy_consent_disagree">不同意並退出</string>
+    <string name="privacy_revoke">撤回隱私政策同意</string>
+    <string name="privacy_revoke_title">撤回同意？</string>
+    <string name="privacy_revoke_message">撤回後應用會立即退出，下次開啟時需要重新同意隱私政策才能使用。本機資料不會被刪除。</string>
+    <string name="privacy_revoke_confirm">撤回並退出</string>
+    <string name="portrait_consent_title">使用人物照片前請確認</string>
+    <string name="portrait_consent_message">生成模特形象和試穿圖時，人物照片與身材資料會傳送給你配置的 AI 服務。\n\n• 照片中的人臉屬於敏感個人資訊，請只使用你本人的照片，或已取得照片中本人同意的照片；\n• 照片只會傳送給你自己配置的 AI 服務，小衣櫃運營者不會收到；\n• 生成的圖片帶有“AI生成”標識，請勿用於冒充他人或誤導他人。</string>
+    <string name="portrait_consent_agree">同意並繼續</string>
+</resources>

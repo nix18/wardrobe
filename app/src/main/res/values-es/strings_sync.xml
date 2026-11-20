@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_section_cloud">Sincronización en la nube</string>
+    <string name="sync_intro">Sincronización de prendas, fotos, categorías, modelos y resultados de prueba virtual, así como configuración de servicio IA, avisos y ajustes de aplicaciones. Los últimos cambios ganan, y las eliminaciones se sincronizan. Las teclas API permanecen en su dispositivo. Introdúzcalas de nuevo en nuevos dispositivos.</string>
+    <string name="sync_google_intro">Los datos van a una carpeta oculta para aplicaciones específicas en su Google Drive. Wardrobe sólo puede acceder a esa carpeta. Su dispositivo necesita Google Play Services y acceso a Google.</string>
+    <string name="sync_google_no_play_services">Google Play Services no está disponible en este dispositivo, por lo que no puede iniciar sesión en Google. Utilice WebDAV (como Nutstore) o FTP en su lugar.</string>
+    <string name="sync_google_sign_in">Iniciar sesión en Google</string>
+    <string name="sync_google_signed_in">Firmada</string>
+    <string name="sync_google_sign_out">Sáquense.</string>
+    <string name="sync_webdav_url">Dirección WebDAV</string>
+    <string name="sync_webdav_hint">Para Nutstore, utilice una contraseña de aplicación de terceros. Para Nextcloud, utilice https://host/remote.php/dav/files/username/</string>
+    <string name="sync_ftp_host">Servidor FTP</string>
+    <string name="sync_ftp_hint">Nombre de host o IP, como la dirección local de un NAS</string>
+    <string name="sync_port">Puerto</string>
+    <string name="sync_username">Nombre de usuario</string>
+    <string name="sync_password">Contraseña</string>
+    <string name="sync_remote_dir">Carpeta remota</string>
+    <string name="sync_auto">Sincronización automática</string>
+    <string name="sync_auto_desc">Sincronización de los cambios en el fondo y check for updates on launch. La aplicación también sincroniza cada seis horas en Wi-Fi.</string>
+    <string name="sync_test">Conexión de prueba</string>
+    <string name="sync_now">Sincronización ahora</string>
+    <string name="sync_last">Último sincronizado: %1$s %2$s</string>
+    <string name="sync_section_backup">Copia de seguridad local</string>
+    <string name="sync_backup_intro">Exportar un ZIP con fotos y guardarlo en cualquier lugar. Restaurar fusiona la copia de seguridad con datos locales y mantiene nuevos cambios.</string>
+    <string name="sync_export">Copia de seguridad de exportación</string>
+    <string name="sync_import">Restaurar de copias de seguridad</string>
+    <string name="sync_export_desc">Guardar como ZIP</string>
+    <string name="sync_import_desc">Seleccione el ZIP exportado</string>
+</resources>

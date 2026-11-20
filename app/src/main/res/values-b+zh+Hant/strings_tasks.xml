@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">後臺任務</string>
+    <string name="tasks_view">檢視</string>
+    <string name="tasks_tab_analysis">打標籤</string>
+    <string name="tasks_tab_images">生圖</string>
+    <string name="tasks_tab_count">%1$s（%2$d）</string>
+    <string name="tasks_section_running">進行中</string>
+    <string name="tasks_section_queued">排隊中 · %1$d</string>
+    <string name="tasks_section_failed">失敗 · %1$d</string>
+    <string name="tasks_cancel_all">全部取消</string>
+    <string name="tasks_retry_all">全部重試</string>
+    <string name="tasks_dismiss_all">全部移除</string>
+    <string name="tasks_cancel">取消任務</string>
+    <string name="tasks_dismiss">移除</string>
+    <string name="tasks_position">排隊中 · 第 %1$d 位</string>
+    <string name="tasks_waiting">等待開始</string>
+    <string name="tasks_analyzing">正在識別…</string>
+    <string name="tasks_failed_unknown">識別失敗</string>
+    <string name="tasks_kind_tryon">試穿</string>
+    <string name="tasks_kind_model">模特形象</string>
+    <string name="tasks_retry_views">重試 %1$d 個視角</string>
+    <string name="tasks_view_partial">檢視已生成</string>
+    <string name="tasks_analysis_empty_title">沒有打標籤任務</string>
+    <string name="tasks_analysis_empty_message">新增衣物後，AI 會在後臺依次識別類別、顏色、風格等標籤。識別成功的任務不保留記錄</string>
+    <string name="tasks_images_empty_title">沒有生圖任務</string>
+    <string name="tasks_images_empty_message">試穿與模特形象生成會在這裡排隊，依次執行。成功的任務不保留記錄，結果可在試穿記錄與模特頁檢視</string>
+    <string name="tasks_analysis_footer">識別成功的衣物會自動移出列表。取消後衣物保持“未識別”，之後可以在編輯頁手動識別</string>
+    <string name="tasks_images_footer">生圖任務依次執行，成功後自動移出列表。排隊中的任務只儲存在記憶體中，應用被系統關閉後需要重新提交</string>
+    <string name="tasks_stalled">排隊的衣物沒有在識別：後臺識別遇到 AI 服務錯誤後會暫停，請檢查配置後重新開始</string>
+    <string name="tasks_resume">開始識別</string>
+    <string name="tasks_setup_ai">配置</string>
+    <string name="tasks_no_ai">還沒有配置 AI 服務，排隊中的衣物會在配置後開始識別</string>
+
+    <string name="generation_channel">生圖進度</string>
+    <string name="generation_notification_title">正在生成圖片</string>
+    <string name="generation_notification_text">切到後臺也會繼續，完成後在“後臺任務”中檢視</string>
+    <string name="generation_notification_queue">切到後臺也會繼續，還有 %1$d 個任務在排隊</string>
+
+    <string name="generation_background_title">讓生成在後臺繼續</string>
+    <string name="generation_background_message">這臺手機的系統會在熄屏或切到後臺約半分鐘後暫停應用，生成會停在半路，回到應用後才接著進行。\n\n在「應用資訊 → 耗電管理（或電池）」中開啟「允許後臺行為」，或設為「無限制」，熄屏後也能繼續生成。</string>
+    <string name="generation_background_settings">去設定</string>
+    <string name="generation_background_later">知道了</string>
+    <string name="tasks_background_hint">這臺手機的系統會在熄屏或切到後臺約半分鐘後暫停應用，生成要等回到應用才繼續。在「應用資訊 → 耗電管理（或電池）」中開啟「允許後臺行為」或設為「無限制」即可避免</string>
+</resources>

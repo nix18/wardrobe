@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 后台任务 -->
+    <string name="tasks_title">背景タスク</string>
+    <string name="tasks_view">プロフィール</string>
+    <string name="tasks_tab_analysis">タギング</string>
+    <string name="tasks_tab_images">画像生成</string>
+    <string name="tasks_tab_count">%1$s (%2$d)</string>
+    <string name="tasks_section_running">進行状況</string>
+    <string name="tasks_section_queued">キューイング・%1$d</string>
+    <string name="tasks_section_failed">失敗した · %1$d</string>
+    <string name="tasks_cancel_all">キャンセルする</string>
+    <string name="tasks_retry_all">全てを試す</string>
+    <string name="tasks_dismiss_all">すべて削除</string>
+    <string name="tasks_cancel">タスクをキャンセル</string>
+    <string name="tasks_dismiss">削除する</string>
+    <string name="tasks_position">キュード・ポジション %1$d</string>
+    <string name="tasks_waiting">スタート待ち</string>
+    <string name="tasks_analyzing">認識中…</string>
+    <string name="tasks_failed_unknown">認識の失敗</string>
+    <string name="tasks_kind_tryon">バーチャル試着</string>
+    <string name="tasks_kind_model">モデル画像</string>
+    <string name="tasks_retry_views">Retry %1$dビュー</string>
+    <string name="tasks_view_partial">生成された画像を表示</string>
+    <string name="tasks_analysis_empty_title">タスクをタグ付けしない</string>
+    <string name="tasks_analysis_empty_message">衣服を追加すると、AIは背景のカテゴリ、色、スタイルを認識します。 成功したタスクは削除されます。</string>
+    <string name="tasks_images_empty_title">画像生成のタスクは不要</string>
+    <string name="tasks_images_empty_message">バーチャル試着とモデル生成タスクは、このキューから実行されます。 成功したタスクは削除され、結果はバーチャル試着の歴史やモデルに表示されます。</string>
+    <string name="tasks_analysis_footer">成功したタスクはリストを自動的に残します。 キャンセルした場合は、衣服は認識されず、編集画面から後で認識することができます。</string>
+    <string name="tasks_images_footer">画像生成タスクは順番に実行され、成功したときにリストを残します。 バックエンドタスクはメモリで保持されます。 Androidがアプリを閉じた場合、それらを再び提出してください。</string>
+    <string name="tasks_stalled">AIサービスのエラー後に認識が乱用します。 キューされた衣服の設定を確認し、認証を再起動します。</string>
+    <string name="tasks_resume">認識の開始</string>
+    <string name="tasks_setup_ai">設定</string>
+    <string name="tasks_no_ai">AIサービスを追加して、キュートな衣服の認識を開始します。</string>
+
+    <string name="generation_channel">画像生成の進捗状況</string>
+    <string name="generation_notification_title">画像の生成</string>
+    <string name="generation_notification_text">生成はバックグラウンドで継続します。 背景のタスクは進行状況を確認してください。</string>
+    <string name="generation_notification_queue">生成はバックグラウンドで続きます。 タスクはまだキューに入れます: %1$d</string>
+
+    <string name="generation_background_title">バックグラウンドで動く世代を保ちましょう</string>
+    <string name="generation_background_message">この電話は、画面をロックするか、アプリを離れると約30秒後にアプリを中断することができます。 生成は、あなたが戻すまで一時停止します。 \n\nInアプリ情報 › バッテリー、背景アクティビティを許可するか、制限されていないので、生成はスクリーンオフを続けることができます。</string>
+    <string name="generation_background_settings">設定を開く</string>
+    <string name="generation_background_later">了解</string>
+    <string name="tasks_background_hint">この電話は、画面ロックやアプリがバックグラウンドに移動したときにアプリを中断することができます。 App情報 › バッテリーでは、バックグラウンドアクティビティを許可するか、生成を継続するために制限されていないものを選ぶことができます。</string>
+</resources>

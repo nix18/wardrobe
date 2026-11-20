@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recog_section_auto">自動化</string>
+    <string name="recog_auto_analyze">新增衣物時自動識別</string>
+    <string name="recog_auto_analyze_desc">選擇照片後立即呼叫 AI 填寫標籤（批次匯入在後臺依次識別）</string>
+    <string name="recog_check_dup">新增衣物時提示重複</string>
+    <string name="recog_check_dup_desc">識別完成後在本地向量庫中匹配相似衣物，需要時再用 AI 精確比對</string>
+
+    <string name="recog_section_routing">任務分配</string>
+    <string name="recog_routing_desc">可以為不同任務指定不同的服務，例如識圖用視覺模型、搜尋理解用便宜的文字模型；AI 試穿與生成模特需要影象生成服務（如豆包 Seedream、通義千問影象）。</string>
+    <string name="recog_use_first_image">使用第一個影象生成服務</string>
+    <string name="recog_needs_image_provider">（影象生成）</string>
+    <string name="recog_use_default">使用預設服務</string>
+    <string name="recog_needs_vision">（需支援圖片）</string>
+
+    <string name="recog_section_dedupe">以圖查重</string>
+    <string name="recog_dedupe_desc">流程：識別標籤 → 向量匹配候選 → 對排名靠前的候選逐一成對交給模型判斷。閾值越低候選越多，比對次數越多越準確也越耗費額度。</string>
+    <string name="recog_min_similarity">候選相似度閾值</string>
+    <string name="recog_top_k">向量檢索候選數</string>
+    <string name="recog_max_pairs">最多 AI 比對次數</string>
+    <string name="recog_image_weight">影象指紋權重</string>
+    <string name="recog_stop_confidence">高置信度提前結束</string>
+    <string name="recog_verify_single">單個候選也用 AI 確認</string>
+    <string name="recog_verify_single_desc">關閉後只有多個候選時才進行成對比對</string>
+
+    <string name="recog_section_vector">本地向量庫</string>
+    <string name="recog_vector_desc">衣物的標籤會被轉換為向量存放在本機，用於按標籤檢索與查重候選召回。預設使用離線的雜湊向量（免費、無需聯網、支援中文同義詞與顏色族）；也可以切換為遠端 Embedding 模型獲得更好的語義檢索效果。</string>
+    <string name="recog_pick_provider">請選擇</string>
+    <string name="recog_embedding_provider">提供 Embedding 的服務</string>
+    <string name="recog_embedding_provider_hint">複用該服務的地址與金鑰，呼叫 OpenAI 相容的 /embeddings 介面</string>
+    <string name="recog_embedding_model">Embedding 模型</string>
+    <string name="recog_embedding_dimension">向量維度</string>
+    <string name="recog_probe">自動探測</string>
+    <string name="recog_send_dimensions">在請求中傳遞 dimensions 引數</string>
+    <string name="recog_apply_hint">修改尚未生效。應用後會用新的向量化方式重建索引。</string>
+    <string name="recog_apply">應用並重建索引</string>
+    <string name="recog_index_stats">當前索引：%1$s（%2$d 維），共 %3$d 條</string>
+    <string name="recog_reindexing">正在重建索引 %1$d / %2$d</string>
+    <string name="recog_reindex_failed">重建索引失敗</string>
+    <string name="recog_rebuild">重建索引</string>
+</resources>

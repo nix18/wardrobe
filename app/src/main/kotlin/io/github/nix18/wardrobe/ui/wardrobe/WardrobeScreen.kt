@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.ui.wardrobe
 
+import io.github.nix18.wardrobe.ui.components.localizedNames
+import io.github.nix18.wardrobe.ui.components.localizedName
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -245,8 +248,8 @@ internal fun WardrobeContent(
                 ) {
                     items(state.garments, key = { it.id }) { garment ->
                         val subtitle = listOfNotNull(
-                            state.taxonomy.names(garment.categoryIds).joinToString("/").ifEmpty { null },
-                            state.taxonomy.name(garment.locationId),
+                            state.taxonomy.localizedNames(garment.categoryIds).joinToString("/").ifEmpty { null },
+                            state.taxonomy.localizedName(garment.locationId),
                         ).joinToString(" · ")
                         GarmentCard(
                             garment = garment,
@@ -315,7 +318,7 @@ internal fun WardrobeHeader(
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         CategoryTabs(
-                            items = listOf(stringResource(R.string.wardrobe_all)) + categories.map { it.name },
+                            items = listOf(stringResource(R.string.wardrobe_all)) + categories.map { it.localizedName() },
                             selected = selected,
                             onSelect = { index -> onCategory(if (index == 0) null else categories[index - 1].id) },
                             modifier = Modifier.fillMaxWidth(),
@@ -379,7 +382,7 @@ private fun FilterSheet(
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 WardrobeSort.entries.forEach { sort ->
-                    TagPill(sort.label, selected = state.filters.sort == sort, onClick = { onSort(sort) })
+                    TagPill(sort.localizedLabel(), selected = state.filters.sort == sort, onClick = { onSort(sort) })
                 }
             }
             if (state.taxonomy.locations.isNotEmpty()) {
@@ -393,7 +396,7 @@ private fun FilterSheet(
                         onClick = { onLocation(null) },
                     )
                     state.taxonomy.locations.forEach { location ->
-                        TagPill(location.name, selected = state.filters.locationId == location.id, onClick = { onLocation(location.id) })
+                        TagPill(location.localizedName(), selected = state.filters.locationId == location.id, onClick = { onLocation(location.id) })
                     }
                 }
             }

@@ -100,7 +100,7 @@ fun PoseRow(
         }
         items(poses, key = { it.id }) { pose ->
             PoseTileFrame(
-                label = pose.name,
+                label = pose.localizedName(),
                 selected = pose.id == selectedId,
                 onClick = { onSelect(pose.id) },
                 onLongClick = { onPreview(pose) },
@@ -174,7 +174,7 @@ fun PosePreviewDialog(
     val canDelete = !pose.isPreset && !confirmDelete
     AppDialog(
         onDismissRequest = onDismiss,
-        title = if (pose.isPreset) pose.name else stringResource(R.string.pose_custom_title),
+        title = if (pose.isPreset) pose.localizedName() else stringResource(R.string.pose_custom_title),
         confirmText = stringResource(
             when {
                 edited -> R.string.action_save
@@ -206,9 +206,9 @@ fun PosePreviewDialog(
                 )
                 val back = PoseViews.project(pose.skeleton, TryOnView.BACK)
                 if (back != null) {
-                    Text("背面转身参考", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.pose_rear_turn), style = MaterialTheme.typography.labelMedium)
                     PoseSkeletonView(back, Modifier.height(150.dp).aspectRatio(PoseSkeleton.ASPECT).align(Alignment.CenterHorizontally))
-                    Text("只改变观察方向，保持同一只手、同一条腿；背面图已转身，无需再翻转。单张照片看不到的深度仍需推断。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.pose_rear_turn_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(stringResource(R.string.pose_photo_reference_hint), style = MaterialTheme.typography.bodySmall)
             } else {
@@ -217,7 +217,7 @@ fun PosePreviewDialog(
             }
             if (!pose.isPreset) MirrorRow(onMirror)
             if (pose.isPreset) {
-                Text(pose.description, style = MaterialTheme.typography.bodyMedium)
+                Text(pose.localizedDescription(), style = MaterialTheme.typography.bodyMedium)
             } else {
                 AppTextField(
                     value = name,
@@ -362,7 +362,7 @@ fun PoseViewsPreview(skeleton: PoseSkeleton) {
 @Composable
 fun PoseHint(pose: PoseGuide?) {
     Text(
-        if (pose == null) stringResource(R.string.pose_hint_default) else stringResource(R.string.pose_hint_selected, pose.name),
+        if (pose == null) stringResource(R.string.pose_hint_default) else stringResource(R.string.pose_hint_selected, pose.localizedName()),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">Posición natural</string>
+    <string name="pose_hand_hip">Una mano en la cadera</string>
+    <string name="pose_hands_hips">Manos en las caderas</string>
+    <string name="pose_pockets">Manos en bolsillos</string>
+    <string name="pose_one_pocket">Una mano en el bolsillo</string>
+    <string name="pose_walk">Caminando</string>
+    <string name="pose_arms_crossed">Brazos cruzados</string>
+    <string name="pose_wave">Esperando.</string>
+    <string name="pose_cross_legs">Piernas cruzadas</string>
+    <string name="pose_hand_head">Mano a mano</string>
+    <string name="pose_sit">Sentados</string>
+    <string name="background_preset_ivory">Estudio marfil cálido</string>
+    <string name="background_preset_stone">Muro gris suave</string>
+    <string name="background_preset_arch">Arco de crema</string>
+    <string name="background_preset_window">Ventana iluminada por el sol</string>
+    <string name="model_preset_female_fresh">Mirada fresca · 160 cm</string>
+    <string name="model_preset_female_tall">Mujer de muñecas · 170 cm</string>
+    <string name="model_preset_female_curvy">Mujer curvada · 162 cm</string>
+    <string name="model_preset_male_standard">Construcción estándar · 175 cm</string>
+    <string name="model_preset_male_athletic">Hombre atlético · 182 cm</string>
+    <string name="model_preset_male_relaxed">Hombre Stocky · 172 cm</string>
+    <string name="model_appearance_female_fresh">East Asian woman around 22, with straight shoulder-length black hair and delicate features.</string>
+    <string name="model_appearance_female_tall">East Asian woman around 26, with long black hair in a low ponytail and a polished look.</string>
+    <string name="model_appearance_female_curvy">East Asian woman around 28, with shoulder-length castnut curls and a friendly face.</string>
+    <string name="model_appearance_male_standard">Hombre de Asia oriental alrededor de 25, con pelo negro corto y características de corte limpio.</string>
+    <string name="model_appearance_male_athletic">Hombre de Asia oriental alrededor de 28, con el pelo negro muy apretado, hombros anchos, y una construcción atlética.</string>
+    <string name="model_appearance_male_relaxed">Hombre de Asia oriental alrededor de 30, con pelo negro corto, lentes de marco fino, y una mirada fácil.</string>
+</resources>

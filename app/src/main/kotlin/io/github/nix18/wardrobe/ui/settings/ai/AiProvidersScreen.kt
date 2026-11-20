@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings.ai
 
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -185,7 +186,7 @@ private fun ProviderCard(
                 }
                 Text(provider.model, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "${provider.apiFormat.label} · ${provider.effectiveFamily.label}" +
+                    "${provider.apiFormat.label} · ${provider.effectiveFamily.localizedLabel()}" +
                         if (provider.supportsVision && !provider.apiFormat.generatesImages) " · " + stringResource(R.string.provider_vision) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

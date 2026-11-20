@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_empty_title">リクエストはまだありません</string>
+    <string name="log_empty_message">AIでは、タグ付け、重複チェック、バーチャル試着、接続テストのリクエストがここに表示されます。 ログはメモリに保存されます。</string>
+    <string name="about_version">バージョン%1$s (%2$d)</string>
+    <string name="about_description">衣服をカテゴリ別に整理し、写真をタグ付けし、AIと重複を見つけ、モデルの衣装の正面、側面、およびバックビューを生成します。</string>
+    <string name="about_privacy">プライバシー</string>
+    <string name="about_privacy_text">Wardrobeは、独自のバックエンドがなく、すべてのデータはデフォルトでデバイスに留まっています。 AIプロバイダに移動すると、AI機能を使用するときにのみ構成します。 同期を有効にすると、データは独自のWebDAVまたはFTPサーバーまたはGoogleドライブに行きます。 Android KeystoreはAPIキーを暗号化します。</string>
+    <string name="about_licenses">オープンソースコンポーネント</string>
+    <string name="licenses_title">オープンソースライセンス</string>
+    <string name="licenses_google_terms">Google Playサービス認可とGoogle MLキットポーズ検出は、Google APIとML Kitの用語で使用されている独自のコンポーネントです。</string>
+    <string name="about_licenses_text">これらのオープンソースプロジェクトで構築:\n•Jetpackのコンポース/材料3/部屋/データストア/WorkManager/運行/傾き(Apache 2.0)\n• Kotlin、kotlinx.coroutines、kotlinx.serialization (Apache 2.0)\n• OkHttp (アパッチ2.0)\n•コイル(Apache 2.0)\n• バックドロップ / AndroidLiquidGlass (Apache 2.0)\n• Apache Commons ネット (Apache 2.0)\n• インターフェイスアイコンとロゴは、このプロジェクトのために作成されました\n\nGPL-3.0 では、ワードローブがリリースされます。</string>
+</resources>

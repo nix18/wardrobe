@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Intent
@@ -110,6 +113,7 @@ data class SyncUiState(
 
 @HiltViewModel
 class SyncSettingsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     private val sync: SyncService,
     private val backup: BackupManager,
@@ -156,7 +160,7 @@ class SyncSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settings.setSync(s.config, s.autoSync)
             scheduler.schedulePeriodicSync(s.autoSync && s.config.isReady)
-            _state.update { it.copy(dirty = false, message = if (thenSync) null else "已保存") }
+            _state.update { it.copy(dirty = false, message = if (thenSync) null else context.getString(R.string.saved)) }
             if (thenSync) syncNow()
         }
     }
@@ -192,7 +196,7 @@ class SyncSettingsViewModel @Inject constructor(
 
     fun onConsentResult(resultCode: Int, data: Intent?) {
         if (resultCode != Activity.RESULT_OK) {
-            _state.update { it.copy(googleBusy = false, pendingConsent = null, message = "已取消登录") }
+            _state.update { it.copy(googleBusy = false, pendingConsent = null, message = context.getString(R.string.sync_sign_in_canceled)) }
             return
         }
         viewModelScope.launch { googleStep { completeGoogleSignIn(googleAuth.tokenFromConsent(data)) } }
@@ -200,7 +204,7 @@ class SyncSettingsViewModel @Inject constructor(
 
     private suspend fun completeGoogleSignIn(token: String) {
         val account = sync.googleAccount(token)
-        if (account.email.isBlank()) throw IllegalStateException("无法获取 Google 账号信息")
+        if (account.email.isBlank()) throw IllegalStateException(context.getString(R.string.sync_account_unavailable))
         googleAuth.remember(account.email, token)
         // 登录后默认开启自动同步，数据变化后在后台自动备份
         val config = _state.value.config.copy(type = SyncBackendType.GOOGLE_DRIVE, googleAccount = account.email)
@@ -219,7 +223,7 @@ class SyncSettingsViewModel @Inject constructor(
             val config = s.config.copy(googleAccount = "")
             settings.setSync(config, s.autoSync)
             scheduler.schedulePeriodicSync(false)
-            _state.update { it.copy(config = config, dirty = false, googleBusy = false, testResult = null, message = "已退出 Google 账号") }
+            _state.update { it.copy(config = config, dirty = false, googleBusy = false, testResult = null, message = context.getString(R.string.sync_signed_out)) }
         }
     }
 
@@ -234,21 +238,21 @@ class SyncSettingsViewModel @Inject constructor(
     }
 
     private suspend fun syncNow() {
-        sync.syncNow().onFailure { e -> _state.update { it.copy(message = "同步失败：${e.message}") } }
+        sync.syncNow().onFailure { e -> _state.update { it.copy(message = context.getString(R.string.sync_operation_failed, e.message ?: e.javaClass.simpleName)) } }
     }
 
     fun sync() {
         if (_state.value.dirty) save(thenSync = true) else viewModelScope.launch { syncNow() }
     }
 
-    fun exportBackup(uri: Uri) = runBackup { val r = backup.export(uri); "已导出 ${r.records} 条记录、${r.images} 张图片" }
+    fun exportBackup(uri: Uri) = runBackup { val r = backup.export(uri); context.getString(R.string.sync_backup_exported, r.records, r.images) }
 
-    fun importBackup(uri: Uri) = runBackup { val r = backup.import(uri); "已恢复 ${r.records} 条记录、${r.images} 张图片" }
+    fun importBackup(uri: Uri) = runBackup { val r = backup.import(uri); context.getString(R.string.sync_backup_restored, r.records, r.images) }
 
     private fun runBackup(block: suspend () -> String) {
         viewModelScope.launch {
             _state.update { it.copy(backupBusy = true) }
-            val message = runCatching { block() }.getOrElse { "操作失败：${it.message}" }
+            val message = runCatching { block() }.getOrElse { context.getString(R.string.sync_backup_failed, it.message ?: it.javaClass.simpleName) }
             _state.update { it.copy(backupBusy = false, message = message) }
         }
     }
@@ -297,7 +301,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                 SegmentedChoice(
                     options = BACKEND_OPTIONS,
                     selected = config.type,
-                    label = { if (it == SyncBackendType.FTP) "FTP" else it.label },
+                    label = { if (it == SyncBackendType.FTP) "FTP" else it.localizedLabel() },
                     onSelect = { t -> viewModel.update { it.copy(type = t) } },
                 )
                 if (config.type == SyncBackendType.GOOGLE_DRIVE) {

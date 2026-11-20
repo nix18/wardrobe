@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -29,7 +31,7 @@ internal fun PartCropEditor(source: PartImageSource, box: NormalizedRect, onChan
         val height = (maxWidth / source.aspect.coerceAtLeast(0.1f)).coerceAtMost(280.dp)
         val width = height * source.aspect.coerceAtLeast(0.1f)
         Box(Modifier.size(width, height)) {
-            LocalImage(source.path, "衣物来源照片", Modifier.fillMaxSize(), ContentScale.FillBounds)
+            LocalImage(source.path, stringResource(R.string.part_source_photo), Modifier.fillMaxSize(), ContentScale.FillBounds)
             Canvas(Modifier.fillMaxSize().pointerInput(source.id) {
                 var selectedCorner = -1
                 var working = current
@@ -59,9 +61,9 @@ internal fun PartCropEditor(source: PartImageSource, box: NormalizedRect, onChan
             }
         }
     }
-    TextButton(onClick = { precise = !precise }) { Text(if (precise) "收起精确调整" else "精确调整范围") }
+    TextButton(onClick = { precise = !precise }) { Text(if (precise) stringResource(R.string.crop_hide_precise) else stringResource(R.string.crop_show_precise)) }
     if (precise) {
-        listOf("左边界" to box.left, "上边界" to box.top, "右边界" to box.right, "下边界" to box.bottom).forEachIndexed { i, (label, value) ->
+        listOf(stringResource(R.string.crop_left) to box.left, stringResource(R.string.crop_top) to box.top, stringResource(R.string.crop_right) to box.right, stringResource(R.string.crop_bottom) to box.bottom).forEachIndexed { i, (label, value) ->
             Column {
                 Text("$label ${(value * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
                 Slider(value, { v -> change(when (i) {

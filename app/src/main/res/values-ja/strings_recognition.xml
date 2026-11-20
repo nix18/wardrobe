@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recog_section_auto">オートメーション</string>
+    <string name="recog_auto_analyze">新しい衣服を自動的に認識して下さい</string>
+    <string name="recog_auto_analyze_desc">AIを使用して、写真を選択するとすぐにタグを埋めます。 バルクインポートはバックグラウンドで認識されます。</string>
+    <string name="recog_check_dup">衣服を追加するときに重複をチェックする</string>
+    <string name="recog_check_dup_desc">認識後、ローカルベクターインデックスで同様の衣服を調べます。必要に応じてAIを使用して比較します。</string>
+
+    <string name="recog_section_routing">タスクの割り当て</string>
+    <string name="recog_routing_desc">異なるタスクのためのさまざまなサービスを選択します。例えば、タグ付けと検索のための安価なテキストモデルのビジョンモデルを使用します。 AI バーチャル試着とモデル作成は、Douao SeedreamやQwen Imageなどの画像生成プロバイダが必要です。</string>
+    <string name="recog_use_first_image">最初の画像生成サービスを利用する</string>
+    <string name="recog_needs_image_provider">(画像生成)</string>
+    <string name="recog_use_default">デフォルトサービスを使用する</string>
+    <string name="recog_needs_vision">(画像入力が必要です)</string>
+
+    <string name="recog_section_dedupe">写真で重複を見つける</string>
+    <string name="recog_dedupe_desc">アプリは、フォトタグをタグ付けし、ベクターインデックスから候補を取得し、AI に尋ねて、トップマッチの対面を比較します。 より低いしきい値は、より多くの候補を取得します。 より多くの比較は、精度を向上させることができますが、より多くのコスト。</string>
+    <string name="recog_min_similarity">類似性しきい値の候補者</string>
+    <string name="recog_top_k">ベクトル検索候補数</string>
+    <string name="recog_max_pairs">最大 AI の比較</string>
+    <string name="recog_image_weight">イメージの指紋の重量</string>
+    <string name="recog_stop_confidence">高い自信で早く停止する</string>
+    <string name="recog_verify_single">AIで1つの候補でも確認</string>
+    <string name="recog_verify_single_desc">オフ時には、複数の候補がある場合にのみ対等比較が実行されます。</string>
+
+    <string name="recog_section_vector">ローカルベクトルインデックス</string>
+    <string name="recog_vector_desc">ガーメントタグは、タグ検索と重複チェックのために、デバイス上のベクトルとして保存されます。 デフォルトのオフラインハッシュベクターは無料で、中国の同義語と色の家族をサポートしています。 リモート埋め込みは、セマンティック検索を向上させることができます。</string>
+    <string name="recog_pick_provider">オプションを選択します。</string>
+    <string name="recog_embedding_provider">エンベディングプロバイダ</string>
+    <string name="recog_embedding_provider_hint">本サービスのアドレスとキーをOpenAI互換/embeddingsエンドポイントで再利用します。</string>
+    <string name="recog_embedding_model">埋め込むモデル</string>
+    <string name="recog_embedding_dimension">ベクトル次元</string>
+    <string name="recog_probe">自動的に検出して下さい</string>
+    <string name="recog_send_dimensions">寸法パラメータを送信</string>
+    <string name="recog_apply_hint">変更は終了です。新しい埋め込み設定でインデックスを再構築します。</string>
+    <string name="recog_apply">インデックスの適用と再構築</string>
+    <string name="recog_index_stats">現在の索引: %1$s (%2$d次元)、%3$d項目</string>
+    <string name="recog_reindexing">索引の索引 %1$d/%2$d</string>
+    <string name="recog_reindex_failed">インデックスを再構築できませんでした</string>
+    <string name="recog_rebuild">リビルドインデックス</string>
+</resources>

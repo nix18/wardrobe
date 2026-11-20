@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wardrobe_add">Adicionar</string>
+    <string name="wardrobe_add_title">Adicionar peça</string>
+    <string name="wardrobe_import_busy">Uma importação já está em execução. Espere que ela termine.</string>
+    <string name="card_favorite">Adicionar aos favoritos</string>
+    <string name="card_unfavorite">Remover dos favoritos</string>
+    <string name="wardrobe_filter_title">Filtro e ordenação</string>
+    <string name="wardrobe_filter_count">Vestuário: %1$d</string>
+    <string name="wardrobe_filter_location_title">Local de armazenamento</string>
+    <string name="wardrobe_filter_sort_title">Ordenar</string>
+    <string name="wardrobe_favorites_empty_title">Sem favoritos ainda</string>
+    <string name="wardrobe_favorites_empty_message">Toque no coração em um cartão de vestuário para adicioná-lo aos favoritos.</string>
+    <string name="wardrobe_add_camera">Tira uma foto.</string>
+    <string name="wardrobe_add_camera_desc">Fotografe uma roupa com sua câmera</string>
+    <string name="wardrobe_add_gallery">Adicionar a partir de fotos</string>
+    <string name="wardrobe_add_gallery_desc">Selecione uma ou mais fotos do mesmo vestuário</string>
+    <string name="wardrobe_batch_import">Importação em massa</string>
+    <string name="wardrobe_batch_import_desc">Crie uma roupa por foto e marque-os no fundo</string>
+    <string name="wardrobe_count">Itens: %1$d</string>
+    <string name="wardrobe_all">Tudo</string>
+    <string name="wardrobe_all_locations">Todas as localizações</string>
+    <string name="wardrobe_favorites_only">Apenas os favoritos</string>
+    <string name="wardrobe_filter_location">Filtrar por localização</string>
+    <string name="wardrobe_sort">Ordenar</string>
+    <string name="wardrobe_importing">Importando %1$d / %2$d</string>
+    <string name="wardrobe_pending_analysis">IA está reconhecendo roupas no fundo (%1$d)...</string>
+    <string name="wardrobe_failed_analysis">O reconhecimento falhou para as peças %1$d</string>
+    <string name="wardrobe_empty_title">Seu guarda-roupa está vazio</string>
+    <string name="wardrobe_empty_message">Tire ou importe uma foto e IA marcará categorias, cores e estilos.</string>
+    <string name="wardrobe_empty_message_no_ai">Tire ou importe uma foto de vestuário. Configure um serviço IA para identificar categorias, cores, estilos e muito mais.</string>
+    <string name="wardrobe_setup_ai">Configurar serviços IA</string>
+    <string name="wardrobe_filtered_empty_title">Nenhuma peça correspondente</string>
+    <string name="wardrobe_filtered_empty_message">Tente outra categoria ou remova um filtro.</string>
+</resources>

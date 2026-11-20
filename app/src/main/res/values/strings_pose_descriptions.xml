@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">standing naturally facing the camera, arms relaxed at the sides, feet shoulder-width apart</string>
+    <string name="pose_hand_hip_description">the hand on the left side of the image (the model\'s right hand) rests on the hip with the elbow pointing out; the arm on the right side of the image hangs relaxed; weight on the leg on the left side of the image</string>
+    <string name="pose_hands_hips_description">both hands on the hips with elbows out, feet apart, confident stance</string>
+    <string name="pose_pockets_description">both hands in the trouser pockets, shoulders relaxed, casual stance</string>
+    <string name="pose_one_pocket_description">the hand on the left side of the image (the model\'s right hand) is in the pocket; the arm on the right side of the image hangs relaxed; the knee on the right side of the image is slightly bent, with the weight on the leg on the left side of the image</string>
+    <string name="pose_walk_description">walking towards the camera mid-stride: the leg on the left side of the image (the model\'s right leg) is forward, the leg on the right side of the image is behind with the knee slightly bent, arms swinging opposite to the legs</string>
+    <string name="pose_arms_crossed_description">arms crossed over the chest, feet shoulder-width apart</string>
+    <string name="pose_wave_description">the hand on the left side of the image (the model\'s right hand) is raised above the head, waving at the camera; the arm on the right side of the image hangs relaxed</string>
+    <string name="pose_cross_legs_description">standing with the legs crossed at the ankles; the hand on the left side of the image (the model\'s right hand) rests on the hip; the arm on the right side of the image hangs relaxed</string>
+    <string name="pose_hand_head_description">the hand on the right side of the image (the model\'s left hand) is raised to touch the side of the head as if fixing the hair; the arm on the left side of the image hangs relaxed</string>
+    <string name="pose_sit_description">sitting on a stool facing the camera, thighs pointing towards the camera, lower legs hanging naturally, hands resting on the thighs</string>
+</resources>

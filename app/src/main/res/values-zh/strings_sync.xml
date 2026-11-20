@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_section_cloud">云同步</string>
+    <string name="sync_intro">同步衣物、照片、分类、模特与试穿结果，以及 AI 服务配置、提示词和应用设置。多台设备按“最后修改优先”合并，删除也会同步。API Key 只保存在本机，不会上传，新设备上需要重新填写。</string>
+    <string name="sync_google_intro">数据保存在你的谷歌云盘中本应用专属的隐藏文件夹里，应用只能访问这个文件夹，不会读取你的其他文件。需要设备有 Google Play 服务并能访问 Google。</string>
+    <string name="sync_google_no_play_services">此设备没有可用的 Google Play 服务，无法登录 Google 账号。可以改用 WebDAV（如坚果云）或 FTP。</string>
+    <string name="sync_google_sign_in">登录 Google 账号</string>
+    <string name="sync_google_signed_in">已登录</string>
+    <string name="sync_google_sign_out">退出登录</string>
+    <string name="sync_webdav_url">WebDAV 地址</string>
+    <string name="sync_webdav_hint">坚果云请使用“第三方应用密码”；Nextcloud 形如 https://域名/remote.php/dav/files/用户名/</string>
+    <string name="sync_ftp_host">FTP 服务器</string>
+    <string name="sync_ftp_hint">主机名或 IP，例如 NAS 的局域网地址</string>
+    <string name="sync_port">端口</string>
+    <string name="sync_username">用户名</string>
+    <string name="sync_password">密码</string>
+    <string name="sync_remote_dir">远端目录</string>
+    <string name="sync_auto">自动同步</string>
+    <string name="sync_auto_desc">数据有改动时自动在后台同步，打开应用时获取其他设备的更改；另外在连接 Wi-Fi 时每 6 小时同步一次</string>
+    <string name="sync_test">测试连接</string>
+    <string name="sync_now">立即同步</string>
+    <string name="sync_last">上次同步：%1$s %2$s</string>
+    <string name="sync_section_backup">本地备份</string>
+    <string name="sync_backup_intro">导出为 zip 文件（含照片），可保存到任意位置。恢复时与本机数据合并，不会覆盖更新的数据。</string>
+    <string name="sync_export">导出备份</string>
+    <string name="sync_import">从备份恢复</string>
+    <string name="sync_export_desc">保存为 zip 文件</string>
+    <string name="sync_import_desc">选择之前导出的 zip</string>
+</resources>

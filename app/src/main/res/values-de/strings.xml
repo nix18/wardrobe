@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wardrobe</string>
+
+    <!-- 通用 -->
+    <string name="action_back">Zurück</string>
+    <!-- AI 生成图片的显式标识：须同时含“AI”与“生成”字样 -->
+    <string name="ai_generated_mark">KI-generiert</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_add">Hinzufügen</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_discard">Rückwurf</string>
+    <string name="action_rename">Umbenennen</string>
+    <string name="action_move_up">Steigen Sie nach oben</string>
+    <string name="action_move_down">Bewegen Sie sich nach unten</string>
+    <string name="action_more">Mehr</string>
+    <string name="action_clear">klar</string>
+    <string name="action_done">Geschehen</string>
+    <string name="action_reset">Wiederherstellung von Standardwerten</string>
+    <string name="action_take_photo">Machen Sie ein Foto</string>
+    <string name="action_pick_photos">Wählen Sie aus Fotos</string>
+    <string name="none">Keine</string>
+    <string name="unknown">Unbekannt</string>
+    <string name="saved">Gerettet</string>
+    <string name="deleted">Gelöscht</string>
+    <string name="optional_hint">Fakultativ</string>
+    <string name="error_prefix">Etwas ging schief: %1$s</string>
+    <string name="camera_unavailable">Keine Kamera-App verfügbar</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_wardrobe">Wardrobe</string>
+    <string name="nav_search">Suchen</string>
+    <string name="nav_try_on">Anprobieren</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="nav_me">Profil</string>
+    <string name="nav_add">Kleidungsstück hinzufügen</string>
+    <string name="nav_menu">Menü</string>
+    <string name="drawer_settings">Einstellungen</string>
+    <string name="drawer_about">Über Wardrobe</string>
+    <string name="drawer_sync">Cloud-Synchronisierung</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_section_cloud">雲同步</string>
+    <string name="sync_intro">同步衣物、照片、分類、模特與試穿結果，以及 AI 服務配置、提示詞和應用設定。多臺裝置按“最後修改優先”合併，刪除也會同步。API Key 只儲存在本機，不會上傳，新裝置上需要重新填寫。</string>
+    <string name="sync_google_intro">資料儲存在你的谷歌雲盤中本應用專屬的隱藏資料夾裡，應用只能訪問這個資料夾，不會讀取你的其他檔案。需要裝置有 Google Play 服務並能訪問 Google。</string>
+    <string name="sync_google_no_play_services">此裝置沒有可用的 Google Play 服務，無法登入 Google 賬號。可以改用 WebDAV（如堅果雲）或 FTP。</string>
+    <string name="sync_google_sign_in">登入 Google 賬號</string>
+    <string name="sync_google_signed_in">已登入</string>
+    <string name="sync_google_sign_out">退出登入</string>
+    <string name="sync_webdav_url">WebDAV 地址</string>
+    <string name="sync_webdav_hint">堅果雲請使用“第三方應用密碼”；Nextcloud 形如 https://域名/remote.php/dav/files/使用者名稱/</string>
+    <string name="sync_ftp_host">FTP 伺服器</string>
+    <string name="sync_ftp_hint">主機名或 IP，例如 NAS 的區域網地址</string>
+    <string name="sync_port">埠</string>
+    <string name="sync_username">使用者名稱</string>
+    <string name="sync_password">密碼</string>
+    <string name="sync_remote_dir">遠端目錄</string>
+    <string name="sync_auto">自動同步</string>
+    <string name="sync_auto_desc">資料有改動時自動在後臺同步，開啟應用時獲取其他裝置的更改；另外在連線 Wi-Fi 時每 6 小時同步一次</string>
+    <string name="sync_test">測試連線</string>
+    <string name="sync_now">立即同步</string>
+    <string name="sync_last">上次同步：%1$s %2$s</string>
+    <string name="sync_section_backup">本地備份</string>
+    <string name="sync_backup_intro">匯出為 zip 檔案（含照片），可儲存到任意位置。恢復時與本機資料合併，不會覆蓋更新的資料。</string>
+    <string name="sync_export">匯出備份</string>
+    <string name="sync_import">從備份恢復</string>
+    <string name="sync_export_desc">儲存為 zip 檔案</string>
+    <string name="sync_import_desc">選擇之前匯出的 zip</string>
+</resources>

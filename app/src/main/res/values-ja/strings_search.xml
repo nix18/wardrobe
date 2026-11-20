@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_tab_tags">タグ別</string>
+    <string name="search_quick_tags">共通タグ</string>
+    <string name="search_tab_image">写真で重複を見つける</string>
+    <string name="search_hint">キーワードを入力するか、下記のタグを選択</string>
+    <string name="search_hint_ai">例:「夏の日に白いトップ」を押して、AIの解釈を入力します。</string>
+    <string name="search_ai_understand">AIの解釈検索</string>
+    <string name="search_result_count">結果: %1$d</string>
+    <string name="search_matched">一致: %1$s</string>
+    <string name="search_empty_title">該当する衣類がありません</string>
+    <string name="search_empty_message">フィルタや単語の異なる数を試してみてください。</string>
+
+    <string name="dedupe_need_ai_title">重複チェックはAIサービスが必要です</string>
+    <string name="dedupe_need_ai_message">画像を受け入れるモデルを設定し、すでに持っているかどうかを確認するために衣服を撮影します。</string>
+    <string name="dedupe_intro_title">私はすでにこれを持っていますか?</string>
+    <string name="dedupe_intro_message">AIタグをつけたり、ローカルベクターインデックスが似ているアイテムを見つけたり、AIは各候補で写真を比較します。</string>
+    <string name="dedupe_result_duplicate">既にこの衣服(%1$dの強いマッチ)を持っているかもしれません</string>
+    <string name="dedupe_result_unique">重複が見つかりません。この衣服を追加できます。</string>
+    <string name="dedupe_add_as_new">新しい衣服として加えて下さい</string>
+    <string name="dedupe_check_another">別の写真を選択</string>
+    <string name="dedupe_tag_similarity">%1$d%%の札の類似性</string>
+    <string name="dedupe_image_similarity">%1$d%%のイメージの類似性</string>
+    <string name="dedupe_compare_failed">比較失敗: %1$s</string>
+    <string name="dedupe_not_compared">AI の比較はスキップしました(に達しました)</string>
+    <string name="dedupe_same">同じ衣服 · %1$d%% の信任</string>
+    <string name="dedupe_different">別の衣服 · %1$d%% の信任</string>
+    <string name="dedupe_differences">違い: %1$s</string>
+</resources>

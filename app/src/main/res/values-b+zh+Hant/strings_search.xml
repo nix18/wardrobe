@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_tab_tags">按標籤</string>
+    <string name="search_quick_tags">常用標籤</string>
+    <string name="search_tab_image">以圖查重</string>
+    <string name="search_hint">輸入關鍵詞，或點選下方標籤</string>
+    <string name="search_hint_ai">如“適合夏天約會的白色上衣”，回車用 AI 理解</string>
+    <string name="search_ai_understand">AI 理解搜尋語句</string>
+    <string name="search_result_count">找到 %1$d 件</string>
+    <string name="search_matched">命中：%1$s</string>
+    <string name="search_empty_title">沒有找到匹配的衣物</string>
+    <string name="search_empty_message">減少幾個條件，或換個說法試試</string>
+
+    <string name="dedupe_need_ai_title">以圖查重需要 AI 服務</string>
+    <string name="dedupe_need_ai_message">配置一個支援圖片輸入的模型後，即可拍照檢查衣物是否已經在衣櫃裡。</string>
+    <string name="dedupe_intro_title">這件衣服我是不是已經有了？</string>
+    <string name="dedupe_intro_message">拍照或選擇一張照片：先由 AI 識別標籤，再在本地向量庫中匹配相似衣物，最後把候選逐一與照片交給 AI 成對比對。</string>
+    <string name="dedupe_result_duplicate">衣櫃中可能已有這件衣物（%1$d 件高度一致）</string>
+    <string name="dedupe_result_unique">沒有發現同一件衣物，可以放心新增</string>
+    <string name="dedupe_add_as_new">新增為新衣物</string>
+    <string name="dedupe_check_another">換一張</string>
+    <string name="dedupe_tag_similarity">標籤相似 %1$d%%</string>
+    <string name="dedupe_image_similarity">影象相似 %1$d%%</string>
+    <string name="dedupe_compare_failed">比對失敗：%1$s</string>
+    <string name="dedupe_not_compared">未進行 AI 比對（超出比對次數上限）</string>
+    <string name="dedupe_same">同一件 · 置信度 %1$d%%</string>
+    <string name="dedupe_different">不是同一件 · 置信度 %1$d%%</string>
+    <string name="dedupe_differences">差異：%1$s</string>
+</resources>

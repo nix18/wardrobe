@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wardrobe_add">新增</string>
+    <string name="wardrobe_add_title">新增衣物</string>
+    <string name="wardrobe_import_busy">正在匯入，請等當前匯入完成</string>
+    <string name="card_favorite">收藏</string>
+    <string name="card_unfavorite">取消收藏</string>
+    <string name="wardrobe_filter_title">篩選與排序</string>
+    <string name="wardrobe_filter_count">共 %1$d 件衣物</string>
+    <string name="wardrobe_filter_location_title">存放位置</string>
+    <string name="wardrobe_filter_sort_title">排序</string>
+    <string name="wardrobe_favorites_empty_title">還沒有收藏</string>
+    <string name="wardrobe_favorites_empty_message">點衣物卡片右下角的心形即可收藏</string>
+    <string name="wardrobe_add_camera">拍照新增</string>
+    <string name="wardrobe_add_camera_desc">使用相機拍一張衣物照片</string>
+    <string name="wardrobe_add_gallery">從相簿新增</string>
+    <string name="wardrobe_add_gallery_desc">選擇同一件衣物的一張或多張照片</string>
+    <string name="wardrobe_batch_import">批次匯入</string>
+    <string name="wardrobe_batch_import_desc">每張照片建立一件衣物，AI 在後臺依次識別</string>
+    <string name="wardrobe_count">共 %1$d 件</string>
+    <string name="wardrobe_all">全部</string>
+    <string name="wardrobe_all_locations">全部位置</string>
+    <string name="wardrobe_favorites_only">只看收藏</string>
+    <string name="wardrobe_filter_location">按位置篩選</string>
+    <string name="wardrobe_sort">排序</string>
+    <string name="wardrobe_importing">正在匯入 %1$d / %2$d</string>
+    <string name="wardrobe_pending_analysis">AI 正在後臺識別 %1$d 件衣物…</string>
+    <string name="wardrobe_failed_analysis">%1$d 件衣物識別失敗</string>
+    <string name="wardrobe_empty_title">衣櫃還是空的</string>
+    <string name="wardrobe_empty_message">拍照或從相簿匯入衣物，AI 會自動識別類別、顏色、風格等標籤</string>
+    <string name="wardrobe_empty_message_no_ai">拍照或從相簿匯入衣物。配置 AI 服務後，可以自動識別類別、顏色、風格等標籤</string>
+    <string name="wardrobe_setup_ai">配置 AI 服務</string>
+    <string name="wardrobe_filtered_empty_title">沒有符合條件的衣物</string>
+    <string name="wardrobe_filtered_empty_message">試試切換類別或取消篩選</string>
+</resources>

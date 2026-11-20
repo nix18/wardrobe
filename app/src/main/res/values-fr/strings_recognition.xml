@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recog_section_auto">Automatisation</string>
+    <string name="recog_auto_analyze">Reconnaître automatiquement les nouveaux vêtements</string>
+    <string name="recog_auto_analyze_desc">Utilisez IA pour remplir les étiquettes dès que vous choisissez une photo. Les importations en vrac sont reconnues en arrière-plan.</string>
+    <string name="recog_check_dup">Vérifiez les duplicatas lors de l\'ajout de vêtements</string>
+    <string name="recog_check_dup_desc">Après reconnaissance, recherchez des vêtements similaires dans l\'index vectoriel local. Utilisez IA pour comparer si nécessaire.</string>
+
+    <string name="recog_section_routing">Attributions de tâches</string>
+    <string name="recog_routing_desc">Choisissez différents services pour différentes tâches. Par exemple, utilisez un modèle de vision pour le marquage et un modèle de texte moins cher pour la recherche. IA essayage virtuel et la création de modèles ont besoin d\'un fournisseur de génération d\'images, comme Doubao Seedream ou Qwen Image.</string>
+    <string name="recog_use_first_image">Utiliser le service de première génération d\'images</string>
+    <string name="recog_needs_image_provider">(génération d\'images)</string>
+    <string name="recog_use_default">Utiliser le service par défaut</string>
+    <string name="recog_needs_vision">(nécessite une entrée d\'image)</string>
+
+    <string name="recog_section_dedupe">Trouver des duplicatas par photo</string>
+    <string name="recog_dedupe_desc">L\'application marque la photo, récupère les candidats à partir de l\'index vectoriel, et demande à IA de comparer les matches supérieurs par paire. Un seuil inférieur récupère plus de candidats. Plus de comparaisons peuvent améliorer la précision mais coûtent plus.</string>
+    <string name="recog_min_similarity">Seuil de similarité du candidat</string>
+    <string name="recog_top_k">Nombre de candidats à la recherche vectorielle</string>
+    <string name="recog_max_pairs">Comparaisons maximales de IA</string>
+    <string name="recog_image_weight">Poids des empreintes digitales</string>
+    <string name="recog_stop_confidence">Arrêter tôt à haute confiance</string>
+    <string name="recog_verify_single">Confirmer même un seul candidat avec l’IA</string>
+    <string name="recog_verify_single_desc">Une fois éteint, la comparaison par paire ne s\'effectue que s\'il y a plusieurs candidats.</string>
+
+    <string name="recog_section_vector">Indice vectoriel local</string>
+    <string name="recog_vector_desc">Les étiquettes de vêtements sont stockées comme vecteurs sur votre appareil pour la recherche des étiquettes et les vérifications dupliquées. Les vecteurs de hachage hors ligne par défaut sont gratuits et prennent en charge les synonymes chinois et les familles de couleurs.</string>
+    <string name="recog_pick_provider">Sélectionnez une option</string>
+    <string name="recog_embedding_provider">Fournisseur d\'intégration</string>
+    <string name="recog_embedding_provider_hint">Réutiliser cette adresse et cette clé avec le paramètre OpenAI-compatible /embeddings.</string>
+    <string name="recog_embedding_model">Modèle d\'intégration</string>
+    <string name="recog_embedding_dimension">Dimensions du vecteur</string>
+    <string name="recog_probe">Détecter automatiquement</string>
+    <string name="recog_send_dimensions">Envoyer le paramètre dimensions</string>
+    <string name="recog_apply_hint">Les modifications sont en cours. L\'application de celles-ci reconstruise l\'index avec les nouveaux paramètres d\'intégration.</string>
+    <string name="recog_apply">Appliquer et reconstruire l\'index</string>
+    <string name="recog_index_stats">Indice actuel: %1$s (dimensions %2$d), entrées %3$d</string>
+    <string name="recog_reindexing">Indice de reconstruction %1$d / %2$d</string>
+    <string name="recog_reindex_failed">Impossible de reconstruire l\'index</string>
+    <string name="recog_rebuild">Reconstruire l\'indice</string>
+</resources>

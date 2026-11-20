@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">de pie naturalmente frente a la cámara, brazos relajados a los lados, pies de ancho de hombro</string>
+    <string name="pose_hand_hip_description">la mano en el lado izquierdo de la imagen (la mano derecha del modelo) descansa en la cadera con el codo apuntando hacia fuera; el brazo en el lado derecho de la imagen cuelga relajado; el peso en la pierna en el lado izquierdo de la imagen</string>
+    <string name="pose_hands_hips_description">ambas manos en las caderas con codos hacia fuera, pies separados, postura confiada</string>
+    <string name="pose_pockets_description">las dos manos en los bolsillos del pantalones, los hombros relajados, postura casual</string>
+    <string name="pose_one_pocket_description">la mano en el lado izquierdo de la imagen (la mano derecha del modelo) está en el bolsillo; el brazo en el lado derecho de la imagen cuelga relajado; la rodilla en el lado derecho de la imagen está ligeramente doblada, con el peso en la pierna en el lado izquierdo de la imagen</string>
+    <string name="pose_walk_description">caminando hacia la cámara de media estrofa: la pierna en el lado izquierdo de la imagen (la pierna derecha del modelo) es hacia adelante, la pierna en el lado derecho de la imagen está detrás con la rodilla ligeramente doblada, brazos girando frente a las piernas</string>
+    <string name="pose_arms_crossed_description">brazos cruzados sobre el pecho, pies de ancho de hombro</string>
+    <string name="pose_wave_description">la mano en el lado izquierdo de la imagen (la mano derecha del modelo) se levanta sobre la cabeza, ondeando en la cámara; el brazo en el lado derecho de la imagen cuelga relajado</string>
+    <string name="pose_cross_legs_description">de pie con las piernas cruzadas en los tobillos; la mano en el lado izquierdo de la imagen (la mano derecha del modelo) descansa en la cadera; el brazo en el lado derecho de la imagen cuelga relajado</string>
+    <string name="pose_hand_head_description">la mano en el lado derecho de la imagen (la mano izquierda del modelo) se levanta para tocar el lado de la cabeza como si se fija el cabello; el brazo en el lado izquierdo de la imagen cuelga relajado</string>
+    <string name="pose_sit_description">sentado en una taburete frente a la cámara, muslos apuntando hacia la cámara, patas inferiores colgando naturalmente, manos descansando en los muslos</string>
+</resources>

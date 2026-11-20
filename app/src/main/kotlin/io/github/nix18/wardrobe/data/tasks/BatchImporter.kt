@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.data.tasks
 
+import io.github.nix18.wardrobe.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import android.net.Uri
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.image.StoredImage
@@ -26,6 +29,7 @@ data class ImportProgress(val done: Int, val total: Int)
  */
 @Singleton
 class BatchImporter @Inject constructor(
+    @ApplicationContext private val context: Context,
     @param:ApplicationScope private val scope: CoroutineScope,
     private val garments: GarmentRepository,
     private val imageStore: ImageStore,
@@ -58,9 +62,9 @@ class BatchImporter @Inject constructor(
                 garments.createFromImages(stored, pendingAnalysis = autoAnalyze)
                 if (autoAnalyze) scheduler.enqueuePendingAnalysis()
                 _result.value = buildString {
-                    append("已导入 ${stored.size} 件")
-                    if (failures.isNotEmpty()) append("，${failures.size} 张图片读取失败：${failures.distinct().joinToString("；")}")
-                    if (autoAnalyze) append("，正在后台识别")
+                    append(context.getString(R.string.import_result_count, stored.size))
+                    if (failures.isNotEmpty()) append(context.getString(R.string.import_result_errors, failures.size, failures.distinct().joinToString("; ")))
+                    if (autoAnalyze) append(context.getString(R.string.import_recognition_started))
                 }
             } finally {
                 _progress.value = null

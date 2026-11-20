@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wardrobe_add">追加</string>
+    <string name="wardrobe_add_title">衣類を追加</string>
+    <string name="wardrobe_import_busy">インポートは既に実行中です。 完了するまで待ちます。</string>
+    <string name="card_favorite">お気に入りに追加</string>
+    <string name="card_unfavorite">お気に入りから削除する</string>
+    <string name="wardrobe_filter_title">フィルターとソート</string>
+    <string name="wardrobe_filter_count">衣服: %1$d</string>
+    <string name="wardrobe_filter_location_title">収納場所</string>
+    <string name="wardrobe_filter_sort_title">おすすめ商品</string>
+    <string name="wardrobe_favorites_empty_title">お気に入りはまだありません</string>
+    <string name="wardrobe_favorites_empty_message">衣服カードの心臓をタップして、それをお気に入りに追加します。</string>
+    <string name="wardrobe_add_camera">写真を撮る</string>
+    <string name="wardrobe_add_camera_desc">あなたのカメラで衣服を撮影</string>
+    <string name="wardrobe_add_gallery">写真から追加</string>
+    <string name="wardrobe_add_gallery_desc">同じ衣服の1つ以上の写真を選択</string>
+    <string name="wardrobe_batch_import">バルク輸入</string>
+    <string name="wardrobe_batch_import_desc">写真1枚の衣服を作成し、背景にタグを付けます</string>
+    <string name="wardrobe_count">項目: %1$d</string>
+    <string name="wardrobe_all">全て すべて</string>
+    <string name="wardrobe_all_locations">すべての場所</string>
+    <string name="wardrobe_favorites_only">お気に入り</string>
+    <string name="wardrobe_filter_location">位置によってフィルター</string>
+    <string name="wardrobe_sort">おすすめ商品</string>
+    <string name="wardrobe_importing">%1$d/%2$dの輸入</string>
+    <string name="wardrobe_pending_analysis">AIはバックグラウンドで衣服を認識しています(%1$d)...</string>
+    <string name="wardrobe_failed_analysis">%1$dの衣服のために失敗した認識</string>
+    <string name="wardrobe_empty_title">クローゼットに服がありません</string>
+    <string name="wardrobe_empty_message">撮影やAIのインポートは、カテゴリ、色、スタイルをタグ付けします。</string>
+    <string name="wardrobe_empty_message_no_ai">衣服の写真を撮るか、または輸入して下さい。カテゴリ、色、様式を識別するためにAIサービスをセットアップして下さい。</string>
+    <string name="wardrobe_setup_ai">AIサービスの設定</string>
+    <string name="wardrobe_filtered_empty_title">該当する衣類がありません</string>
+    <string name="wardrobe_filtered_empty_message">別のカテゴリを試したり、フィルターを削除したりしてください。</string>
+</resources>

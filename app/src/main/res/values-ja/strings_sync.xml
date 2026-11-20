@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_section_cloud">クラウド同期</string>
+    <string name="sync_intro">衣服、写真、カテゴリ、モデル、およびバーチャル試着結果、ならびにAIサービス設定、プロンプト、およびアプリの設定を同期します。 最新の変更が勝ち、削除が同期されます。 APIキーは、デバイスにとどまります。 新しいデバイスで再びそれらを入力してください。</string>
+    <string name="sync_google_intro">データは、Googleドライブの隠しアプリ固有のフォルダに移動します。 Wardrobeは、そのフォルダだけにアクセスすることができます。 お使いのデバイスは、Google Playサービスを必要とし、Googleにアクセスできます。</string>
+    <string name="sync_google_no_play_services">Google Playサービスは、このデバイスで利用できないので、Googleにサインインすることはできません。 代わりにWebDAV(Nutstoreなど)またはFTPを使用してください。</string>
+    <string name="sync_google_sign_in">Google にサインインする</string>
+    <string name="sync_google_signed_in">サインイン</string>
+    <string name="sync_google_sign_out">サインアウト</string>
+    <string name="sync_webdav_url">WebDAVアドレス</string>
+    <string name="sync_webdav_hint">Nutstore では、サードパーティのアプリパスワードを使用します。Nextcloud では、https://host/remote.php/dav/files/username/ を使用します。</string>
+    <string name="sync_ftp_host">FTPサーバー</string>
+    <string name="sync_ftp_hint">NASのローカルアドレスなどのホスト名やIP</string>
+    <string name="sync_port">ポートレート</string>
+    <string name="sync_username">ユーザ名</string>
+    <string name="sync_password">パスワード</string>
+    <string name="sync_remote_dir">リモートフォルダ</string>
+    <string name="sync_auto">自動同期</string>
+    <string name="sync_auto_desc">バックグラウンドの変更を同期し、起動に関する更新を確認します。 このアプリは、Wi-Fiの6時間ごとに同期します。</string>
+    <string name="sync_test">試験接続</string>
+    <string name="sync_now">今すぐ同期</string>
+    <string name="sync_last">最後の同期: %1$s %2$s</string>
+    <string name="sync_section_backup">ローカルバックアップ</string>
+    <string name="sync_backup_intro">ZIPを写真をエクスポートし、どこにでも保存します。 バックアップをローカルデータにマージし、新しい変更を維持します。</string>
+    <string name="sync_export">エクスポートバックアップ</string>
+    <string name="sync_import">バックアップから復元</string>
+    <string name="sync_export_desc">ZIPとして保存</string>
+    <string name="sync_import_desc">エクスポートされたZIPを選択してください</string>
+</resources>

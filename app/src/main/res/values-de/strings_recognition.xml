@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recog_section_auto">Automatisierung</string>
+    <string name="recog_auto_analyze">Neue Kleidungsstücke automatisch erkennen</string>
+    <string name="recog_auto_analyze_desc">Verwenden Sie KI, um Tags auszufüllen, sobald Sie ein Foto auswählen.Massenimporte werden im Hintergrund erkannt.</string>
+    <string name="recog_check_dup">Überprüfen Sie auf Duplikate beim Hinzufügen von Kleidungsstücken</string>
+    <string name="recog_check_dup_desc">Nach der Erkennung ähnliche Kleidungsstücke im lokalen Vektorindex nachschlagen und bei Bedarf mit KI vergleichen.</string>
+
+    <string name="recog_section_routing">Aufgabenzuweisungen</string>
+    <string name="recog_routing_desc">Wählen Sie verschiedene Dienste für unterschiedliche Aufgaben, z. B. ein Vision-Modell für das Taggen und ein billigeres Textmodell für die Suche. KI virtuelle Anprobe und die Modellerstellung benötigen einen Bilderzeugungsanbieter wie Doubao Seedream oder Qwen Image.</string>
+    <string name="recog_use_first_image">Verwenden Sie den ersten Bilderzeugungsdienst</string>
+    <string name="recog_needs_image_provider">(Bilderzeugung)</string>
+    <string name="recog_use_default">Verwenden Sie den Standarddienst</string>
+    <string name="recog_needs_vision">(erfordert Bildeingabe)</string>
+
+    <string name="recog_section_dedupe">Duplikate nach Foto finden</string>
+    <string name="recog_dedupe_desc">Die App markiert das Foto, ruft Kandidaten aus dem Vektorindex ab und bittet KI, die besten Übereinstimmungen paarweise zu vergleichen. Ein niedrigerer Schwellenwert ruft mehr Kandidaten ab. Mehr Vergleiche können die Genauigkeit verbessern, kosten aber mehr.</string>
+    <string name="recog_min_similarity">Schwellenwert für die Kandidatenähnlichkeit</string>
+    <string name="recog_top_k">Vector Search Candidate Count</string>
+    <string name="recog_max_pairs">Maximale KI Vergleiche</string>
+    <string name="recog_image_weight">Bild Fingerabdruckgewicht</string>
+    <string name="recog_stop_confidence">Stoppen Sie früh bei hohem Vertrauen</string>
+    <string name="recog_verify_single">Bestätigen Sie sogar einen einzelnen Kandidaten mit KI</string>
+    <string name="recog_verify_single_desc">Wenn Sie ausgeschaltet sind, läuft der paarweise Vergleich nur dann, wenn mehrere Kandidaten vorhanden sind.</string>
+
+    <string name="recog_section_vector">Lokaler Vektorindex</string>
+    <string name="recog_vector_desc">Die Standard-Offline-Hash-Vektoren sind kostenlos und unterstützen chinesische Synonyme und Farbfamilien. Remote-Einbettungen können die semantische Suche verbessern.</string>
+    <string name="recog_pick_provider">Wählen Sie eine Option</string>
+    <string name="recog_embedding_provider">Einbettungsanbieter</string>
+    <string name="recog_embedding_provider_hint">Verwenden Sie die Adresse und den Schlüssel dieses Dienstes mit dem OpenAI-kompatiblen / embeddings-Endpunkt wieder.</string>
+    <string name="recog_embedding_model">Einbettungsmodell</string>
+    <string name="recog_embedding_dimension">Vektorabmessungen</string>
+    <string name="recog_probe">Automatisch erkennen</string>
+    <string name="recog_send_dimensions">Senden Sie den Dimensionsparameter</string>
+    <string name="recog_apply_hint">Änderungen stehen noch aus. Wenn man sie anwendet, wird der Index mit den neuen Einbettungseinstellungen neu aufgebaut.</string>
+    <string name="recog_apply">Anwenden und Wiederaufbau Index</string>
+    <string name="recog_index_stats">Aktueller Index: %1$s (%2$d-Dimensionen), %3$d-Einträge</string>
+    <string name="recog_reindexing">Rebuilding Index %1$d / %2$d</string>
+    <string name="recog_reindex_failed">Konnte den Index nicht wieder aufbauen</string>
+    <string name="recog_rebuild">Rebuild Index</string>
+</resources>

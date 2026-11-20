@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand">Natural stance</string>
+    <string name="pose_hand_hip">One hand on hip</string>
+    <string name="pose_hands_hips">Hands on hips</string>
+    <string name="pose_pockets">Hands in pockets</string>
+    <string name="pose_one_pocket">One hand in pocket</string>
+    <string name="pose_walk">Walking</string>
+    <string name="pose_arms_crossed">Arms crossed</string>
+    <string name="pose_wave">Waving</string>
+    <string name="pose_cross_legs">Crossed legs</string>
+    <string name="pose_hand_head">Hand by head</string>
+    <string name="pose_sit">Seated</string>
+    <string name="background_preset_ivory">Warm ivory studio</string>
+    <string name="background_preset_stone">Soft gray wall</string>
+    <string name="background_preset_arch">Cream arch</string>
+    <string name="background_preset_window">Sunlit window</string>
+    <string name="model_preset_female_fresh">Fresh look · 160 cm</string>
+    <string name="model_preset_female_tall">Tall woman · 170 cm</string>
+    <string name="model_preset_female_curvy">Curvy woman · 162 cm</string>
+    <string name="model_preset_male_standard">Standard build · 175 cm</string>
+    <string name="model_preset_male_athletic">Athletic man · 182 cm</string>
+    <string name="model_preset_male_relaxed">Stocky man · 172 cm</string>
+    <string name="model_appearance_female_fresh">East Asian woman around 22, with straight shoulder-length black hair and delicate features.</string>
+    <string name="model_appearance_female_tall">East Asian woman around 26, with long black hair in a low ponytail and a polished look.</string>
+    <string name="model_appearance_female_curvy">East Asian woman around 28, with shoulder-length chestnut curls and a friendly face.</string>
+    <string name="model_appearance_male_standard">East Asian man around 25, with short black hair and clean-cut features.</string>
+    <string name="model_appearance_male_athletic">East Asian man around 28, with closely cropped black hair, broad shoulders, and an athletic build.</string>
+    <string name="model_appearance_male_relaxed">East Asian man around 30, with short black hair, thin-framed glasses, and an easygoing look.</string>
+</resources>

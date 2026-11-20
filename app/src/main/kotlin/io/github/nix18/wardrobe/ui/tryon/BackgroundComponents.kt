@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,8 +34,8 @@ import java.io.File
 internal fun BackgroundImage(template: BackgroundTemplate, modifier: Modifier = Modifier) {
     if (template.isPreset) {
         val bitmap = remember(template.id) { BackgroundRenderer.bitmap(template, 384, 512) }
-        Image(bitmap.asImageBitmap(), template.name, modifier, contentScale = ContentScale.Crop)
-    } else AsyncImage(File(LocalContext.current.filesDir, template.image), template.name, modifier, contentScale = ContentScale.Crop)
+        Image(bitmap.asImageBitmap(), template.localizedName(), modifier, contentScale = ContentScale.Crop)
+    } else AsyncImage(File(LocalContext.current.filesDir, template.image), template.localizedName(), modifier, contentScale = ContentScale.Crop)
 }
 
 @Composable
@@ -46,12 +47,12 @@ internal fun BackgroundSelectionRow(template: BackgroundTemplate?, selected: Boo
                 if (template != null) BackgroundImage(template, Modifier.fillMaxSize()) else AppIcon(R.drawable.ic_photo_library, null)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("试穿背景 · 可选", style = MaterialTheme.typography.titleSmall)
-                Text(template?.name ?: if (selected) "背景已删除或尚未同步，请重新选择" else "默认浅灰背景",
+                Text(stringResource(R.string.background_optional), style = MaterialTheme.typography.titleSmall)
+                Text(template?.localizedName() ?: if (selected) stringResource(R.string.background_missing) else stringResource(R.string.background_default),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (jobs > 0) Text("$jobs 个背景任务，可查看进度", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                if (jobs > 0) Text(stringResource(R.string.background_task_count, jobs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
-            AppIcon(R.drawable.ic_chevron_right, "选择背景")
+            AppIcon(R.drawable.ic_chevron_right, stringResource(R.string.background_choose))
         }
     }
 }
@@ -71,19 +72,19 @@ internal fun BackgroundPickerSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 680.dp), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { Text("选择试穿背景", style = MaterialTheme.typography.headlineSmall) }
-            item { Text("三个视角使用同一背景，相机固定，人物原地转身。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.background_choose_tryon), style = MaterialTheme.typography.headlineSmall) }
+            item { Text(stringResource(R.string.background_fixed_camera), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selectedId == null, onClick = { onSelect(null) }, label = { Text("默认浅灰") })
-                OutlinedButton(onClick = onImport) { AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp); Spacer(Modifier.width(6.dp)); Text("从照片添加") }
+                FilterChip(selectedId == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.background_default_short)) })
+                OutlinedButton(onClick = onImport) { AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.background_add_photo)) }
             } }
             items(jobs, key = { it.id }) { job ->
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(job.name, style = MaterialTheme.typography.titleSmall)
-                        Text(job.error ?: if (job.queued) "排队中…" else if (job.extract) "正在提取空背景，可离开此页面" else "正在保存背景…", style = MaterialTheme.typography.bodySmall)
-                        Row { if (job.error != null) TextButton(onClick = { onRetryJob(job.id) }) { Text("重试") }
-                            TextButton(onClick = { onCancelJob(job.id) }) { Text(if (job.error == null) "取消" else "关闭") } }
+                        Text(job.error ?: if (job.queued) stringResource(R.string.background_queued) else if (job.extract) stringResource(R.string.background_extracting) else stringResource(R.string.background_saving), style = MaterialTheme.typography.bodySmall)
+                        Row { if (job.error != null) TextButton(onClick = { onRetryJob(job.id) }) { Text(stringResource(R.string.action_retry)) }
+                            TextButton(onClick = { onCancelJob(job.id) }) { Text(if (job.error == null) stringResource(R.string.action_cancel) else stringResource(R.string.action_close)) } }
                     }
                 }
             }
@@ -96,8 +97,8 @@ internal fun BackgroundPickerSheet(
                                 .border(if (selected) 2.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                                 .clickable { onSelect(template.id) }.semantics { this.selected = selected })
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(template.name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                                IconButton(onClick = { previewId = template.id }) { AppIcon(R.drawable.ic_more_horiz, "预览或管理 ${template.name}", size = 20.dp) }
+                                Text(template.localizedName(), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                IconButton(onClick = { previewId = template.id }) { AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.background_manage, template.localizedName()), size = 20.dp) }
                             }
                         }
                     }
@@ -112,13 +113,13 @@ internal fun BackgroundPickerSheet(
 private fun BackgroundPreviewDialog(template: BackgroundTemplate, onSelect: () -> Unit, onRename: (String) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable(template.id) { mutableStateOf(template.name) }
     var deleting by remember { mutableStateOf(false) }
-    AppDialog(onDismissRequest = onDismiss, title = "背景预览", confirmText = if (name != template.name) "保存名称" else "使用背景",
-        onConfirm = { if (name != template.name) onRename(name) else onSelect() }, dismissText = "关闭", onDismiss = onDismiss) {
+    AppDialog(onDismissRequest = onDismiss, title = stringResource(R.string.background_preview), confirmText = if (name != template.name) stringResource(R.string.background_save_name) else stringResource(R.string.background_use),
+        onConfirm = { if (name != template.name) onRename(name) else onSelect() }, dismissText = stringResource(R.string.action_close), onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BackgroundImage(template, Modifier.fillMaxWidth().height(260.dp).clip(MaterialTheme.shapes.medium))
-            if (template.isPreset) Text(template.name) else {
-                AppTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text("名称") }, singleLine = true)
-                TextButton(onClick = { if (deleting) onDelete() else deleting = true }) { Text(if (deleting) "确认删除背景" else "删除背景") }
+            if (template.isPreset) Text(template.localizedName()) else {
+                AppTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text(stringResource(R.string.taxonomy_name)) }, singleLine = true)
+                TextButton(onClick = { if (deleting) onDelete() else deleting = true }) { Text(if (deleting) stringResource(R.string.background_confirm_delete) else stringResource(R.string.background_delete)) }
             }
         }
     }
@@ -128,17 +129,17 @@ private fun BackgroundPreviewDialog(template: BackgroundTemplate, onSelect: () -
 internal fun BackgroundImportDialog(uri: Uri, onCreate: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable(uri.toString()) { mutableStateOf("") }
     var extract by rememberSaveable(uri.toString()) { mutableStateOf(true) }
-    AppDialog(onDismissRequest = onDismiss, title = "从照片添加背景", confirmText = if (extract) "提取背景" else "保存背景", onConfirm = { onCreate(name, extract) },
-        dismissText = "取消", onDismiss = onDismiss) {
+    AppDialog(onDismissRequest = onDismiss, title = stringResource(R.string.background_import), confirmText = if (extract) stringResource(R.string.background_extract) else stringResource(R.string.background_save), onConfirm = { onCreate(name, extract) },
+        dismissText = stringResource(R.string.action_cancel), onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AsyncImage(uri, "背景来源照片", Modifier.fillMaxWidth().height(180.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
-            AppTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text("名称") }, placeholder = { Text("例如：公园小路") }, singleLine = true)
+            AsyncImage(uri, stringResource(R.string.background_source), Modifier.fillMaxWidth().height(180.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
+            AppTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text(stringResource(R.string.taxonomy_name)) }, placeholder = { Text(stringResource(R.string.background_name_example)) }, singleLine = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("移除照片中的人物", style = MaterialTheme.typography.titleSmall)
-                    Text("照片已经是空场景时可关闭", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column(Modifier.weight(1f)) { Text(stringResource(R.string.background_remove_people), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.background_remove_off_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Switch(extract, onCheckedChange = { extract = it })
             }
-            Text(if (extract) "将照片发给试穿所用的 AI 服务，生成一次空背景。保存后重复使用，不额外修改试穿成品。" else "直接保存原图；使用此背景试穿时，才发送给你配置的 AI 服务。",
+            Text(if (extract) stringResource(R.string.background_extract_notice) else stringResource(R.string.background_keep_notice),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

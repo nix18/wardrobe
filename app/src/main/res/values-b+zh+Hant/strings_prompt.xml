@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prompt_intro">每個 AI 服務會按模型名自動識別所屬家族（也可在服務配置中手動指定），並使用該家族的模板。修改後立即生效，可隨時恢復預設。</string>
+    <string name="prompt_family_unused">當前沒有服務使用該家族的模板</string>
+    <string name="prompt_family_used_by">使用此模板的服務：%1$s</string>
+    <string name="prompt_custom">已自定義</string>
+    <string name="prompt_builtin">內建</string>
+    <string name="prompt_preview">用示例資料預覽</string>
+    <string name="prompt_variables">可用變數（點選插入到使用者提示詞游標處）</string>
+    <string name="prompt_unknown_vars">以下變數不會被替換：%1$s</string>
+    <string name="prompt_system">System 提示詞</string>
+    <string name="prompt_system_image">前置說明（可選，與下方提示詞合併後傳送給影象模型）</string>
+    <string name="prompt_user">User 提示詞</string>
+</resources>

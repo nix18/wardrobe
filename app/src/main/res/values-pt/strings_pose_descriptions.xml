@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_stand_description">de pé naturalmente de frente para a câmera, braços relaxados nos lados, pés ombro-largura separado</string>
+    <string name="pose_hand_hip_description">a mão do lado esquerdo da imagem (a mão direita do modelo) repousa no quadril com o cotovelo apontando para fora; o braço do lado direito da imagem fica relaxado; peso na perna do lado esquerdo da imagem</string>
+    <string name="pose_hands_hips_description">ambas as mãos nas ancas com cotovelos para fora, pés separados, postura confiante</string>
+    <string name="pose_pockets_description">ambas as mãos nos bolsos das calças, ombros relaxados, postura casual</string>
+    <string name="pose_one_pocket_description">a mão do lado esquerdo da imagem (a mão direita do modelo) está no bolso; o braço do lado direito da imagem fica relaxado; o joelho do lado direito da imagem é ligeiramente dobrado, com o peso na perna do lado esquerdo da imagem</string>
+    <string name="pose_walk_description">Caminhando em direção à câmera no meio do corredor: a perna do lado esquerdo da imagem (perna direita do modelo) é para a frente, a perna do lado direito da imagem está atrás com o joelho ligeiramente dobrado, braços balançando em frente às pernas</string>
+    <string name="pose_arms_crossed_description">braços cruzados sobre o peito, pés ombro-largura separados</string>
+    <string name="pose_wave_description">a mão do lado esquerdo da imagem (a mão direita do modelo) é levantada acima da cabeça, acenando para a câmera; o braço do lado direito da imagem fica relaxado</string>
+    <string name="pose_cross_legs_description">em pé com as pernas cruzadas nos tornozelos; a mão do lado esquerdo da imagem (a mão direita do modelo) repousa no quadril; o braço do lado direito da imagem fica relaxado</string>
+    <string name="pose_hand_head_description">a mão do lado direito da imagem (a mão esquerda do modelo) é levantada para tocar o lado da cabeça como se fixasse o cabelo; o braço do lado esquerdo da imagem fica relaxado</string>
+    <string name="pose_sit_description">sentado em um banco voltado para a câmera, coxas apontando para a câmera, pernas baixas penduradas naturalmente, mãos descansando sobre as coxas</string>
+</resources>

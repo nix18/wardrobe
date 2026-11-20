@@ -1,5 +1,8 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,6 +88,7 @@ data class RecognitionUiState(
 
 @HiltViewModel
 class RecognitionSettingsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     providers: AiProviderRepository,
     private val vectorIndex: VectorIndexManager,
@@ -143,7 +147,7 @@ class RecognitionSettingsViewModel @Inject constructor(
     fun probeDimension() {
         val draft = _embeddingDraft.value ?: state.value.settings.embedding
         val provider = state.value.providers.firstOrNull { it.id == draft.providerId } ?: run {
-            _message.value = "请先选择提供 Embedding 的服务"
+            _message.value = context.getString(R.string.recog_embedding_provider_required)
             return
         }
         viewModelScope.launch {
@@ -151,9 +155,9 @@ class RecognitionSettingsViewModel @Inject constructor(
             try {
                 val dimension = ai.probeEmbeddingDimension(provider, draft.model)
                 editEmbedding { it.copy(dimension = dimension) }
-                _message.value = "模型输出 $dimension 维"
+                _message.value = context.getString(R.string.recog_embedding_dimensions, dimension)
             } catch (e: Exception) {
-                _message.value = (e as? AiException)?.userMessage ?: e.message ?: "探测失败"
+                _message.value = (e as? AiException)?.userMessage ?: e.message ?: context.getString(R.string.recog_embedding_probe_failed)
             } finally {
                 _probing.value = false
             }
@@ -166,13 +170,13 @@ class RecognitionSettingsViewModel @Inject constructor(
             settings.setEmbedding(draft)
             _embeddingDraft.value = null
             scheduler.enqueueReindex()
-            _message.value = "已切换，正在后台重建索引"
+            _message.value = context.getString(R.string.recog_index_mode_switch)
         }
     }
 
     fun rebuildIndex() {
         scheduler.enqueueReindex()
-        _message.value = "已开始重建索引"
+        _message.value = context.getString(R.string.recog_index_restart)
     }
 
     fun consumeMessage() {
@@ -226,7 +230,7 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
                     // 对话任务只能选对话服务，图像任务只能选图像生成服务
                     val candidates = state.providers.filter { it.apiFormat.generatesImages == task.generatesImage }
                     SelectField(
-                        label = task.label + when {
+                        label = task.localizedLabel() + when {
                             task.generatesImage -> imageSuffix
                             task.needsVision -> visionSuffix
                             else -> ""
@@ -359,7 +363,7 @@ private fun EmbeddingSection(
         SegmentedChoice(
             options = EmbeddingMode.entries,
             selected = current.mode,
-            label = { if (it == EmbeddingMode.LOCAL) "本地离线" else "远程 Embedding" },
+            label = { if (it == EmbeddingMode.LOCAL) stringResource(R.string.recog_index_local) else stringResource(R.string.recog_index_remote) },
             onSelect = { m -> onEdit { it.copy(mode = m) } },
         )
         if (current.mode == EmbeddingMode.REMOTE) {

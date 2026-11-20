@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy_title">Politique de confidentialité</string>
+    <string name="privacy_policy_link">Politique de confidentialité</string>
+    <string name="privacy_consent_title">Bienvenue dans Wardrobe</string>
+    <string name="privacy_consent_intro">Wardrobe gère des vêtements sur votre appareil et n\'a pas de backend de son propre. Le développeur ne recueille pas vos informations personnelles. Lorsque vous utilisez la reconnaissance IA, essayage virtuel ou la synchronisation cloud, les photos et données pertinentes vont au service IA ou au service de synchronisation que vous avez configuré.</string>
+    <string name="privacy_consent_read_before">Lire la\u0020</string>
+    <string name="privacy_consent_read_after">\u0020En appuyant sur Accepter, vous confirmez que vous avez lu et accepté la politique.</string>
+    <string name="privacy_consent_agree">Accepter</string>
+    <string name="privacy_consent_disagree">Refuser et quitter</string>
+    <string name="privacy_revoke">Retrait du consentement à la protection de la vie privée</string>
+    <string name="privacy_revoke_title">Retirez votre consentement ?</string>
+    <string name="privacy_revoke_message">L\'application fermera immédiatement. Vous devez accepter la politique de confidentialité à nouveau la prochaine fois que vous l\'ouvrez. Vos données locales seront conservées.</string>
+    <string name="privacy_revoke_confirm">Retrait et sortie</string>
+    <string name="portrait_consent_title">Confirmer avant d\'utiliser des photos de personnes</string>
+    <string name="portrait_consent_message">Lorsque vous générez des modèles et essayage virtuel images, photos de personnes et mesures du corps aller à la IA fournisseur que vous avez configuré.\n\n• Les visages sont des informations personnelles sensibles. Utilisez des photos de vous-même ou obtenez le consentement des personnes montrées.\n• Seulement votre choix IA fournisseur reçoit les photos. Le développeur ne les reçoit pas.\n• Les images générées portent une IANe pas les utiliser pour se faire passer pour les autres ou les induire en erreur.</string>
+    <string name="portrait_consent_agree">D\'accord et de poursuivre</string>
+</resources>

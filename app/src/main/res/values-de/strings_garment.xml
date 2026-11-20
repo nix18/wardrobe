@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 详情 -->
+    <string name="detail_favorite">Favorit</string>
+    <string name="detail_not_found">Kleidung nicht gefunden</string>
+    <string name="detail_delete_title">Löschen Sie dieses Kleidungsstück?</string>
+    <string name="detail_delete_message">Ihre Fotos und Tags werden gelöscht, was nicht rückgängig gemacht werden kann.</string>
+    <string name="detail_try_on">Anprobieren</string>
+    <string name="detail_ai_failed">KI Erkennung fehlgeschlagen: %1$s</string>
+    <string name="detail_description">Beschreibung des Aussehens</string>
+    <string name="detail_tags">Tags</string>
+    <string name="detail_notes">Anmerkungen</string>
+    <string name="detail_info">Einzelheiten</string>
+    <string name="detail_created">Hinzugefügt am</string>
+    <string name="detail_analyzed_by">Ansatzmodell</string>
+    <string name="detail_more">Mehr</string>
+    <string name="detail_edit_info">Details bearbeiten</string>
+    <string name="detail_try_on_this">Versuchen Sie dieses Kleidungsstück</string>
+    <string name="detail_added">%1$s hinzugefügt</string>
+    <string name="detail_ai_tagged">KI-Anerkennung</string>
+    <string name="detail_category">Kategorien</string>
+    <string name="detail_style">Stile</string>
+    <string name="detail_location">Standort</string>
+    <string name="detail_image_index">%1$d/%2$d</string>
+
+    <!-- 编辑 -->
+    <string name="edit_title_new">Kleidungsstück hinzufügen</string>
+    <string name="edit_title_edit">Bekleidung bearbeiten</string>
+    <string name="edit_name">Name</string>
+    <string name="edit_name_hint">z. B. weißes Baumwoll-Crew-Neck T-Shirt</string>
+    <string name="edit_category">Kategorien (mehrfach auswählen)</string>
+    <string name="edit_style">Stil</string>
+    <string name="edit_location">Aufbewahrungsort</string>
+    <string name="edit_notes">Anmerkungen</string>
+    <string name="edit_notes_hint">Wo Sie es gekauft haben, Outfit-Ideen, Pflegeanweisungen ...</string>
+    <string name="edit_tags">Tags by Attribute</string>
+    <string name="edit_section_basic">Grundlegende Angaben</string>
+    <string name="edit_description">Beschreibung des Aussehens (hilft dazu, ähnliche Kleidungsstücke auseinander zu halten)</string>
+    <string name="edit_more_info">Weitere Einzelheiten</string>
+    <string name="edit_brand">Marke</string>
+    <string name="edit_size">Größe</string>
+    <string name="edit_price">Preis</string>
+    <string name="edit_try_on_settings">Virtuelle Anprobe Einstellungen</string>
+    <string name="edit_try_on_hint">Wählen Sie, wo dieses Kleidungsstück in KI virtuelle Anprobe getragen wird. Mehrere Kleidungsstücke können im selben Bereich geschichtet werden. Auto verwendet Kategorien und Erkennungsergebnisse und wählt jeden Typ aus, der auf einem Outfitfoto erkannt wird. Wählen Sie einen oder mehrere Typen manuell aus, falls erforderlich. Wenn ein Foto in mehreren Bereichen erscheint, verwendet die Auswahl eines Bereichs nur diesen Kleidungsstücktyp.</string>
+    <string name="edit_try_on_detected">Sie können auch %1$s erkennen.</string>
+    <string name="edit_try_on_auto">Automatisch ausgewähltes %1$s. Wählen Sie einen beliebigen Typ aus, um zur manuellen Auswahl zu wechseln.</string>
+    <string name="edit_try_on_type">Virtuelle Anprobe Kategorie</string>
+    <string name="edit_cover">Abdeckung</string>
+    <string name="edit_add_photo">Fotos hinzufügen</string>
+    <string name="edit_add_more">Mehr hinzufügen</string>
+    <string name="edit_no_options">Noch keine Optionen. Fügen Sie einige unter Einstellungen › Kategorien verwalten hinzu.</string>
+    <string name="edit_ai_not_configured">Konfigurieren Sie einen KI-Dienst, um Kategorien, Farben, Stile und andere Tags zu identifizieren.</string>
+    <string name="edit_ai_setup">Einrichten</string>
+    <string name="edit_ai_idle">KI kann Tags aus dem Coverfoto ausfüllen.</string>
+    <string name="edit_ai_running">Erkennung läuft…</string>
+    <string name="edit_ai_done">Anerkannt von %1$s. Überprüfen Sie die Ergebnisse.</string>
+    <string name="edit_ai_start">KI-Anerkennung</string>
+    <string name="edit_ai_again">Wiedererkennen</string>
+    <string name="edit_discard_title">Verändern Sie Ihre Discards?</string>
+    <string name="edit_discard_message">Ungerettete Veränderungen werden verloren gehen.</string>
+    <string name="edit_reanalyze_title">Wiedererkennen</string>
+    <string name="edit_reanalyze_message">Die Erkennung ersetzt den Namen, die Kategorien, die Stile und die Tags.</string>
+    <string name="edit_reanalyze_overwrite">Ersetzen</string>
+    <string name="edit_dup_found">Ähnliche Kleidung in Ihrem wardrobe: %1$d</string>
+    <string name="edit_dup_confirmed">Mögliche Duplikate identifiziert durch KI: %1$d</string>
+    <string name="edit_dup_none_same">KI fand keine Duplikate</string>
+    <string name="edit_dup_error">Vergleich fehlgeschlagen</string>
+    <string name="edit_dup_similarity">%1$d%% ähnlich</string>
+    <string name="edit_dup_same">Gleiche Kleidung · %1$d%%</string>
+    <string name="edit_dup_different">Unterschiedliche Kleidung</string>
+    <string name="edit_dup_verify">Vergleichen Sie mit KI</string>
+
+    <!-- 标签编辑 -->
+    <string name="tag_add">Hinzufügen</string>
+    <string name="tag_add_title">%1$s hinzufügen</string>
+    <string name="tag_custom_value">Benutzerdefiniert</string>
+    <string name="tag_suggestions">Gemeingut</string>
+    <string name="tag_show_all_dimensions">Alle Attribute anzeigen</string>
+</resources>
