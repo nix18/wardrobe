@@ -35,15 +35,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.imageDecoderEnabled
 import coil3.request.allowHardware
+import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.BodyProfile
@@ -109,13 +113,18 @@ import io.github.nix18.wardrobe.ui.wardrobe.WardrobeContent
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeFilters
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeUiState
 import java.io.File
+import java.util.Locale
+import java.util.Properties
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -128,8 +137,22 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36], qualifiers = "zh-rCN-w390dp-h844dp-xhdpi", application = Application::class)
 class ScreenshotTest {
 
+    private val compose = createComposeRule()
+    private val localeTag = System.getProperty("screenshotLocale") ?: "zh-Hans"
+    private val fixture = Properties().apply {
+        requireNotNull(ScreenshotTest::class.java.getResourceAsStream("/screens/example-$localeTag.properties")) {
+            "No screenshot example data for $localeTag"
+        }.bufferedReader(Charsets.UTF_8).use(::load)
+    }
+
     @get:Rule
-    val compose = createComposeRule()
+    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            RuntimeEnvironment.setQualifiers("+b+${localeTag.replace('-', '+')}")
+        }
+    }).around(compose)
+
+    private fun example(key: String): String = requireNotNull(fixture.getProperty(key)) { "$localeTag: $key" }
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val outDir = File(System.getProperty("screenshotDir") ?: "build/screens").apply { mkdirs() }
@@ -327,7 +350,7 @@ class ScreenshotTest {
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             ) {
                 Column {
-                    SheetTitle("添加衣物", onClose = {})
+                    SheetTitle(stringResource(R.string.wardrobe_add_title), onClose = {})
                     AddGarmentOptions(onCamera = {}, onGallery = {}, onBatch = {})
                 }
             }
@@ -450,7 +473,7 @@ class ScreenshotTest {
                 MeContent(
                     state = SettingsOverview(
                         providerCount = 2,
-                        defaultProviderName = "通义千问",
+                        defaultProviderName = "Qwen",
                         categoryCount = 12,
                         styleCount = 18,
                         locationCount = 4,
@@ -460,10 +483,10 @@ class ScreenshotTest {
                         favoriteCount = 36,
                         outfitCount = 12,
                         recent = listOf(
-                            RecentGarment("5", "羊毛大衣", "thumbs/coat.jpg"),
-                            RecentGarment("2", "碎花连衣裙", "thumbs/dress.jpg"),
-                            RecentGarment("7", "白衬衫", "thumbs/shirt.jpg"),
-                            RecentGarment("3", "白色运动鞋", "thumbs/sneaker.jpg"),
+                            RecentGarment("5", example("coat"), "thumbs/coat.jpg"),
+                            RecentGarment("2", example("dress"), "thumbs/dress.jpg"),
+                            RecentGarment("7", example("shirt"), "thumbs/shirt.jpg"),
+                            RecentGarment("3", example("sneaker"), "thumbs/sneaker.jpg"),
                         ),
                     ),
                     actions = MeActions(),
@@ -493,7 +516,7 @@ class ScreenshotTest {
             topBar = {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     TextTabs(
-                        titles = listOf("按标签", "以图查重"),
+                        titles = listOf(stringResource(R.string.search_tab_tags), stringResource(R.string.search_tab_image)),
                         selected = 0,
                         onSelect = {},
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -505,12 +528,12 @@ class ScreenshotTest {
             Box(Modifier.padding(padding)) {
                 TagSearchBody(
                     state = SearchUiState(
-                        text = "秋冬通勤穿的外套",
-                        tags = GarmentTags(values = mapOf(TagDimension.SEASON.key to listOf("秋冬"), TagDimension.OCCASION.key to listOf("通勤"))),
+                        text = example("query"),
+                        tags = GarmentTags(values = mapOf(TagDimension.SEASON.key to listOf(example("season")), TagDimension.OCCASION.key to listOf(example("work")))),
                         categoryIds = setOf("c4"),
                         aiConfigured = true,
                         searched = true,
-                        results = sampleSummaries().filter { it.name.contains("大衣") }
+                        results = sampleSummaries().filter { "c4" in it.categoryIds }
                             .map { SearchResult(it, score = 1f, matchedTerms = emptyList()) },
                         taxonomy = taxonomy,
                     ),
@@ -529,15 +552,15 @@ class ScreenshotTest {
                     state = TryOnUiState(
                         loading = false,
                         models = listOf(
-                            model("m1", "我", "thumbs/look1.jpg", default = true),
-                            model("m2", "妈妈", "thumbs/look3.jpg"),
-                            model("m3", "新模特", null),
+                            model("m1", example("model_me"), "thumbs/look1.jpg", default = true),
+                            model("m2", example("model_mother"), "thumbs/look3.jpg"),
+                            model("m3", example("model_new"), null),
                         ),
                         garments = listOf(
-                            WearableGarment("1", "白色纯棉圆领短袖 T 恤", "thumbs/tee.jpg", TryOnSlot.TOP),
-                            WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP),
-                            WearableGarment("5", "驼色双排扣羊毛大衣", "thumbs/coat.jpg", TryOnSlot.OUTER),
-                            WearableGarment("4", "深蓝直筒牛仔裤", "thumbs/jeans.jpg", TryOnSlot.BOTTOM),
+                            WearableGarment("1", example("tee"), "thumbs/tee.jpg", TryOnSlot.TOP),
+                            WearableGarment("7", example("shirt"), "thumbs/shirt.jpg", TryOnSlot.TOP),
+                            WearableGarment("5", example("coat"), "thumbs/coat.jpg", TryOnSlot.OUTER),
+                            WearableGarment("4", example("jeans"), "thumbs/jeans.jpg", TryOnSlot.BOTTOM),
                         ),
                         // 上装叠穿两件：T 恤在里、衬衫在外
                         selection = mapOf(TryOnSlot.TOP to listOf("1", "7"), TryOnSlot.BOTTOM to listOf("4")),
@@ -652,7 +675,13 @@ class ScreenshotTest {
     private fun shoot(name: String, theme: ThemeMode, dynamic: Boolean = false, hardware: Boolean = false, content: @Composable () -> Unit) {
         if (hardware) System.setProperty("robolectric.pixelCopyRenderMode", "hardware")
         try {
-            compose.setContent { WardrobeTheme(themeMode = theme, dynamicColor = dynamic) { content() } }
+            compose.setContent {
+                val locale = LocalConfiguration.current.locales[0]
+                check(LocaleListCompat.matchesLanguageAndScript(Locale.forLanguageTag(localeTag), locale)) {
+                    "Expected screenshot in $localeTag, got $locale"
+                }
+                WardrobeTheme(themeMode = theme, dynamicColor = dynamic) { content() }
+            }
             // 等图片在后台解码完成
             repeat(30) {
                 Thread.sleep(50)
@@ -673,9 +702,10 @@ class ScreenshotTest {
         TaxonomyItem(id = id, kind = kind, name = name, sortOrder = order, createdAt = now, updatedAt = now)
 
     private val taxonomy = TaxonomySnapshot(
-        listOf("上衣", "衬衫", "裤装", "连衣裙", "外套", "鞋", "包", "配饰").mapIndexed { i, n -> item("c$i", TaxonomyKind.CATEGORY, n, i) } +
-            listOf("简约", "通勤", "复古").mapIndexed { i, n -> item("s$i", TaxonomyKind.STYLE, n, i) } +
-            listOf("衣柜A", "衣柜B", "鞋柜").mapIndexed { i, n -> item("l$i", TaxonomyKind.LOCATION, n, i) },
+        listOf("tops", "shirts", "trousers", "dresses", "coats", "shoes", "bags", "accessories")
+            .mapIndexed { i, key -> item("c$i", TaxonomyKind.CATEGORY, example(key), i) } +
+            listOf("minimal", "work", "vintage").mapIndexed { i, key -> item("s$i", TaxonomyKind.STYLE, example(key), i) } +
+            listOf("closet_a", "closet_b", "shoe_rack").mapIndexed { i, key -> item("l$i", TaxonomyKind.LOCATION, example(key), i) },
     )
 
     private fun summary(
@@ -704,14 +734,14 @@ class ScreenshotTest {
     }
 
     private fun sampleSummaries() = listOf(
-        summary("1", "白色纯棉圆领短袖 T 恤", "tee", "c0", "l0", status = AnalysisStatus.RUNNING),
-        summary("2", "酒红色碎花吊带连衣裙", "dress", "c3", "l0", favorite = true),
-        summary("3", "黑色低帮帆布鞋", "sneaker", "c5", "l2", favorite = true),
-        summary("4", "深蓝直筒牛仔裤", "jeans", "c2", "l1"),
-        summary("5", "驼色双排扣羊毛大衣，秋冬通勤百搭", "coat", "c4", "l1"),
-        summary("6", "米色草编渔夫帽", "hat", "c7"),
-        summary("7", "浅蓝牛津纺长袖衬衫", "shirt", "c1", "l0"),
-        summary("8", "焦糖色皮质托特包", "bag", "c6"),
+        summary("1", example("tee"), "tee", "c0", "l0", status = AnalysisStatus.RUNNING),
+        summary("2", example("dress"), "dress", "c3", "l0", favorite = true),
+        summary("3", example("sneaker"), "sneaker", "c5", "l2", favorite = true),
+        summary("4", example("jeans"), "jeans", "c2", "l1"),
+        summary("5", example("coat"), "coat", "c4", "l1"),
+        summary("6", example("hat"), "hat", "c7"),
+        summary("7", example("shirt"), "shirt", "c1", "l0"),
+        summary("8", example("bag"), "bag", "c6"),
     )
 
     private fun model(id: String, name: String, image: String?, default: Boolean = false) = BodyProfile(
@@ -750,18 +780,18 @@ class ScreenshotTest {
         }
         return Garment(
             id = "g",
-            name = "驼色双排扣羊毛大衣",
+            name = example("coat"),
             categoryIds = listOf("c4"),
             styleIds = listOf("s0", "s1"),
             locationId = "l1",
-            notes = "去年双十一买的，干洗。",
+            notes = example("coat_notes"),
             tags = GarmentTags(
                 values = mapOf(
-                    TagDimension.COLOR.key to listOf("驼色"),
-                    TagDimension.SEASON.key to listOf("秋冬"),
-                    TagDimension.MATERIAL.key to listOf("羊毛"),
+                    TagDimension.COLOR.key to listOf(example("camel")),
+                    TagDimension.SEASON.key to listOf(example("season")),
+                    TagDimension.MATERIAL.key to listOf(example("wool")),
                 ),
-                description = "经典双排扣，落肩廓形，长度到小腿，适合秋冬通勤。",
+                description = example("coat_description"),
             ),
             brand = "COS",
             size = "M",

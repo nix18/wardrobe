@@ -48,6 +48,26 @@ ui wait 衣柜还是空的
 ui shot 02-wardrobe
 ui alive "$pkg"
 
+# 从应用内切换语言，重启后仍然生效，并可以恢复跟随系统。
+ui tap 我的 last
+ui scroll-to 语言
+ui tap 语言
+ui wait 跟随系统
+ui tap English
+ui wait Profile
+adb shell am force-stop "$pkg"
+adb shell am start -W -n "$pkg/.MainActivity"
+ui wait Profile
+ui tap Profile last
+ui scroll-to Language
+ui tap Language
+ui tap "Follow system"
+adb shell cmd locale get-app-locales "$pkg" | grep -F '[]'
+adb shell cmd locale set-app-locales "$pkg" --locales zh-Hans-CN
+adb shell am force-stop "$pkg"
+adb shell am start -W -n "$pkg/.MainActivity"
+ui wait 我的
+
 # “我的”页：四项统计分别进入衣柜（全部 / 只看收藏）、试穿记录与模特管理
 ui tap 我的 last
 ui wait "AI 服务"

@@ -16,6 +16,8 @@
     <string name="me_recent_all">Tudo</string>
     <string name="me_recent_item">Recentemente adicionado vestuário %1$d</string>
     <!-- 设置首页 -->
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_system">Idioma do sistema</string>
     <string name="settings_section_ai">IA</string>
     <string name="settings_section_wardrobe">Wardrobe</string>
     <string name="settings_section_data">Dados</string>

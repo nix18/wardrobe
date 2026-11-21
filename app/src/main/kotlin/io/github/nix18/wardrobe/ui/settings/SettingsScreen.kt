@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -211,9 +212,12 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var themeDialog by remember { mutableStateOf(false) }
+    var languageDialog by remember { mutableStateOf(false) }
+    var language by remember(LocalConfiguration.current) { mutableStateOf(AppLanguage.current()) }
 
     MeContent(
         state = state,
+        language = language,
         actions = MeActions(
             onNavigate = onNavigate,
             onOpenDrawer = onOpenDrawer,
@@ -228,8 +232,22 @@ fun SettingsScreen(
             },
             onTheme = { themeDialog = true },
             onDynamicColor = viewModel::setDynamicColor,
+            onLanguage = { languageDialog = true },
         ),
     )
+
+    if (languageDialog) {
+        ActionSheet(
+            onDismissRequest = { languageDialog = false },
+            title = stringResource(R.string.settings_language),
+            actions = AppLanguage.entries.map { option ->
+                SheetAction(option.label(), {
+                    language = option
+                    option.apply()
+                }, selected = language == option)
+            },
+        )
+    }
 
     if (themeDialog) {
         ActionSheet(
@@ -253,6 +271,7 @@ internal class MeActions(
     val onOpenTryOnHistory: () -> Unit = {},
     val onTheme: () -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
+    val onLanguage: () -> Unit = {},
 )
 
 /**
@@ -260,7 +279,7 @@ internal class MeActions(
  * 常用入口四宫格，再往下是设置分组。与 ViewModel 分离，便于截图测试。
  */
 @Composable
-internal fun MeContent(state: SettingsOverview, actions: MeActions) {
+internal fun MeContent(state: SettingsOverview, actions: MeActions, language: AppLanguage = AppLanguage.SYSTEM) {
     val onNavigate = actions.onNavigate
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -271,6 +290,15 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions) {
             OverviewCard(state, actions)
             Spacer(Modifier.height(12.dp))
             Shortcuts(state, actions)
+            Spacer(Modifier.height(12.dp))
+            SettingsGroup {
+                SettingsItem(
+                    title = stringResource(R.string.settings_language),
+                    value = language.label(),
+                    icon = R.drawable.ic_language,
+                    onClick = actions.onLanguage,
+                )
+            }
             SectionHeader(stringResource(R.string.settings_section_ai))
             SettingsGroup {
                 SettingsItem(

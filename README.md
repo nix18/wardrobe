@@ -24,7 +24,7 @@
 
 ![Wardrobe, garment details, AI try-on, search, and profile](docs/images/en/banner.png)
 
-Wardrobe follows your phone’s language. It supports English, Simplified Chinese, Traditional Chinese, French, Portuguese, Spanish, German, and Japanese. English is the fallback.
+Wardrobe follows your phone’s language by default. In the app, open **Profile → Language** to choose English, Simplified Chinese, Traditional Chinese, French, Portuguese, Spanish, German, or Japanese. Select **Follow system** to use your phone’s language again. English is the fallback.
 
 ## Organize
 
