@@ -16,6 +16,8 @@
     <string name="me_recent_all">全て すべて</string>
     <string name="me_recent_item">最近追加された衣服 %1$d</string>
     <!-- 设置首页 -->
+    <string name="settings_language">言語</string>
+    <string name="settings_language_system">システムに従う</string>
     <string name="settings_section_ai">AI</string>
     <string name="settings_section_wardrobe">Wardrobe</string>
     <string name="settings_section_data">データデータ</string>

@@ -125,7 +125,10 @@ android {
                 )
                 // 界面截图（ui/screenshots）只在 -Pscreenshots 时运行，见 .github/workflows/ci.yml 的 screenshots 任务
                 if (screenshots) {
-                    test.systemProperty("screenshotDir", layout.buildDirectory.dir("screens").get().asFile.absolutePath)
+                    val locale = providers.gradleProperty("screenshotLocale").orNull
+                    val directory = if (locale == null) "screens" else "screens/$locale"
+                    test.systemProperty("screenshotDir", layout.buildDirectory.dir(directory).get().asFile.absolutePath)
+                    if (locale != null) test.systemProperty("screenshotLocale", locale)
                     test.testLogging {
                         events("failed")
                         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -176,6 +179,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.process)
