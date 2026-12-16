@@ -152,4 +152,11 @@
     <string name="v2_sync_nutstore_guide_body">① 坚果云 → 账户信息 → 安全选项
 ② 第三方应用管理 → 添加应用密码
 ③ 粘贴生成的应用密码（非登录密码）。</string>
+    <string name="v2_tryon_biu_btn_sent">Biu~ 已发往试衣镜 ✨</string>
+    <string name="v2_tryon_biu_btn_queued">Biu~ 已加入排队 ✨</string>
+    <string name="v2_tryon_biu_toast_title">Biu~ 试穿任务已发出 ✨</string>
+    <string name="v2_tryon_biu_toast_queued_title">Biu~ 已排入试衣队列 ✨</string>
+    <string name="v2_tryon_biu_toast_sub">%1$s · %2$d 个视角后台绘制中</string>
+    <string name="v2_tryon_biu_view_progress">看进度</string>
+    <string name="v2_tryon_outfit_applied">✨ 已为模特换上所选搭配</string>
 </resources>

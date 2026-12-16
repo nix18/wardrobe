@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.search
 
+import io.github.nix18.wardrobe.ui.components.localizedCategorySummary
 import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.localizedLabel
@@ -361,8 +362,9 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                     } else if (result.matchedTerms.isNotEmpty()) {
                         stringResource(R.string.search_matched, result.matchedTerms.joinToString("、"))
                     } else {
+                        val selectedFilterCat = state.categoryIds.singleOrNull()
                         listOfNotNull(
-                            state.taxonomy.localizedNames(result.garment.categoryIds).joinToString("/").ifEmpty { null },
+                            state.taxonomy.localizedCategorySummary(result.garment, selectedFilterCat),
                             state.taxonomy.localizedName(result.garment.locationId),
                         ).joinToString(" · ")
                     }

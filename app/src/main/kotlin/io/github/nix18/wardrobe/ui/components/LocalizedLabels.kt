@@ -262,6 +262,36 @@ fun TaxonomySnapshot.localizedName(id: String?): String? = item(id)?.localizedNa
 fun TaxonomySnapshot.localizedNames(ids: List<String>): List<String> =
     ids.mapNotNull { localizedName(it) }
 
+/**
+ * 生成卡片/列表展示的分类文案：
+ * - 未筛选分类时：仅展示直接生效分类（不重复堆叠“包袋/配饰”等冗余父级）；
+ * - 筛选某分类时：始终以当前筛选分类领衔（如多分类穿搭筛选“半身裙”时显示“半身裙/衬衫”，父类“上衣”命中“衬衫”时显示“上衣 · 衬衫”）。
+ */
+@Composable
+fun TaxonomySnapshot.localizedCategorySummary(
+    summary: io.github.nix18.wardrobe.core.model.GarmentSummary,
+    selectedCategoryId: String? = null,
+): String? {
+    val direct = directCategoryIds(summary)
+    if (direct.isEmpty()) return null
+    if (selectedCategoryId == null) {
+        return localizedNames(direct).joinToString("/").ifEmpty { null }
+    }
+    if (selectedCategoryId in direct) {
+        val ordered = listOf(selectedCategoryId) + direct.filterNot { it == selectedCategoryId }
+        return localizedNames(ordered).joinToString("/").ifEmpty { null }
+    }
+    val matchingLeaves = direct.filter { catalog.matches(it, setOf(selectedCategoryId)) }
+    val otherLeaves = direct.filterNot { it in matchingLeaves }
+    val selectedLabel = localizedName(selectedCategoryId)
+    val leafLabels = localizedNames(matchingLeaves + otherLeaves).joinToString("/")
+    return when {
+        selectedLabel != null && leafLabels.isNotEmpty() -> "$selectedLabel · $leafLabels"
+        selectedLabel != null -> selectedLabel
+        else -> leafLabels.ifEmpty { null }
+    }
+}
+
 @Composable
 fun CategoryCatalog.localizedName(id: String?): String =
     get(id)?.localizedName() ?: stringResource(R.string.builtin_cat_unclassified)

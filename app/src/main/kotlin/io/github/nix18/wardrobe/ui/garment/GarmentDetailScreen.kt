@@ -228,7 +228,7 @@ internal fun GarmentDetailContent(
 
             // 标签：类别、风格与 AI 识别的各维度标签
             val tags = (
-                taxonomy.localizedNames(garment.categoryIds) + taxonomy.localizedNames(garment.styleIds) +
+                taxonomy.localizedNames(taxonomy.directCategoryIds(garment)) + taxonomy.localizedNames(garment.styleIds) +
                     TagDimension.entries.flatMap { garment.tags[it] }
                 ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             if (tags.isNotEmpty()) {

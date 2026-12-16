@@ -1,11 +1,15 @@
 package io.github.nix18.wardrobe.data.repo
 
 import androidx.room.withTransaction
+import io.github.nix18.wardrobe.core.model.CategoryCatalog
 import io.github.nix18.wardrobe.core.model.DefaultTaxonomy
+import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.TaxonomyItem
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
@@ -38,11 +42,48 @@ data class TaxonomySnapshot(val items: List<TaxonomyItem>) {
     fun garmentTypesOf(categoryIds: List<String>): List<GarmentType> =
         categoryIds.mapNotNull { item(it)?.garmentType }.filter { it != GarmentType.NONE }.distinct()
 
-    val catalog get() = io.github.nix18.wardrobe.core.model.CategoryCatalog(items)
+    val catalog: CategoryCatalog = CategoryCatalog(items)
 
     val categories: List<TaxonomyItem> get() = of(TaxonomyKind.CATEGORY)
     val styles: List<TaxonomyItem> get() = of(TaxonomyKind.STYLE)
     val locations: List<TaxonomyItem> get() = of(TaxonomyKind.LOCATION)
+
+    /**
+     * 提取衣物的直接生效分类（剔除因父子层级自动展开的冗余祖先分类，并忽略多单品照片中已停用的背景件）：
+     * - 有单品清单时，优先取启用单品（全部未启用时取全部单品，兼容“内衣家居”及单独停用件）的当前有效分类；
+     * - 无单品清单时，从 [fallbackCategoryIds] 中剔除已被同列表子分类覆盖的祖先分类。
+     */
+    fun directCategoryIds(parts: List<TryOnPart>, fallbackCategoryIds: List<String>): List<String> {
+        if (parts.isNotEmpty()) {
+            val effectiveParts = parts.filter { it.enabled }.ifEmpty { parts }
+            val fromParts = effectiveParts.mapNotNull { part ->
+                val activeDirect = part.categoryId?.takeIf { catalog.get(it) != null }
+                activeDirect
+                    ?: catalog.classify(part.copy(categoryId = null), fallbackCategoryIds)
+                        .categoryId
+                        ?.takeIf { catalog.get(it) != null }
+            }.distinct()
+            if (fromParts.isNotEmpty()) return fromParts
+        }
+        val known = fallbackCategoryIds.filter { catalog.get(it) != null }.distinct()
+        if (known.isEmpty()) return fallbackCategoryIds.distinct()
+        if (known.size == 1) return known
+        val redundant = known.flatMap { id -> catalog.lineage(id).drop(1).map { it.id } }.toSet()
+        return known.filterNot { it in redundant }.ifEmpty { listOf(known.first()) }
+    }
+
+    fun directCategoryIds(summary: GarmentSummary): List<String> =
+        directCategoryIds(summary.parts, summary.categoryIds)
+
+    fun directCategoryIds(garment: Garment): List<String> =
+        directCategoryIds(garment.tryOn.identifiedParts, garment.categoryIds)
+
+    /** 判断衣物是否命中当前选中的分类标签（支持直接分类与有效父分类层级，忽略多件照片中的已停用单品） */
+    fun matchesCategory(summary: GarmentSummary, selectedCategoryId: String?): Boolean {
+        if (selectedCategoryId == null) return true
+        val direct = directCategoryIds(summary)
+        return direct.any { id -> id == selectedCategoryId || catalog.matches(id, setOf(selectedCategoryId)) }
+    }
 }
 
 @Singleton

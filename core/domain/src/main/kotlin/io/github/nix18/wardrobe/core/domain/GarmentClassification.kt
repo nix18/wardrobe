@@ -21,7 +21,8 @@ object GarmentClassification {
                 enabled = if (part.categoryId == null && spec.detected.isNotEmpty()) part.id in active else part.enabled,
             ), garment.categoryIds)
         }
-        return garment.copy(categoryIds = parts.flatMap { catalog.lineage(it.categoryId).map { c -> c.id } }.distinct(),
+        val effectiveParts = parts.filter { it.enabled }.ifEmpty { parts }
+        return garment.copy(categoryIds = effectiveParts.flatMap { catalog.lineage(it.categoryId).map { c -> c.id } }.distinct(),
             tags = garment.tags.copy(values = garment.tags.values - TagDimension.CATEGORY.key),
             tryOn = TryOnSpec(detected = parts, partsEdited = spec.partsEdited))
     }

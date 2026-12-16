@@ -46,4 +46,35 @@ class PieceSearchTest {
         assertEquals("images/source.jpg",history.worn.single().sourceFile)
         assertEquals("p",history.worn.single().partId)
     }
+    @Test fun crossTypeKeywordsDoNotHijackConcreteGarmentType() {
+        val shirtDress = GarmentClassification.normalize(garment(listOf(
+            TryOnPart(GarmentType.DRESS, name = "法式白色衬衫裙", id = "d1"),
+        )), catalog)
+        assertEquals("cat-dress", shirtDress.tryOn.detected.single().categoryId)
+        assertEquals(listOf("cat-dress"), shirtDress.categoryIds)
+
+        val knitCoat = GarmentClassification.normalize(garment(listOf(
+            TryOnPart(GarmentType.OUTERWEAR, name = "温柔风针织开衫外套", id = "o1"),
+        )), catalog)
+        assertEquals("cat-outer", knitCoat.tryOn.detected.single().categoryId)
+
+        val knitSkirt = GarmentClassification.normalize(garment(listOf(
+            TryOnPart(GarmentType.SKIRT, name = "灰色针织百褶短裙", id = "s1"),
+        )), catalog)
+        assertEquals("cat-skirt", knitSkirt.tryOn.detected.single().categoryId)
+
+        val bootcutPants = GarmentClassification.normalize(garment(listOf(
+            TryOnPart(GarmentType.PANTS, name = "复古微喇牛仔靴裤", id = "p1"),
+        )), catalog)
+        assertEquals("cat-pants", bootcutPants.tryOn.detected.single().categoryId)
+    }
+    @Test fun disabledBackgroundPartsDoNotPolluteMultiPieceCategoryIds() {
+        val g = GarmentClassification.normalize(garment(listOf(
+            TryOnPart(GarmentType.TOP, name = "模特背景白衬衫", id = "bg_shirt", enabled = false),
+            TryOnPart(GarmentType.SKIRT, name = "黑色百褶半身裙", id = "owned_skirt", enabled = true),
+        )), catalog)
+        assertEquals(listOf("cat-skirt"), g.categoryIds)
+        assertFalse("cat-shirt" in g.categoryIds)
+        assertFalse("cat-top" in g.categoryIds)
+    }
 }

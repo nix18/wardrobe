@@ -250,6 +250,14 @@ data class TryOnUiState(
     }
 }
 
+/** 试穿任务成功发出时的即时动态反馈事件（驱动“Biu~”飞星动效与顶部快捷进度胶囊） */
+data class TryOnDispatchedEvent(
+    val jobId: String,
+    val title: String,
+    val viewCount: Int,
+    val queued: Boolean,
+)
+
 @HiltViewModel
 class TryOnViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -286,6 +294,10 @@ class TryOnViewModel @Inject constructor(
     /** 一次性提示（字符串资源 id） */
     private val _messages = Channel<Int>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
+
+    /** 试穿任务已送入后台队列/试衣镜的即时发射反馈事件 */
+    private val _dispatched = Channel<TryOnDispatchedEvent>(Channel.BUFFERED)
+    val dispatched = _dispatched.receiveAsFlow()
 
     init {
         viewModelScope.launch { backgroundRepository.templates.collect { list ->
@@ -526,6 +538,7 @@ class TryOnViewModel @Inject constructor(
         pendingGarments = items.take(TryOnUiState.MAX_WORN)
         _state.update { it.copy(selection = emptyMap()) }
         applyPendingGarments()
+        _messages.trySend(R.string.v2_tryon_outfit_applied)
     }
 
     fun generate() {
@@ -556,8 +569,15 @@ class TryOnViewModel @Inject constructor(
         }
         val busy = runner.current.value != null || runner.waiting.value.isNotEmpty()
         val title = s.worn.joinToString(" + ") { it.name }
-        generator.start(model.id, worn, s.views, note, s.pose?.id, title, look, s.together, s.backgroundId) ?: return
-        if (busy) _messages.trySend(R.string.tryon_queued)
+        val jobId = generator.start(model.id, worn, s.views, note, s.pose?.id, title, look, s.together, s.backgroundId) ?: return
+        _dispatched.trySend(
+            TryOnDispatchedEvent(
+                jobId = jobId,
+                title = title,
+                viewCount = s.views.size,
+                queued = busy,
+            ),
+        )
     }
 
     fun cancelJob(jobId: String) = generator.cancel(jobId)
