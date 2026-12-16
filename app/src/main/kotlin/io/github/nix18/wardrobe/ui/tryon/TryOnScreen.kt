@@ -315,9 +315,12 @@ internal fun TryOnContent(
     var bannerVisible by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
 
     LaunchedEffect(dispatchToken) {
-        if (dispatchToken > 0 && dispatchedEvent != null) {
-            runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-        }
+        if (dispatchToken <= 0 || dispatchedEvent == null) return@LaunchedEffect
+        runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+        delay(2600)
+        buttonSent = false
+        delay(1600)
+        bannerVisible = false
     }
     LaunchedEffect(dispatchToken, state.job?.id) {
         if (dispatchToken <= 0 || dispatchedEvent == null || state.job == null) return@LaunchedEffect
@@ -329,13 +332,6 @@ internal fun TryOnContent(
                 listState.animateScrollToItem(jobIndex)
             }
         }
-    }
-    SafePeriodicMotionEffect(key = dispatchToken) {
-        if (dispatchToken <= 0 || dispatchedEvent == null) return@SafePeriodicMotionEffect
-        delay(2600)
-        buttonSent = false
-        delay(1600)
-        bannerVisible = false
     }
     var editingLook by rememberSaveable { mutableStateOf(false) }
     var showStylistDeck by rememberSaveable { mutableStateOf(false) }

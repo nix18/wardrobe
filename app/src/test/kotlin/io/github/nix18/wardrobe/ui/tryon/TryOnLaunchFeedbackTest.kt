@@ -9,7 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertEquals
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
@@ -107,5 +109,11 @@ class TryOnLaunchFeedbackTest {
         compose.onNodeWithText("山茶花真丝衬衫 · 1 个视角后台绘制中").assertIsDisplayed()
         compose.onNodeWithText("看进度").assertIsDisplayed()
         compose.onNodeWithText("Biu~ 已发往试衣镜 ✨").assertIsDisplayed()
+
+        // 即使在无障碍关闭动画环境下，发送确认状态与顶部胶囊也会在倒计时结束后自动复位
+        compose.mainClock.advanceTimeBy(4500)
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Biu~ 试穿任务已发出 ✨").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Biu~ 已发往试衣镜 ✨").fetchSemanticsNodes().size)
     }
 }
