@@ -120,6 +120,7 @@ fun AppNavHost(
                     onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
                     onOpenAiSettings = openAiSettings,
                     onOpenTasks = { openTasks(TaskCenterTab.IMAGES) },
+                    onOpenGarment = openGarment,
                 )
             }
         }

@@ -114,6 +114,37 @@ class GarmentAiService(
         )
     }
 
+    /**
+     * AI 穿搭灵感推荐：根据用户当前衣橱单品、场合/天气心愿以及必穿固定单品，推荐 2～3 套可直接勾选去 AI 试穿的搭配方案。
+     */
+    suspend fun recommendOutfits(
+        config: AiProviderConfig,
+        items: List<ClosetStylistItem>,
+        wish: String,
+        pinnedIds: List<String> = emptyList(),
+        languageTag: String = "zh-CN",
+    ): List<AiOutfitProposal> {
+        if (items.isEmpty()) return emptyList()
+        val pinnedSet = pinnedIds.toSet()
+        val catalog = OutfitInspirationStylist.selectCatalogForPrompt(items, wish, pinnedSet)
+        val validIds = catalog.map { it.id }.toSet()
+        val request = ChatRequest(
+            system = OutfitInspirationStylist.buildSystemPrompt(languageTag),
+            messages = listOf(
+                ChatMessage.user(
+                    OutfitInspirationStylist.buildUserPrompt(
+                        catalog = catalog,
+                        wish = wish,
+                        pinnedIds = pinnedIds.filter { it in validIds },
+                    ),
+                ),
+            ),
+            jsonMode = true,
+        )
+        val json = completeJson(config, request)
+        return OutfitInspirationStylist.parseProposals(json, validIds)
+    }
+
     /** 连通性测试：发送一句极短的文本 */
     suspend fun testConnection(config: AiProviderConfig): ConnectionTestResult {
         val result = client(config).chat(

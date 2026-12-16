@@ -40,6 +40,7 @@ Choose a model and garments to generate front, side, and back views. The model�
 
 ![Garments and a model produce front, side, and back try-on views](docs/images/en/tryon.png)
 
+- **AI Outfit Stylist**: Describe an occasion, weather, or mood so AI curates 2–3 cohesive outfit combinations from your closet; freely check or uncheck pieces in any look (or pin a centerpiece) and send your chosen combo straight to AI Try-On.
 - Layer up to eight garments, selecting inner layers first.
 - Choose one of six model presets or use your own photo. The app can suggest measurements using Chinese standard sizing.
 - Select one of 11 built-in poses or create one from a photo. Try-on uses its gestures and perspective as references.
@@ -56,7 +57,7 @@ Sync through Google Drive, WebDAV (Nutstore, Nextcloud, or Synology), or FTP/FTP
 
 ![Sidebar, add garment, dark mode, and dynamic colors](docs/images/en/more.png)
 
-The v2.0 interface uses warm cotton watercolor paper backgrounds, crisp lookbook cards, dusty camellia rose (`#B85D6F`) accents, a purring studio cat companion (“Rongrong”), a Washi-Tape Lookbook Scrapbook view, a 3D-flipping OOTD Card Spread, and a 30-second one-paste AI setup guide. It supports boudoir-lamp dark mode, wallpaper colors, and Android 13 themed icons.
+The v2.0 interface uses warm cotton watercolor paper backgrounds, crisp lookbook cards, dusty camellia rose (`#B85D6F`) accents, a purring studio cat companion (“Rongrong”), a Washi-Tape Lookbook Scrapbook view, an AI Outfit Stylist + 3D-flipping OOTD Card Spread (with per-garment selection for AI Try-On), and a 30-second one-paste AI setup guide. It supports boudoir-lamp dark mode, wallpaper colors, and Android 13 themed icons.
 
 ## AI providers
 

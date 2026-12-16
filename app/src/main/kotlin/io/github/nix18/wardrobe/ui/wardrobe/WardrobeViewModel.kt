@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.core.model.GarmentSummary
+import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
@@ -44,6 +46,7 @@ data class WardrobeFilters(
 data class WardrobeUiState(
     val loading: Boolean = true,
     val garments: List<GarmentSummary> = emptyList(),
+    val allGarments: List<GarmentSummary> = emptyList(),
     val totalCount: Int = 0,
     val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()),
     val filters: WardrobeFilters = WardrobeFilters(),
@@ -61,6 +64,7 @@ class WardrobeViewModel @Inject constructor(
     private val importer: BatchImporter,
     requests: WardrobeRequests,
     private val tryOnRequests: TryOnRequests,
+    private val stylistCoordinator: OutfitStylistCoordinator,
 ) : ViewModel() {
 
     private val filters = MutableStateFlow(WardrobeFilters())
@@ -113,6 +117,7 @@ class WardrobeViewModel @Inject constructor(
         WardrobeUiState(
             loading = false,
             garments = sorted,
+            allGarments = all,
             totalCount = all.size,
             taxonomy = snapshot,
             filters = f,
@@ -142,9 +147,28 @@ class WardrobeViewModel @Inject constructor(
         _messages.value = null
     }
 
-    /** 把「摇一套」选出的单品送进魔法试衣镜预选 */
+    /** 把灵感搭配或随心翻牌选出的单品组合送进 AI 试穿预选 */
     fun prefillTryOn(ids: List<String>) {
         tryOnRequests.prefillGarments(ids)
+    }
+
+    /** AI 穿搭灵感师共享状态与交互 */
+    val stylistState: StateFlow<AiStylistUiState> = stylistCoordinator.state
+
+    fun setStylistWish(wish: String) = stylistCoordinator.setWish(wish)
+
+    fun selectStylistProposal(index: Int) = stylistCoordinator.selectProposal(index)
+
+    fun toggleStylistGarment(id: String) = stylistCoordinator.toggleChecked(id)
+
+    fun selectAllStylistGarments() = stylistCoordinator.selectAllInActiveProposal()
+
+    fun togglePinStylistGarment(id: String) = stylistCoordinator.togglePinned(id)
+
+    fun generateAiOutfits(wishOverride: String? = null, languageTag: String = "zh-CN") {
+        viewModelScope.launch {
+            stylistCoordinator.generate(wishOverride = wishOverride, languageTag = languageTag)
+        }
     }
 
     /** 识别失败的衣物重新排队识别 */

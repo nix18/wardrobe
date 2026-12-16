@@ -15,6 +15,7 @@ import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.LookOverride
@@ -29,6 +30,8 @@ import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.core.model.WornGarment
+import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.pose.PoseDetector
 import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
@@ -99,6 +102,9 @@ data class TryOnUiState(
     val selectedModelId: String? = null,
     val modelJobs: Map<String, ModelJob> = emptyMap(),
     val garments: List<WearableGarment> = emptyList(),
+    val closetSummaries: List<GarmentSummary> = emptyList(),
+    val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()),
+    val hasChatProvider: Boolean = false,
     /** 每个位置选中的衣物 id：同一位置可以叠穿多件，按点选顺序由内到外 */
     val selection: Map<TryOnSlot, List<String>> = emptyMap(),
     val slot: TryOnSlot = TryOnSlot.TOP,
@@ -210,6 +216,7 @@ class TryOnViewModel @Inject constructor(
     private val runner: ImageTaskRunner,
     private val requests: TryOnRequests,
     private val settings: SettingsRepository,
+    private val stylistCoordinator: OutfitStylistCoordinator,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TryOnRoute>()
@@ -250,7 +257,13 @@ class TryOnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             providers.providers.collect { list ->
-                _state.update { it.copy(hasImageProvider = list.any { p -> p.apiFormat.generatesImages }, providersLoaded = true) }
+                _state.update {
+                    it.copy(
+                        hasImageProvider = list.any { p -> p.apiFormat.generatesImages },
+                        hasChatProvider = list.any { p -> !p.apiFormat.generatesImages },
+                        providersLoaded = true,
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -263,16 +276,24 @@ class TryOnViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            combine(garmentRepository.summaries, taxonomyRepository.snapshot) { _, taxonomy -> taxonomy }
-                .mapLatest { taxonomy -> garmentRepository.getAll().flatMap { it.toWearables(taxonomy) } }
-                .collect { garments ->
+            combine(garmentRepository.summaries, taxonomyRepository.snapshot) { summaries, taxonomy -> summaries to taxonomy }
+                .mapLatest { (summaries, taxonomy) ->
+                    Triple(summaries, taxonomy, garmentRepository.getAll().flatMap { it.toWearables(taxonomy) })
+                }
+                .collect { (summaries, taxonomy, garments) ->
                     _state.update { s ->
                         // 衣物被删除或改成不可试穿时，同步移除选择
                         val ids = garments.associateBy { it.id }
                         val selection = s.selection
                             .mapValues { (slot, list) -> list.filter { id -> ids[id]?.slot == slot } }
                             .filterValues { it.isNotEmpty() }
-                        s.copy(loading = false, garments = garments, selection = selection)
+                        s.copy(
+                            loading = false,
+                            garments = garments,
+                            closetSummaries = summaries,
+                            taxonomy = taxonomy,
+                            selection = selection,
+                        )
                     }
                     applyPendingGarments()
                 }
@@ -403,6 +424,33 @@ class TryOnViewModel @Inject constructor(
     fun takeOff(slot: TryOnSlot) = _state.update { it.copy(selection = it.selection - slot) }
 
     fun takeOffAll() = _state.update { it.copy(selection = emptyMap()) }
+
+    /** AI 穿搭灵感师共享状态与试穿页直接套用 */
+    val stylistState: StateFlow<AiStylistUiState> = stylistCoordinator.state
+
+    fun setStylistWish(wish: String) = stylistCoordinator.setWish(wish)
+
+    fun selectStylistProposal(index: Int) = stylistCoordinator.selectProposal(index)
+
+    fun toggleStylistGarment(id: String) = stylistCoordinator.toggleChecked(id)
+
+    fun selectAllStylistGarments() = stylistCoordinator.selectAllInActiveProposal()
+
+    fun togglePinStylistGarment(id: String) = stylistCoordinator.togglePinned(id)
+
+    fun generateAiOutfits(wishOverride: String? = null, languageTag: String = "zh-CN") {
+        viewModelScope.launch {
+            stylistCoordinator.generate(wishOverride = wishOverride, languageTag = languageTag)
+        }
+    }
+
+    /** 将用户在灵感搭配中勾选的衣服组合一键换到模特身上 */
+    fun applyInspiredGarments(ids: List<String>) {
+        if (ids.isEmpty()) return
+        pendingGarments = ids.take(TryOnUiState.MAX_WORN).map { WornGarment(it) }
+        _state.update { it.copy(selection = emptyMap()) }
+        applyPendingGarments()
+    }
 
     fun generate() {
         val s = _state.value

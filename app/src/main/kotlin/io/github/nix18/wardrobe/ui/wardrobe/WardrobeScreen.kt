@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -58,6 +59,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.GarmentSummary
+import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.tasks.ImportProgress
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -102,10 +104,12 @@ fun WardrobeScreen(
     viewModel: WardrobeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
     val message by viewModel.messages.collectAsStateWithLifecycle()
     val failedAnalysis by viewModel.failedAnalysis.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "zh-CN" }
 
     LaunchedEffect(message) {
         message?.let {
@@ -116,6 +120,7 @@ fun WardrobeScreen(
 
     WardrobeContent(
         state = state,
+        stylistState = stylistState,
         importProgress = importProgress,
         failedAnalysis = failedAnalysis,
         snackbar = snackbar,
@@ -133,6 +138,12 @@ fun WardrobeScreen(
             onToggleFavorite = viewModel::toggleFavorite,
             onRetryFailed = viewModel::retryFailedAnalysis,
             onBatchImport = viewModel::batchImport,
+            onStylistWishChange = viewModel::setStylistWish,
+            onGenerateAiOutfits = { wish -> viewModel.generateAiOutfits(wish, languageTag) },
+            onSelectStylistProposal = viewModel::selectStylistProposal,
+            onToggleStylistGarment = viewModel::toggleStylistGarment,
+            onSelectAllStylistGarments = viewModel::selectAllStylistGarments,
+            onTogglePinStylistGarment = viewModel::togglePinStylistGarment,
             onSendToTryOn = { ids ->
                 viewModel.prefillTryOn(ids)
                 onOpenTryOn()
@@ -155,6 +166,12 @@ internal class WardrobeActions(
     val onToggleFavorite: (GarmentSummary) -> Unit = {},
     val onRetryFailed: () -> Unit = {},
     val onBatchImport: (List<Uri>) -> Unit = {},
+    val onStylistWishChange: (String) -> Unit = {},
+    val onGenerateAiOutfits: (String?) -> Unit = {},
+    val onSelectStylistProposal: (Int) -> Unit = {},
+    val onToggleStylistGarment: (String) -> Unit = {},
+    val onSelectAllStylistGarments: () -> Unit = {},
+    val onTogglePinStylistGarment: (String) -> Unit = {},
     val onSendToTryOn: (List<String>) -> Unit = {},
 )
 
@@ -165,6 +182,7 @@ internal fun WardrobeContent(
     failedAnalysis: Int,
     snackbar: SnackbarHostState,
     actions: WardrobeActions,
+    stylistState: AiStylistUiState = AiStylistUiState(),
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var showOutfitDeck by rememberSaveable { mutableStateOf(false) }
@@ -332,7 +350,20 @@ internal fun WardrobeContent(
     if (showOutfitDeck) {
         OutfitDeckSheet(
             garments = state.garments,
+            allGarments = state.allGarments,
             taxonomy = state.taxonomy,
+            aiConfigured = state.aiConfigured,
+            stylistState = stylistState,
+            onStylistWishChange = actions.onStylistWishChange,
+            onGenerateAiOutfits = actions.onGenerateAiOutfits,
+            onSelectProposal = actions.onSelectStylistProposal,
+            onToggleStylistGarment = actions.onToggleStylistGarment,
+            onSelectAllStylistGarments = actions.onSelectAllStylistGarments,
+            onTogglePinGarment = actions.onTogglePinStylistGarment,
+            onOpenAiSettings = {
+                showOutfitDeck = false
+                actions.onOpenAiSettings()
+            },
             onDismiss = { showOutfitDeck = false },
             onOpenGarment = { id ->
                 showOutfitDeck = false

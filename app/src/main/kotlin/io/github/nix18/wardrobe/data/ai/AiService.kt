@@ -3,6 +3,8 @@ package io.github.nix18.wardrobe.data.ai
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiLogger
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
+import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
 import io.github.nix18.wardrobe.core.ai.CompareSubject
 import io.github.nix18.wardrobe.core.ai.ConnectionTestResult
 import io.github.nix18.wardrobe.core.ai.GarmentAiService
@@ -120,6 +122,23 @@ class AiService @Inject constructor(
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("搜索理解 → ${provider.name} / ${provider.model}")
         return service().parseQuery(provider, query, taxonomyContext())
+    }
+
+    suspend fun recommendOutfits(
+        items: List<ClosetStylistItem>,
+        wish: String,
+        pinnedIds: List<String> = emptyList(),
+        languageTag: String = "zh-CN",
+    ): List<AiOutfitProposal> {
+        val provider = providerFor(AiTask.PARSE_QUERY)
+        log.log("AI 灵感搭配 → ${provider.name} / ${provider.model}")
+        return service().recommendOutfits(
+            config = provider,
+            items = items,
+            wish = wish,
+            pinnedIds = pinnedIds,
+            languageTag = languageTag,
+        )
     }
 
     suspend fun testConnection(config: AiProviderConfig): ConnectionTestResult {
