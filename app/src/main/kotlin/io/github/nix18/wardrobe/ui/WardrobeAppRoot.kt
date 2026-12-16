@@ -259,7 +259,6 @@ internal fun BottomBar(
         Surface(
             shape = RoundedCornerShape(30.dp),
             color = extra.navBar,
-            shadowElevation = 4.dp,
             border = BorderStroke(0.9.dp, extra.navDivider),
             modifier = Modifier.fillMaxWidth(),
         ) {

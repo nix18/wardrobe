@@ -4,8 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import coil3.compose.AsyncImage
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -105,7 +105,7 @@ fun TodayInspirationBanner(
             .clickable(role = Role.Button, onClick = onOpenDeck),
         shape = RoundedCornerShape(19.dp),
         color = extra.card,
-        shadowElevation = 2.dp,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             Modifier
@@ -113,8 +113,8 @@ fun TodayInspirationBanner(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                model = R.drawable.ill_ootd_moodboard,
+            Image(
+                painter = painterResource(R.drawable.ill_ootd_moodboard),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -331,8 +331,8 @@ private fun AiStylistDeckBody(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(
-                        model = R.drawable.ill_ootd_moodboard,
+                    Image(
+                        painter = painterResource(R.drawable.ill_ootd_moodboard),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

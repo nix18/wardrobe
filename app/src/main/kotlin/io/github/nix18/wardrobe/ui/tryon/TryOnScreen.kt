@@ -323,8 +323,8 @@ internal fun TryOnContent(
                             Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            coil3.compose.AsyncImage(
-                                model = R.drawable.ill_cat_star,
+                            Image(
+                                painter = painterResource(R.drawable.ill_cat_star),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier

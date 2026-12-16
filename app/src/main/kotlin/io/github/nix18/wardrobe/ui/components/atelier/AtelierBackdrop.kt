@@ -65,78 +65,62 @@ fun AtelierBackdrop(
         modifier = modifier.drawWithCache {
             val w = size.width
             val h = size.height
-            val baseBrush = Brush.verticalGradient(listOf(topWash, bottomCanvas))
-            val featherBrush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, bottomCanvas),
-                startY = h * 0.78f,
-                endY = h.coerceAtLeast(1f),
-            )
-            // 预先在缓存阶段构建水彩画刷与窗影路径，避免每次绘制重复创建 NativeShader
-            val blushCenter = Offset(w * 0.16f, h * 0.24f)
-            val blushRadius = (w * 0.48f).coerceAtLeast(1f)
-            val blushBrush = Brush.radialGradient(
-                colors = listOf(blushWash.copy(alpha = 0.82f), blushWash.copy(alpha = 0.25f), Color.Transparent),
-                center = blushCenter,
-                radius = blushRadius,
-            )
-            val sageCenter = Offset(w * 0.84f, h * 0.42f)
-            val sageRadius = (w * 0.42f).coerceAtLeast(1f)
-            val sageBrush = Brush.radialGradient(
-                colors = listOf(sageWash.copy(alpha = 0.72f), Color.Transparent),
-                center = sageCenter,
-                radius = sageRadius,
-            )
-            val sunCenter = Offset(w * 0.76f, h * 0.12f)
-            val sunRadius = (w * 0.36f).coerceAtLeast(1f)
-            val sunBrush = Brush.radialGradient(
-                colors = listOf(sunGold.copy(alpha = 0.78f), Color.Transparent),
-                center = sunCenter,
-                radius = sunRadius,
-            )
-            val sunbeamBrush = Brush.verticalGradient(
-                colors = listOf(sunbeam.copy(alpha = 0.42f), sunbeam.copy(alpha = 0.0f)),
-                startY = 0f,
-                endY = (h * 0.92f).coerceAtLeast(1f),
-            )
+            // 单趟线性水彩底晕画刷（避免多层径向渐变叠加在软件光栅化器上的逐像素开销）
+            val washBrush = if (isDark) {
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF281F26),
+                        Color(0xFF221D21),
+                        bottomCanvas,
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.45f, h.coerceAtLeast(1f)),
+                )
+            } else {
+                Brush.linearGradient(
+                    colors = listOf(
+                        blushWash.copy(alpha = 0.62f),
+                        topWash,
+                        sageWash.copy(alpha = 0.36f),
+                        bottomCanvas,
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.72f, h.coerceAtLeast(1f)),
+                )
+            }
+            val sunbeamColor = sunbeam.copy(alpha = 0.24f)
             val sunbeamsPath = Path().apply {
-                listOf(0.46f to 0.13f, 0.65f to 0.09f).forEach { (startRatio, widthRatio) ->
+                listOf(0.48f to 0.11f, 0.66f to 0.08f).forEach { (startRatio, widthRatio) ->
                     val x0 = w * startRatio
                     val bw = w * widthRatio
                     moveTo(x0, 0f)
                     lineTo(x0 + bw, 0f)
-                    lineTo(x0 + bw - w * 0.18f, h * 0.92f)
-                    lineTo(x0 - w * 0.18f, h * 0.92f)
+                    lineTo(x0 + bw - w * 0.16f, h * 0.85f)
+                    lineTo(x0 - w * 0.16f, h * 0.85f)
                     close()
                 }
             }
             val arcStroke = Stroke(width = 1.dp.toPx())
-            val lampCenter = Offset(w * 0.82f, h * 0.12f)
-            val lampRadius = (w * 0.52f).coerceAtLeast(1f)
-            val lampBrush = Brush.radialGradient(
-                colors = listOf(brassAccent.copy(alpha = 0.22f), petalColor.copy(alpha = 0.08f), Color.Transparent),
-                center = lampCenter,
-                radius = lampRadius,
-            )
-            val bokehSpecs = EveningBokeh.map { orb ->
-                val breath = 0.5f + 0.5f * sin((PI + orb.phase)).toFloat()
-                val alpha = 0.07f + 0.11f * breath
-                val base = if (orb.isRose) petalColor else brassAccent
-                val c = Offset(w * orb.nx, h * orb.ny)
-                val r = (orb.radiusDp.dp.toPx() * (0.92f + 0.14f * breath)).coerceAtLeast(1f)
-                Triple(c, r, Brush.radialGradient(listOf(base.copy(alpha = alpha), Color.Transparent), center = c, radius = r))
-            }
 
             onDrawBehind {
                 if (w <= 0f || h <= 0f) return@onDrawBehind
-                drawRect(brush = baseBrush)
+                drawRect(brush = washBrush)
                 if (isDark) {
-                    drawCircle(brush = lampBrush, radius = lampRadius, center = lampCenter)
-                    bokehSpecs.forEach { (c, r, b) -> drawCircle(brush = b, radius = r, center = c) }
+                    EveningBokeh.forEach { orb ->
+                        val base = if (orb.isRose) petalColor else brassAccent
+                        drawCircle(
+                            color = base.copy(alpha = 0.10f),
+                            radius = orb.radiusDp.dp.toPx(),
+                            center = Offset(w * orb.nx, h * orb.ny),
+                        )
+                    }
                 } else {
-                    drawCircle(brush = blushBrush, radius = blushRadius, center = blushCenter)
-                    drawCircle(brush = sageBrush, radius = sageRadius, center = sageCenter)
-                    drawCircle(brush = sunBrush, radius = sunRadius, center = sunCenter)
-                    drawPath(path = sunbeamsPath, brush = sunbeamBrush)
+                    drawCircle(
+                        color = sunGold.copy(alpha = 0.32f),
+                        radius = w * 0.22f,
+                        center = Offset(w * 0.76f, h * 0.14f),
+                    )
+                    drawPath(path = sunbeamsPath, color = sunbeamColor)
                     drawArc(
                         color = brassAccent.copy(alpha = 0.18f),
                         startAngle = 195f,
@@ -150,7 +134,6 @@ fun AtelierBackdrop(
                     drawWatercolorPetal(Offset(w * 0.68f, h * 0.30f), 6.2.dp.toPx(), 3.4.dp.toPx(), 28f, Color(0xFF5B7D6A).copy(alpha = 0.20f))
                     drawWatercolorPetal(Offset(w * 0.89f, h * 0.19f), 4.6.dp.toPx(), 2.8.dp.toPx(), 19f, petalColor.copy(alpha = 0.20f))
                 }
-                drawRect(brush = featherBrush)
             }
         },
     ) {

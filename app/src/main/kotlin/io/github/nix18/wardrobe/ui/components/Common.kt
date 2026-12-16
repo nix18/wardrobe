@@ -1,8 +1,8 @@
 package io.github.nix18.wardrobe.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import coil3.compose.AsyncImage
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -115,11 +115,10 @@ fun EmptyState(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = extra.card,
-                shadowElevation = 3.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                AsyncImage(
-                    model = illustration,
+                Image(
+                    painter = painterResource(illustration),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

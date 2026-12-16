@@ -223,24 +223,14 @@ fun RongrongCatAvatar(
     val breath = if (purring) 0.35f else 0f
 
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        val canvasMod = if (breath != 0f) {
-            Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    scaleY = 1f + 0.025f * breath
-                    scaleX = 1f - 0.018f * breath
-                    transformOrigin = TransformOrigin(0.5f, 0.88f)
-                }
-        } else {
-            Modifier.matchParentSize()
-        }
-        Canvas(canvasMod) {
+        Canvas(Modifier.matchParentSize()) {
             val u = this.size.width / 64f
             val furCream = Color(0xFFFFF7ED)
             val furApricot = Color(0xFFF3D5B5)
+            val furSoftApricot = Color(0xFFFAE6CF)
             val furOutline = if (isDark) Color(0xFFD6B499) else Color(0xFF9C765C)
             val earPink = Color(0xFFF4B8C0)
-            val cushionColor = if (isDark) Color(0xFF344C3F) else Color(0xFFC7DECFC4).let { Color(0xFFCDE0D3) }
+            val cushionColor = if (isDark) Color(0xFF344C3F) else Color(0xFFCDE0D3)
             val cushionTrim = extra.starAmber
             val eyeDark = Color(0xFF3E2A24)
 
@@ -264,7 +254,7 @@ fun RongrongCatAvatar(
                 style = Stroke(width = 1.1f * u),
             )
 
-            // 2. 右侧蓬松轻轻摇摆的奶油小猫尾
+            // 2. 右侧蓬松轻轻摇摆的奶油小猫尾（纯色填充，零 NativeShader 开销）
             val tailWag = breath * 3.2f * u
             val tailPath = Path().apply {
                 moveTo(45f * u, 47f * u)
@@ -272,14 +262,19 @@ fun RongrongCatAvatar(
                 cubicTo(47f * u, 27.5f * u, 45f * u, 35f * u, 43f * u, 43f * u)
                 close()
             }
-            drawPath(tailPath, brush = Brush.linearGradient(listOf(furCream, furApricot)))
+            drawPath(tailPath, color = furSoftApricot)
             drawPath(tailPath, color = furOutline, style = Stroke(width = 1.3f * u))
 
             // 3. 圆滚滚的糯米团子身体
             drawOval(
-                brush = Brush.verticalGradient(listOf(furCream, furApricot), startY = 34f * u, endY = 54f * u),
+                color = furSoftApricot,
                 topLeft = Offset(16f * u, 35f * u),
                 size = Size(32f * u, 18.5f * u),
+            )
+            drawOval(
+                color = furCream,
+                topLeft = Offset(19f * u, 36f * u),
+                size = Size(26f * u, 14f * u),
             )
             drawOval(
                 color = furOutline,
@@ -323,13 +318,14 @@ fun RongrongCatAvatar(
 
             // 5. 蓬松圆润小猫脑袋 + 额头浅杏色虎斑纹
             drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(furCream, furCream, furApricot),
-                    center = Offset(31f * u, 25f * u),
-                    radius = 20f * u,
-                ),
+                color = furSoftApricot,
                 topLeft = Offset(14.5f * u, 14.5f * u),
                 size = Size(35f * u, 27f * u),
+            )
+            drawOval(
+                color = furCream,
+                topLeft = Offset(16.5f * u, 16f * u),
+                size = Size(31f * u, 23f * u),
             )
             // 额头三条温柔浅杏纹
             listOf(29f, 32f, 35f).forEachIndexed { idx, tx ->
