@@ -251,6 +251,13 @@ class GarmentRepository @Inject constructor(
         return ids.size
     }
 
+    /** 把尚未识别过或识别失败的衣物一并加入后台自动贴标签队列 */
+    suspend fun enqueueUnanalyzed(): Int {
+        val ids = (dao.idsWithStatus(AnalysisStatus.NONE) + dao.idsWithStatus(AnalysisStatus.FAILED)).distinct()
+        ids.forEach { dao.setAiStatus(it, AnalysisStatus.PENDING, null) }
+        return ids.size
+    }
+
     /** 用户取消了识别中的衣物：恢复为“未识别”（已经识别完成的不受影响） */
     suspend fun abandonAnalysis(id: String) {
         dao.changeAiStatus(id, AnalysisStatus.RUNNING, AnalysisStatus.NONE)

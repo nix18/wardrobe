@@ -160,20 +160,35 @@ fun GarmentEditScreen(
                 )
             }
 
-            GarmentPartsEditor(
-                parts = state.draft.partsForEditing(state.taxonomy),
-                sources = state.draft.images.mapIndexed { i, image ->
-                    val aspect = when (image) {
-                        is DraftImage.New -> image.stored.width.toFloat() / image.stored.height
-                        is DraftImage.Existing -> image.image.width.toFloat() / image.image.height
-                    }
-                    PartImageSource(image.key, image.fileName, aspect, stringResource(R.string.source_photo_number, i + 1))
-                },
-                catalog = state.taxonomy.catalog,
-                onSave = viewModel::savePart,
-                onRemove = viewModel::removePart,
-                onMove = viewModel::movePart,
-            )
+            val editingParts = state.draft.partsForEditing(state.taxonomy)
+            var forceShowParts by rememberSaveable { mutableStateOf(false) }
+            if (state.aiConfigured || editingParts.size > 1 || forceShowParts) {
+                GarmentPartsEditor(
+                    parts = editingParts,
+                    sources = state.draft.images.mapIndexed { i, image ->
+                        val aspect = when (image) {
+                            is DraftImage.New -> image.stored.width.toFloat() / image.stored.height
+                            is DraftImage.Existing -> image.image.width.toFloat() / image.image.height
+                        }
+                        PartImageSource(image.key, image.fileName, aspect, stringResource(R.string.source_photo_number, i + 1))
+                    },
+                    catalog = state.taxonomy.catalog,
+                    onSave = viewModel::savePart,
+                    onRemove = viewModel::removePart,
+                    onMove = viewModel::movePart,
+                )
+            } else {
+                TextButton(
+                    onClick = { forceShowParts = true },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.v2_expand_layered_parts),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             DuplicateCard(
                 hint = state.duplicate,
@@ -183,6 +198,16 @@ fun GarmentEditScreen(
             )
 
             FormCard(title = stringResource(R.string.edit_section_basic)) {
+                if (state.taxonomy.categories.isNotEmpty() && editingParts.size <= 1) {
+                    val activeCatIds = (state.draft.categoryIds + listOfNotNull(editingParts.firstOrNull()?.categoryId)).toSet()
+                    FormBlock(label = stringResource(R.string.v2_quick_category_label)) {
+                        ChoiceChips(
+                            options = state.taxonomy.categories.map { it.id to it.localizedName() },
+                            selected = activeCatIds,
+                            onToggle = viewModel::setQuickCategory,
+                        )
+                    }
+                }
                 AppTextField(
                     value = state.draft.name,
                     onValueChange = viewModel::setName,
@@ -386,7 +411,7 @@ private fun AiRow(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSett
         Spacer(Modifier.width(10.dp))
         Text(
             text = if (!state.aiConfigured) {
-                stringResource(R.string.edit_ai_not_configured)
+                stringResource(R.string.v2_magic_nudge_edit)
             } else {
                 when (val analysis = state.analysis) {
                     AnalysisUiState.Idle -> stringResource(R.string.edit_ai_idle)
@@ -400,7 +425,11 @@ private fun AiRow(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSett
             modifier = Modifier.weight(1f).padding(vertical = 12.dp),
         )
         if (!state.aiConfigured) {
-            TextButton(onClick = onOpenAiSettings) { Text(stringResource(R.string.edit_ai_setup)) }
+            TagPill(
+                text = stringResource(R.string.v2_magic_nudge_btn),
+                selected = true,
+                onClick = onOpenAiSettings,
+            )
         } else if (state.analysis != AnalysisUiState.Running) {
             TagPill(
                 text = stringResource(

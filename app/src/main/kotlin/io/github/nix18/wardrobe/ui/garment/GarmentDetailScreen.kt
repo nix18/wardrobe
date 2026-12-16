@@ -2,7 +2,11 @@ package io.github.nix18.wardrobe.ui.garment
 
 import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.components.localizedName
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -256,17 +260,52 @@ internal fun GarmentDetailContent(
                 Text(garment.notes, fontSize = 15.sp, lineHeight = 24.sp)
             }
 
-            HorizontalDivider(Modifier.padding(vertical = 14.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-
-            if (garment.brand.isNotBlank()) InfoRow(stringResource(R.string.edit_brand), garment.brand)
-            if (garment.size.isNotBlank()) InfoRow(stringResource(R.string.edit_size), garment.size)
-            garment.price?.let { InfoRow(stringResource(R.string.edit_price), "¥" + it.toBigDecimal().stripTrailingZeros().toPlainString()) }
-            taxonomy.localizedName(garment.locationId)?.let { InfoRow(stringResource(R.string.detail_location), it) }
-            garment.analyzedBy?.let { model ->
-                InfoRow(
-                    stringResource(R.string.detail_analyzed_by),
-                    model + (garment.analyzedAt?.let { " · " + DateFormat.getDateInstance().format(Date(it)) } ?: ""),
-                )
+            val hasHangtagInfo = garment.brand.isNotBlank() || garment.size.isNotBlank() ||
+                garment.price != null || taxonomy.localizedName(garment.locationId) != null || garment.analyzedBy != null
+            if (hasHangtagInfo) {
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .atelierFrame(
+                            color = MaterialTheme.extraColors.starAmber.copy(alpha = 0.36f),
+                            inset = 4.5.dp,
+                            cornerRadius = 14.dp,
+                        ),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // 复古服装吊牌穿绳小铜孔
+                            Box(
+                                Modifier
+                                    .size(11.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.8.dp, MaterialTheme.extraColors.starAmber, CircleShape),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.v2_hangtag_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.extraColors.brand,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        if (garment.brand.isNotBlank()) InfoRow(stringResource(R.string.edit_brand), garment.brand)
+                        if (garment.size.isNotBlank()) InfoRow(stringResource(R.string.edit_size), garment.size)
+                        garment.price?.let { InfoRow(stringResource(R.string.edit_price), "¥" + it.toBigDecimal().stripTrailingZeros().toPlainString()) }
+                        taxonomy.localizedName(garment.locationId)?.let { InfoRow(stringResource(R.string.detail_location), it) }
+                        garment.analyzedBy?.let { model ->
+                            InfoRow(
+                                stringResource(R.string.detail_analyzed_by),
+                                model + (garment.analyzedAt?.let { " · " + DateFormat.getDateInstance().format(Date(it)) } ?: ""),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

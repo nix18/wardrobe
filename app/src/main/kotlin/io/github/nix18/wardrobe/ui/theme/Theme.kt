@@ -21,21 +21,21 @@ import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.data.settings.ThemeMode
 
 /**
- * 圆角：菜单 8dp，输入框与缩略图 12dp，提示条与图标块 16dp，分组卡片与对话框 20dp，大面板 28dp；
- * 按钮与标签为胶囊形，瀑布流卡片见 [FeedCardShape]。
+ * 圆角：菜单与内框 10dp，输入框与缩略图 14dp，提示条与小卡 18dp，分组卡片与对话框 22dp，大面板与弹层 28dp；
+ * 按钮与标签为胶囊形，拍立得瀑布流卡片见 [FeedCardShape]。
  */
 private val WardrobeShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** 瀑布流卡片的圆角 */
-val FeedCardShape = RoundedCornerShape(12.dp)
+/** 拍立得相纸瀑布流卡片圆角 */
+val FeedCardShape = RoundedCornerShape(16.dp)
 
-/** 字号：页面标题 20sp、卡片标题 16sp（半粗），正文 15 / 14sp，说明 12sp；使用系统字体 */
+/** 字号：页面标题 20sp、卡片标题 16sp（半粗），正文 15 / 14sp，说明 12sp；保留舒展行高营造手帐呼吸感 */
 private val WardrobeTypography = Typography().let { base ->
     fun TextStyle.size(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
         copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = 0.sp)
@@ -46,10 +46,10 @@ private val WardrobeTypography = Typography().let { base ->
         titleSmall = base.titleSmall.size(14, 20, FontWeight.SemiBold),
         bodyLarge = base.bodyLarge.size(15, 22),
         bodyMedium = base.bodyMedium.size(14, 20),
-        bodySmall = base.bodySmall.size(12, 17),
+        bodySmall = base.bodySmall.size(12, 18),
         labelLarge = base.labelLarge.size(14, 20, FontWeight.Medium),
         labelMedium = base.labelMedium.size(12, 16, FontWeight.Medium),
-        labelSmall = base.labelSmall.size(11, 14, FontWeight.Medium),
+        labelSmall = base.labelSmall.size(11, 15, FontWeight.Medium),
     )
 }
 
@@ -71,7 +71,6 @@ fun WardrobeTheme(
         dark -> DarkColors
         else -> LightColors
     }
-    // 动态取色时，品牌色、选中状态、卡片、底栏等也全部从壁纸配色推导，避免一部分跟随壁纸、一部分仍是品牌色
     val extra = when {
         dynamic -> dynamicExtraColors(colors, dark)
         dark -> DarkExtraColors
@@ -87,16 +86,12 @@ fun WardrobeTheme(
     }
 }
 
-/** 品牌色、卡片色等 Material 配色之外的颜色 */
+/** 品牌色、卡片色、纸雕层次色等 Material 配色之外的语义色 */
 val MaterialTheme.extraColors: ExtraColors
     @Composable
     @ReadOnlyComposable
     get() = LocalExtraColors.current
 
-/**
- * 让系统动态配色符合本应用的层次：画布（background）略深于卡片与页面（surface），
- * 与固定配色里“浅灰画布 + 白色卡片”（深色为“近黑画布 + 深灰卡片”）的关系一致。
- */
 private fun ColorScheme.withCanvasRoles(dark: Boolean): ColorScheme =
     if (dark) {
         copy(
@@ -114,7 +109,6 @@ private fun ColorScheme.withCanvasRoles(dark: Boolean): ColorScheme =
         )
     }
 
-/** 由（动态）配色推导的附加颜色：品牌色即主色，卡片、底栏、画布按同样的层次取自 surface 系列 */
 private fun dynamicExtraColors(scheme: ColorScheme, dark: Boolean) = ExtraColors(
     brand = scheme.primary,
     imageLabel = if (dark) Color(0x8C000000) else Color(0x73000000),
@@ -122,10 +116,17 @@ private fun dynamicExtraColors(scheme: ColorScheme, dark: Boolean) = ExtraColors
     tabInactive = scheme.onSurfaceVariant,
     navBar = scheme.surface,
     navInactive = scheme.outline,
-    navDivider = if (dark) Color.Transparent else scheme.outlineVariant,
+    navDivider = if (dark) scheme.outlineVariant.copy(alpha = 0.4f) else scheme.outlineVariant,
     raised = if (dark) scheme.surfaceBright else scheme.surfaceContainerLowest,
     trackOff = scheme.surfaceContainerHighest,
     subPageBar = if (dark) scheme.surface else scheme.background,
     formLabel = scheme.onSurfaceVariant,
     hint = scheme.outline,
+    watercolorBlush = scheme.primaryContainer.copy(alpha = if (dark) 0.55f else 0.72f),
+    watercolorSage = scheme.tertiaryContainer.copy(alpha = if (dark) 0.55f else 0.75f),
+    sunbeamHighlight = if (dark) Color(0x1FFFFFFF) else Color(0xB3FFFFFF),
+    paperShadow = if (dark) Color(0x59000000) else Color(0x18000000),
+    starAmber = if (dark) Color(0xFFF7CE86) else Color(0xFFD49B4B),
+    starAmberSoft = if (dark) Color(0xFF382D1E) else Color(0xFFFCF2DF),
+    spriteBlush = if (dark) Color(0xFFFF9EB0) else Color(0xFFF49DAC),
 )

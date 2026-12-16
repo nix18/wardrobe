@@ -278,6 +278,16 @@ class TryOnViewModel @Inject constructor(
                 }
         }
         route.outfitId?.let { id -> viewModelScope.launch { prefillFrom(id) } }
+        viewModelScope.launch {
+            requests.prefillGarmentIds.collect { ids ->
+                if (ids.isNotEmpty()) {
+                    pendingGarments = ids.map { WornGarment(it) }
+                    _state.update { it.copy(selection = emptyMap()) }
+                    applyPendingGarments()
+                    requests.consumePrefill()
+                }
+            }
+        }
     }
 
     fun selectModel(id: String) = _state.update { it.copy(selectedModelId = id) }

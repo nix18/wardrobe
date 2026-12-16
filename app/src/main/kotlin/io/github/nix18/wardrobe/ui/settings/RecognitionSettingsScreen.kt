@@ -3,7 +3,11 @@ package io.github.nix18.wardrobe.ui.settings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
 import io.github.nix18.wardrobe.ui.components.localizedLabel
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.FormValueRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -221,6 +226,27 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
                 )
             }
 
+            var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+            val showAdvanced = advancedExpanded || draft != null
+            FormCard {
+                FormValueRow(
+                    label = stringResource(R.string.provider_advanced),
+                    value = null,
+                    placeholder = stringResource(R.string.v2_wizard_geek_accordion),
+                    onClick = { advancedExpanded = !showAdvanced },
+                    trailing = {
+                        AppIcon(
+                            if (showAdvanced) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
+                            null,
+                            tint = MaterialTheme.colorScheme.outline,
+                            size = 18.dp,
+                        )
+                    },
+                )
+            }
+
+            AnimatedVisibility(showAdvanced) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val defaultLabel = stringResource(R.string.recog_use_default)
             val firstImageLabel = stringResource(R.string.recog_use_first_image)
             val imageSuffix = stringResource(R.string.recog_needs_image_provider)
@@ -305,6 +331,8 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
                 onApply = viewModel::applyEmbedding,
                 onRebuild = viewModel::rebuildIndex,
             )
+                }
+            }
         }
     }
 }

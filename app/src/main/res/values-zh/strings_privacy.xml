@@ -3,7 +3,7 @@
     <string name="privacy_policy_title">隐私政策</string>
     <string name="privacy_policy_link">《隐私政策》</string>
     <string name="privacy_consent_title">欢迎使用小衣柜</string>
-    <string name="privacy_consent_intro">小衣柜在本机管理你的衣物，没有自己的服务器，运营者不会收集你的个人信息。只有在你使用 AI 识别、试穿生成或云同步时，相关照片和数据才会发送到你自己配置的 AI 服务或同步服务。</string>
+    <string name="privacy_consent_intro">欢迎推开这间只属于你的私人小衣帽间 ✨\n\n小衣柜没有后台服务器、也没有广告，所有衣物与照片都安安静静住在这台手机里，我们不会也无法收集你的任何隐私。只有在你主动点亮 AI 助手或开启云备份时，照片才会发往你自己选择的平台哦。</string>
     <string name="privacy_consent_read_before">请阅读</string>
     <string name="privacy_consent_read_after">了解详细内容。点“同意”即表示你已阅读并同意该政策。</string>
     <string name="privacy_consent_agree">同意</string>

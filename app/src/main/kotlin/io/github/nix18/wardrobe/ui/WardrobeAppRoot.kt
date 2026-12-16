@@ -7,8 +7,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -233,8 +237,8 @@ private fun SystemBarIcons(darkStatusBar: Boolean, darkNavigationBar: Boolean) {
 }
 
 /**
- * 底栏：四个“图标 + 文字”的标签（选中为主色），中间是主色圆形的添加按钮。
- * [badges] 为图标右上角的数字角标。
+ * 悬浮纸雕胶囊底栏（Floating Pill Dock）：
+ * 圆润暖白胶囊底座，选中标签带柔和杏粉底晕，中央为带缝线装饰圈的火漆印章主按钮。
  */
 @Composable
 internal fun BottomBar(
@@ -243,11 +247,23 @@ internal fun BottomBar(
     onAdd: () -> Unit,
     badges: Map<TopLevelDestination, Int> = emptyMap(),
 ) {
-    Surface(color = MaterialTheme.extraColors.navBar) {
-        Column(Modifier.navigationBarsPadding()) {
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.extraColors.navDivider)
+    val extra = MaterialTheme.extraColors
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(30.dp),
+            color = extra.navBar,
+            shadowElevation = 4.dp,
+            border = BorderStroke(0.9.dp, extra.navDivider),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Row(
-                Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val items = TopLevelDestination.entries
@@ -271,20 +287,31 @@ private fun NavItem(
         if (selected) MaterialTheme.extraColors.brand else MaterialTheme.extraColors.navInactive,
         label = "nav",
     )
+    val pillBg by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f) else MaterialTheme.extraColors.navBar.copy(alpha = 0f),
+        label = "nav-pill",
+    )
     Column(
         modifier
             .fillMaxHeight()
+            .clip(RoundedCornerShape(22.dp))
             .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item) }),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box {
-            AppIcon(item.icon, null, tint = color, size = 24.dp)
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .background(pillBg)
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(item.icon, null, tint = color, size = 22.dp)
             if (badge > 0) {
-                CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+                CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp))
             }
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             stringResource(item.label),
             fontSize = 11.sp,
@@ -319,16 +346,23 @@ internal fun CountBadge(count: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val extra = MaterialTheme.extraColors
     Box(modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(44.dp)
+                .size(46.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.extraColors.brand)
+                .background(extra.brand)
+                .atelierFrame(
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.42f),
+                    inset = 3.5.dp,
+                    cornerRadius = 20.dp,
+                    strokeWidth = 0.9.dp,
+                )
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(R.drawable.ic_plus_bold, stringResource(R.string.nav_add), tint = MaterialTheme.colorScheme.onPrimary, size = 22.dp)
+            AppIcon(R.drawable.ic_plus_bold, stringResource(R.string.nav_add), tint = MaterialTheme.colorScheme.onPrimary, size = 21.dp)
         }
     }
 }
@@ -352,43 +386,76 @@ internal fun AddGarmentOptions(
     onGallery: () -> Unit,
     onBatch: () -> Unit,
 ) {
-    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
-        AddOption(R.drawable.ic_photo_camera, R.string.wardrobe_add_camera, R.string.wardrobe_add_camera_desc, onCamera)
-        AddOption(R.drawable.ic_photo_library, R.string.wardrobe_add_gallery, R.string.wardrobe_add_gallery_desc, onGallery)
-        AddOption(R.drawable.ic_add_photo_alternate, R.string.wardrobe_batch_import, R.string.wardrobe_batch_import_desc, onBatch)
+    Column(
+        Modifier.padding(start = 14.dp, end = 14.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AddOption(
+            icon = R.drawable.ic_photo_camera,
+            badgeBg = MaterialTheme.colorScheme.primaryContainer,
+            badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
+            title = R.string.wardrobe_add_camera,
+            description = R.string.wardrobe_add_camera_desc,
+            onClick = onCamera,
+        )
+        AddOption(
+            icon = R.drawable.ic_photo_library,
+            badgeBg = MaterialTheme.colorScheme.tertiaryContainer,
+            badgeFg = MaterialTheme.colorScheme.onTertiaryContainer,
+            title = R.string.wardrobe_add_gallery,
+            description = R.string.wardrobe_add_gallery_desc,
+            onClick = onGallery,
+        )
+        AddOption(
+            icon = R.drawable.ic_add_photo_alternate,
+            badgeBg = MaterialTheme.extraColors.starAmberSoft,
+            badgeFg = MaterialTheme.extraColors.brand,
+            title = R.string.wardrobe_batch_import,
+            description = R.string.wardrobe_batch_import_desc,
+            onClick = onBatch,
+        )
     }
 }
 
 @Composable
 private fun AddOption(
     @DrawableRes icon: Int,
+    badgeBg: androidx.compose.ui.graphics.Color,
+    badgeFg: androidx.compose.ui.graphics.Color,
     @StringRes title: Int,
     @StringRes description: Int,
     onClick: () -> Unit,
 ) {
-    Row(
-        Modifier
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 22.dp)
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
-            Spacer(Modifier.height(2.dp))
-            Text(
-                stringResource(description),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(badgeBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(icon, null, tint = badgeFg, size = 22.dp)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 18.dp)
         }
     }
 }

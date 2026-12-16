@@ -14,6 +14,7 @@ import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.data.tasks.BatchImporter
 import io.github.nix18.wardrobe.data.tasks.ImportProgress
+import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
 import io.github.nix18.wardrobe.work.WorkScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,6 +60,7 @@ class WardrobeViewModel @Inject constructor(
     private val scheduler: WorkScheduler,
     private val importer: BatchImporter,
     requests: WardrobeRequests,
+    private val tryOnRequests: TryOnRequests,
 ) : ViewModel() {
 
     private val filters = MutableStateFlow(WardrobeFilters())
@@ -138,6 +140,11 @@ class WardrobeViewModel @Inject constructor(
 
     fun consumeMessage() {
         _messages.value = null
+    }
+
+    /** 把「摇一套」选出的单品送进魔法试衣镜预选 */
+    fun prefillTryOn(ids: List<String>) {
+        tryOnRequests.prefillGarments(ids)
     }
 
     /** 识别失败的衣物重新排队识别 */

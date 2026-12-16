@@ -9,7 +9,7 @@
 <p align="center">拍照收衣服，AI 补标签，一句话找出来，挑几件让模特穿给你看。</p>
 
 <p align="center">
-  <a href="https://nix18.github.io/wardrobe-website/zh/download/"><img src="https://img.shields.io/github/v/release/nix18/wardrobe-website?label=%E4%B8%8B%E8%BD%BD&color=B85A35" alt="下载"></a>
+  <a href="https://nix18.github.io/wardrobe-website/zh/download/"><img src="https://img.shields.io/github/v/release/nix18/wardrobe-website?label=%E4%B8%8B%E8%BD%BD&color=B85D6F" alt="下载"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/license-GPL--3.0-6B5E53" alt="GPL-3.0">
 </p>
@@ -54,7 +54,7 @@
 
 ![侧边栏、添加衣物、深色模式、壁纸取色](docs/images/more.png)
 
-浅灰底、白卡片，陶土色 `#B85A35` 只用在选中、收藏和主按钮上。图标都是自己画的线条图标；应用图标是一面落地试衣镜加两颗星光，支持 Android 13 的主题图标。
+温润棉浆水彩纸底色、纯净手帐白卡，干枯山茶玫瑰豆沙粉 `#B85D6F` 点亮选中、收藏与火漆加号按钮；工坊猫咪「绒绒」在顶栏陪伴整理，支持「画廊 ↔ 和纸胶带手帐画册」双视图切换、「今日穿搭灵感翻牌」三卡 3D 拼贴桌与 30 秒零术语 AI 点亮向导。夜间切换柔和梳妆台夜灯散景，支持壁纸动态取色与 Android 13 主题图标。
 
 ## 接哪些 AI
 

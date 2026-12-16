@@ -12,6 +12,7 @@ import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.ai.AiService
@@ -193,6 +194,32 @@ class GarmentEditViewModel @Inject constructor(
 
     fun toggleStyle(id: String) = editDraft { d ->
         d.copy(styleIds = if (id in d.styleIds) d.styleIds - id else d.styleIds + id)
+    }
+
+    /** 一级快捷分类胶囊：同步更新单品试穿版型并置 enabled = wearable，确保无 AI 手动录衣也能直接进晾衣绳、摇一套和魔法试衣镜 */
+    fun setQuickCategory(categoryId: String) = editDraft { draft ->
+        val snapshot = _state.value.taxonomy
+        val catalog = snapshot.catalog
+        val garmentType = catalog.type(categoryId)
+        val currentParts = draft.partsForEditing(snapshot)
+        val coverId = draft.images.firstOrNull()?.key
+        val first = (currentParts.firstOrNull() ?: TryOnPart(garmentType, id = Ids.newId(), imageId = coverId))
+            .copy(
+                categoryId = categoryId,
+                type = garmentType,
+                enabled = garmentType.wearable,
+                imageId = coverId,
+            )
+        val rest = if (currentParts.size > 1) currentParts.drop(1) else emptyList()
+        draft.copy(
+            categoryIds = listOf(categoryId),
+            tryOn = draft.tryOn.copy(
+                type = GarmentType.AUTO,
+                parts = emptyList(),
+                detected = listOf(catalog.classify(first, listOf(categoryId))) + rest,
+                partsEdited = true,
+            ),
+        )
     }
 
     fun toggleFavorite() = editDraft { it.copy(favorite = !it.favorite) }

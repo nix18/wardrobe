@@ -1,7 +1,14 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -144,12 +151,41 @@ fun PrivacyConsentDialog(onAgree: () -> Unit, onDisagree: () -> Unit) {
             ) { append(linkText) }
             append(after)
         }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-        )
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            RongrongCatAvatar(mood = RongrongMood.COZY, purring = true, size = 54.dp)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(
+                    stringResource(R.string.v2_privacy_badge_local),
+                    stringResource(R.string.v2_privacy_badge_clean),
+                    stringResource(R.string.v2_privacy_badge_encrypted),
+                ).forEach { badge ->
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        Text(
+                            badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     if (showPolicy) {
         Dialog(onDismissRequest = { showPolicy = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

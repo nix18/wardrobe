@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nix18.github.io/wardrobe-website/download/?lang=en"><img src="https://img.shields.io/github/v/release/nix18/wardrobe-website?label=Download&color=B85A35" alt="Download"></a>
+  <a href="https://nix18.github.io/wardrobe-website/download/?lang=en"><img src="https://img.shields.io/github/v/release/nix18/wardrobe-website?label=Download&color=B85D6F" alt="Download"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/license-GPL--3.0-6B5E53" alt="GPL-3.0">
 </p>
@@ -56,7 +56,7 @@ Sync through Google Drive, WebDAV (Nutstore, Nextcloud, or Synology), or FTP/FTP
 
 ![Sidebar, add garment, dark mode, and dynamic colors](docs/images/en/more.png)
 
-The interface uses pale gray backgrounds, white cards, original line icons, and a clay accent color. It supports dark mode, wallpaper colors, and Android 13 themed icons.
+The v2.0 interface uses warm cotton watercolor paper backgrounds, crisp lookbook cards, dusty camellia rose (`#B85D6F`) accents, a purring studio cat companion (“Rongrong”), a Washi-Tape Lookbook Scrapbook view, a 3D-flipping OOTD Card Spread, and a 30-second one-paste AI setup guide. It supports boudoir-lamp dark mode, wallpaper colors, and Android 13 themed icons.
 
 ## AI providers
 

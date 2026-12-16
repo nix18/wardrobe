@@ -94,6 +94,7 @@ fun AppNavHost(
                     onOpenAiSettings = openAiSettings,
                     onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
                     onOpenDrawer = onOpenDrawer,
+                    onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
                 )
             }
         }

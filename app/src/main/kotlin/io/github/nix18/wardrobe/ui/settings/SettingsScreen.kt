@@ -3,9 +3,16 @@ package io.github.nix18.wardrobe.ui.settings
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.os.Build
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
+import io.github.nix18.wardrobe.ui.components.atelier.MiniLookbookStrip
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -281,10 +288,13 @@ internal class MeActions(
 @Composable
 internal fun MeContent(state: SettingsOverview, actions: MeActions, language: AppLanguage = AppLanguage.SYSTEM) {
     val onNavigate = actions.onNavigate
+    var geekAiExpanded by remember { mutableStateOf(false) }
+    val busyTasks = state.analysisTasks + state.imageTasks
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { MeTopBar(actions.onOpenDrawer) },
+        topBar = { MeTopBar(actions.onOpenDrawer, busyTasks > 0) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             OverviewCard(state, actions)
@@ -310,25 +320,43 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions, language: Ap
                 )
                 GroupDivider()
                 SettingsItem(
-                    title = stringResource(R.string.settings_prompts),
-                    subtitle = stringResource(R.string.settings_prompts_summary),
-                    icon = R.drawable.ic_edit_note,
-                    onClick = { onNavigate(PromptTemplatesRoute) },
-                )
-                GroupDivider()
-                SettingsItem(
-                    title = stringResource(R.string.settings_recognition),
-                    subtitle = stringResource(R.string.settings_recognition_summary),
+                    title = stringResource(R.string.v2_settings_geek_ai_toggle),
                     icon = R.drawable.ic_tune,
-                    onClick = { onNavigate(RecognitionSettingsRoute) },
+                    onClick = { geekAiExpanded = !geekAiExpanded },
+                    trailing = {
+                        AppIcon(
+                            if (geekAiExpanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
+                            null,
+                            tint = MaterialTheme.colorScheme.outline,
+                            size = 19.dp,
+                        )
+                    },
                 )
-                GroupDivider()
-                SettingsItem(
-                    title = stringResource(R.string.settings_ai_log),
-                    subtitle = stringResource(R.string.settings_ai_log_summary),
-                    icon = R.drawable.ic_description,
-                    onClick = { onNavigate(AiLogRoute) },
-                )
+                AnimatedVisibility(geekAiExpanded) {
+                    Column {
+                        GroupDivider()
+                        SettingsItem(
+                            title = stringResource(R.string.settings_prompts),
+                            subtitle = stringResource(R.string.settings_prompts_summary),
+                            icon = R.drawable.ic_edit_note,
+                            onClick = { onNavigate(PromptTemplatesRoute) },
+                        )
+                        GroupDivider()
+                        SettingsItem(
+                            title = stringResource(R.string.settings_recognition),
+                            subtitle = stringResource(R.string.settings_recognition_summary),
+                            icon = R.drawable.ic_tune,
+                            onClick = { onNavigate(RecognitionSettingsRoute) },
+                        )
+                        GroupDivider()
+                        SettingsItem(
+                            title = stringResource(R.string.settings_ai_log),
+                            subtitle = stringResource(R.string.settings_ai_log_summary),
+                            icon = R.drawable.ic_description,
+                            onClick = { onNavigate(AiLogRoute) },
+                        )
+                    }
+                }
             }
 
             SectionHeader(stringResource(R.string.settings_section_wardrobe))
@@ -411,34 +439,55 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions, language: Ap
 }
 
 @Composable
-private fun MeTopBar(onOpenDrawer: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+private fun MeTopBar(onOpenDrawer: () -> Unit, tailorBusy: Boolean) {
+    AtelierBackdrop(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 4.dp),
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onOpenDrawer) {
                 AppIcon(R.drawable.ic_menu, stringResource(R.string.nav_menu))
             }
-            Text(
-                stringResource(R.string.nav_me),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(
+                    stringResource(R.string.nav_me),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.v2_me_motto),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            InteractiveRongrong(
+                mood = if (tailorBusy) RongrongMood.STYLING else null,
+                spriteSize = 44.dp,
             )
         }
     }
 }
 
 /**
- * 衣橱概览：标志、名称与同步状态（点击进入云同步）；四项数量统计，分别进入衣柜（全部 / 只看收藏）、
- * 试穿记录与模特管理；最近添加的衣物，点开详情。
+ * 私人衣帽间手帐名片卡：
+ * 展示标志、名称与安心隐私徽章、四格缝线统计贴纸，以及挂在麻绳木夹上的最近 4 件美衣拍立得。
  */
 @Composable
 private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
+    val extra = MaterialTheme.extraColors
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.extraColors.card,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        color = extra.card,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .atelierFrame(color = extra.starAmber.copy(alpha = 0.30f), inset = 5.dp, cornerRadius = 17.dp),
     ) {
         Column {
             Row(
@@ -451,29 +500,36 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
                 Image(
                     painter = painterResource(R.drawable.ic_logo),
                     contentDescription = null,
-                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)),
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     val sync = state.settings.sync
-                    Text(
-                        when {
-                            sync.type == SyncBackendType.NONE -> stringResource(R.string.me_sync_off)
-                            !sync.isReady -> sync.type.localizedLabel() + " · " + stringResource(R.string.settings_sync_not_signed_in)
-                            else -> sync.type.localizedLabel() + (state.settings.lastSyncMessage?.let { " · $it" }.orEmpty())
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val pillText = when {
+                        sync.type == SyncBackendType.NONE -> stringResource(R.string.me_sync_off)
+                        !sync.isReady -> sync.type.localizedLabel() + " · " + stringResource(R.string.settings_sync_not_signed_in)
+                        else -> "☁️ " + sync.type.localizedLabel() + (state.settings.lastSyncMessage?.let { " · $it" }.orEmpty())
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        Text(
+                            pillText,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
                 }
                 AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 20.dp)
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
                 Stat(state.garmentCount, stringResource(R.string.me_stat_garments), { actions.onOpenWardrobe(false) }, Modifier.weight(1f))
                 Stat(state.favoriteCount, stringResource(R.string.me_stat_favorites), { actions.onOpenWardrobe(true) }, Modifier.weight(1f))
                 Stat(state.outfitCount, stringResource(R.string.me_stat_outfits), actions.onOpenTryOnHistory, Modifier.weight(1f))
@@ -484,7 +540,7 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
                     Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button, onClick = { actions.onOpenWardrobe(false) })
-                        .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+                        .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -500,28 +556,12 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
                     )
                     AppIcon(R.drawable.ic_chevron_right, null, tint = MaterialTheme.colorScheme.outline, size = 16.dp)
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // 固定四格，不足时留空，缩略图大小保持一致
-                    repeat(4) { i ->
-                        val item = state.recent.getOrNull(i)
-                        if (item != null) {
-                            LocalImage(
-                                item.thumbName,
-                                item.name.ifBlank { stringResource(R.string.me_recent_item, i + 1) },
-                                Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable(role = Role.Button) { actions.onNavigate(GarmentDetailRoute(item.id)) },
-                            )
-                        } else {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
+                val itemFallback = stringResource(R.string.me_recent)
+                MiniLookbookStrip(
+                    recent = state.recent,
+                    fallbackLabel = { idx -> "$itemFallback $idx" },
+                    onOpenGarment = { id -> actions.onNavigate(GarmentDetailRoute(id)) },
+                )
             }
         }
     }
@@ -546,14 +586,18 @@ private fun Stat(value: Int, label: String, onClick: () -> Unit, modifier: Modif
 @Composable
 private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
     val tasks = state.analysisTasks + state.imageTasks
+    val extra = MaterialTheme.extraColors
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.extraColors.card,
+        color = extra.card,
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp)) {
             Shortcut(
                 icon = R.drawable.ic_checklist,
+                badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
                 title = stringResource(R.string.tasks_title),
                 subtitle = if (tasks > 0) stringResource(R.string.me_quick_tasks_running, tasks) else stringResource(R.string.me_quick_tasks_none),
                 onClick = { actions.onNavigate(TaskCenterRoute()) },
@@ -561,6 +605,8 @@ private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
             )
             Shortcut(
                 icon = R.drawable.ic_mannequin,
+                badgeBg = extra.starAmberSoft,
+                badgeFg = extra.brand,
                 title = stringResource(R.string.settings_bodies),
                 subtitle = if (state.bodyCount > 0) stringResource(R.string.me_quick_models, state.bodyCount) else stringResource(R.string.me_quick_models_none),
                 onClick = { actions.onNavigate(BodyProfilesRoute) },
@@ -568,6 +614,8 @@ private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
             )
             Shortcut(
                 icon = R.drawable.ic_sparkle,
+                badgeBg = MaterialTheme.colorScheme.tertiaryContainer,
+                badgeFg = MaterialTheme.colorScheme.onTertiaryContainer,
                 title = stringResource(R.string.tryon_history),
                 subtitle = if (state.outfitCount > 0) stringResource(R.string.me_quick_outfits, state.outfitCount) else stringResource(R.string.me_quick_outfits_none),
                 onClick = actions.onOpenTryOnHistory,
@@ -575,6 +623,8 @@ private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
             )
             Shortcut(
                 icon = R.drawable.ic_scan,
+                badgeBg = MaterialTheme.colorScheme.secondaryContainer,
+                badgeFg = MaterialTheme.colorScheme.onSecondaryContainer,
                 title = stringResource(R.string.search_tab_image),
                 subtitle = stringResource(R.string.me_quick_dedupe),
                 onClick = actions.onOpenDedupe,
@@ -587,6 +637,8 @@ private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
 @Composable
 private fun Shortcut(
     @DrawableRes icon: Int,
+    badgeBg: androidx.compose.ui.graphics.Color,
+    badgeFg: androidx.compose.ui.graphics.Color,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -600,10 +652,10 @@ private fun Shortcut(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(44.dp).clip(CircleShape).background(badgeBg),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 22.dp)
+            AppIcon(icon, null, tint = badgeFg, size = 21.dp)
         }
         Spacer(Modifier.height(8.dp))
         Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

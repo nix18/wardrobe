@@ -74,6 +74,10 @@ import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.garment.DuplicateCandidateUi
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlin.math.roundToInt
 
@@ -89,12 +93,12 @@ fun SearchScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
+            AtelierBackdrop(Modifier.fillMaxWidth()) {
                 TextTabs(
                     titles = listOf(stringResource(R.string.search_tab_tags), stringResource(R.string.search_tab_image)),
                     selected = tab,
                     onSelect = { tab = it },
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().height(54.dp),
                 )
             }
         },
@@ -207,9 +211,19 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                     )
 
                     state.suggestion?.let { suggestion ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            Text("AI 建议：" + (listOfNotNull(suggestion.category) + suggestion.styles + suggestion.tags.allValues()).distinct().joinToString("、"), style = MaterialTheme.typography.bodySmall)
-                            Row { TextButton(onClick = actions.onApplySuggestion) { Text(stringResource(R.string.search_apply_filters)) }; TextButton(onClick = actions.onDismissSuggestion) { Text(stringResource(R.string.search_dismiss_filters)) } }
+                        val summary = (listOfNotNull(suggestion.category) + suggestion.styles + suggestion.tags.allValues()).distinct().joinToString(" · ")
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(stringResource(R.string.v2_search_ai_note, summary), style = MaterialTheme.typography.bodySmall)
+                                Row {
+                                    TextButton(onClick = actions.onApplySuggestion) { Text(stringResource(R.string.search_apply_filters)) }
+                                    TextButton(onClick = actions.onDismissSuggestion) { Text(stringResource(R.string.search_dismiss_filters)) }
+                                }
+                            }
                         }
                     }
                     // 已选标签
@@ -429,15 +443,39 @@ private fun DuplicateCheckContent(
         if (state.finished) {
             item {
                 val duplicates = state.duplicates
-                NoticeCard(
-                    text = if (duplicates.isNotEmpty()) {
-                        stringResource(R.string.dedupe_result_duplicate, duplicates.size)
-                    } else {
-                        stringResource(R.string.dedupe_result_unique)
-                    },
-                    icon = if (duplicates.isNotEmpty()) R.drawable.ic_warning else R.drawable.ic_done_all,
-                    isError = duplicates.isNotEmpty(),
-                )
+                if (duplicates.isNotEmpty()) {
+                    // 去说教正向庆祝卡：发现已有姐妹款是省钱唤醒旧爱的小确幸（鼠尾草绿勋章卡，告别刺眼报错红）
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .atelierFrame(
+                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f),
+                                inset = 4.dp,
+                                cornerRadius = 14.dp,
+                            ),
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                stringResource(R.string.v2_dedupe_calm_badge),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                stringResource(R.string.dedupe_result_duplicate, duplicates.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                } else {
+                    NoticeCard(
+                        text = stringResource(R.string.dedupe_result_unique),
+                        icon = R.drawable.ic_sparkle,
+                        onCanvas = true,
+                    )
+                }
             }
         }
         items(state.candidates, key = { it.garmentId }) { candidate ->
@@ -486,7 +524,7 @@ private fun CandidateCard(candidate: DuplicateCandidateUi, onClick: () -> Unit) 
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSame) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = if (isSame) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f) else MaterialTheme.extraColors.card,
         ),
     ) {
         Row(Modifier.padding(12.dp)) {
@@ -494,25 +532,27 @@ private fun CandidateCard(candidate: DuplicateCandidateUi, onClick: () -> Unit) 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(candidate.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                Text(
-                    buildString {
-                        append(stringResource(R.string.dedupe_tag_similarity, (candidate.tagScore * 100).roundToInt()))
-                        candidate.imageScore?.let { append("  ·  ").append(stringResource(R.string.dedupe_image_similarity, (it * 100).roundToInt())) }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Spacer(Modifier.height(4.dp))
                 when {
                     candidate.error != null -> Text(stringResource(R.string.dedupe_compare_failed, candidate.error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     verdict == null -> Text(stringResource(R.string.dedupe_not_compared), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                     else -> {
-                        Text(
-                            if (verdict.same) stringResource(R.string.dedupe_same, (verdict.confidence * 100).roundToInt())
-                            else stringResource(R.string.dedupe_different, (verdict.confidence * 100).roundToInt()),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (verdict.same) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (verdict.same) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (verdict.same) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        ) {
+                            Text(
+                                text = if (verdict.same) {
+                                    stringResource(R.string.v2_dedupe_twin_tag, (verdict.confidence * 100).roundToInt())
+                                } else {
+                                    stringResource(R.string.v2_dedupe_distinct_tag)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
                         if (verdict.reason.isNotBlank()) Text(verdict.reason, style = MaterialTheme.typography.bodySmall)
                         if (verdict.differences.isNotEmpty()) {
                             Text(

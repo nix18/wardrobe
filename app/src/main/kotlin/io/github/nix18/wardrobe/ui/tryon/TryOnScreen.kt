@@ -4,9 +4,19 @@ import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -239,15 +249,24 @@ internal fun TryOnContent(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.tryon_title)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                actions = {
-                    IconButton(onClick = actions.onManageModels) {
-                        AppIcon(R.drawable.ic_mannequin, stringResource(R.string.tryon_manage_models))
-                    }
-                },
-            )
+            AtelierBackdrop(Modifier.fillMaxWidth()) {
+                CenterAlignedTopAppBar(
+                    title = { Text(stringResource(R.string.tryon_title)) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                    actions = {
+                        InteractiveRongrong(
+                            mood = if (state.job?.running == true) RongrongMood.STYLING else null,
+                            spriteSize = 42.dp,
+                        )
+                        IconButton(onClick = actions.onManageModels) {
+                            AppIcon(R.drawable.ic_mannequin, stringResource(R.string.tryon_manage_models))
+                        }
+                    },
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -259,13 +278,56 @@ internal fun TryOnContent(
         ) {
             if (!state.hasImageProvider) {
                 item(key = "provider") {
-                    NoticeCard(
-                        text = stringResource(R.string.body_need_image_provider),
-                        icon = R.drawable.ic_warning,
-                        onCanvas = true,
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        action = { TextButton(onClick = actions.onOpenAiSettings) { Text(stringResource(R.string.body_add_image_provider)) } },
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.extraColors.card,
+                        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp)
+                            .atelierFrame(
+                                color = MaterialTheme.extraColors.starAmber.copy(alpha = 0.34f),
+                                inset = 4.5.dp,
+                                cornerRadius = 15.dp,
+                            ),
+                    ) {
+                        Row(
+                            Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ill_cat_star),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(62.dp, 54.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.v2_tryon_magic_card_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    stringResource(R.string.v2_tryon_magic_card_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                FilledTonalButton(
+                                    onClick = actions.onOpenAiSettings,
+                                    modifier = Modifier.heightIn(min = 36.dp),
+                                ) {
+                                    AppIcon(R.drawable.ic_sparkle, null, size = 15.dp)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(stringResource(R.string.v2_tryon_magic_card_btn), fontSize = 12.5.sp)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -723,12 +785,13 @@ private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier 
         modifier
             .clip(FeedCardShape)
             .background(MaterialTheme.extraColors.card)
+            .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant, FeedCardShape)
             .clickable(onClick = onClick),
     ) {
-        Box {
+        Box(Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp)) {
             GeneratedImage(
                 path = outfit.views.firstOrNull()?.let(outfit::image),
-                modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f),
+                modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(12.dp)),
                 aiGenerated = true,
             )
             if (outfit.views.size > 1) {

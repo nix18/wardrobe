@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +36,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /** 抽屉里的入口 */
 enum class DrawerEntry(@DrawableRes val icon: Int, @StringRes val label: Int) {
@@ -50,14 +56,10 @@ enum class DrawerEntry(@DrawableRes val icon: Int, @StringRes val label: Int) {
     SETTINGS(R.drawable.ic_settings, R.string.drawer_settings),
 }
 
-/**
- * 左侧抽屉：顶部是应用标志与名称，下面按用途分组的入口（线性图标 + 文字），组间细线分隔；
- * 有后台任务时“后台任务”一行显示数量角标。
- */
 @Composable
 internal fun AppDrawer(taskCount: Int, onEntry: (DrawerEntry) -> Unit, modifier: Modifier = Modifier) {
     ModalDrawerSheet(
-        modifier = modifier.width(300.dp),
+        modifier = modifier.width(304.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
         windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
@@ -65,7 +67,6 @@ internal fun AppDrawer(taskCount: Int, onEntry: (DrawerEntry) -> Unit, modifier:
     }
 }
 
-/** 入口分组：导入与任务、分类管理、试穿与服务、工具 */
 private val DrawerGroups = listOf(
     listOf(DrawerEntry.IMPORT, DrawerEntry.TASKS),
     listOf(DrawerEntry.CATEGORIES, DrawerEntry.STYLES, DrawerEntry.LOCATIONS),
@@ -79,36 +80,68 @@ internal fun DrawerContent(taskCount: Int, onEntry: (DrawerEntry) -> Unit) {
         Modifier
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .navigationBarsPadding(),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        DrawerGroups.forEachIndexed { index, group ->
-            if (index > 0) {
-                HorizontalDivider(
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
+        // 水彩衣帽间目录头图 + 工坊猫咪「绒绒」迎接
+        AtelierBackdrop(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.v2_wardrobe_subtitle_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                RongrongCatAvatar(
+                    mood = if (taskCount > 0) RongrongMood.STYLING else RongrongMood.COZY,
+                    size = 44.dp,
                 )
             }
-            group.forEach { entry ->
-                DrawerRow(entry, onEntry, count = if (entry == DrawerEntry.TASKS) taskCount else 0)
+        }
+
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            DrawerGroups.forEachIndexed { index, group ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                group.forEach { entry ->
+                    DrawerRow(entry, onEntry, count = if (entry == DrawerEntry.TASKS) taskCount else 0)
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.v2_drawer_footer),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                )
             }
         }
     }
@@ -119,14 +152,14 @@ private fun DrawerRow(entry: DrawerEntry, onEntry: (DrawerEntry) -> Unit, count:
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 50.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = { onEntry(entry) })
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(entry.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 22.dp)
-        Spacer(Modifier.width(16.dp))
+        AppIcon(entry.icon, null, tint = MaterialTheme.extraColors.brand.copy(alpha = 0.85f), size = 21.dp)
+        Spacer(Modifier.width(15.dp))
         Text(
             stringResource(entry.label),
             style = MaterialTheme.typography.bodyLarge,

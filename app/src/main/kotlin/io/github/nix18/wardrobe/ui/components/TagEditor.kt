@@ -57,14 +57,27 @@ fun TagEditor(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                 ) {
-                    // 已有的值为浅红胶囊，点按删除；末尾灰色“+ 添加”
-                    tags[dimension].forEach { value ->
+                    // 已有的值为柔和主色胶囊，点按删除；颜色与季节维度未满 2 项时直接内联展示 4 个高频快捷候选，免去每次弹窗
+                    val currentValues = tags[dimension]
+                    currentValues.forEach { value ->
                         TagPill(
                             text = value,
                             selected = true,
                             onClick = { onRemove(dimension, value) },
                             trailing = { AppIcon(R.drawable.ic_close, stringResource(R.string.action_delete), size = 12.dp) },
                         )
+                    }
+                    if (currentValues.size < 2 && (dimension == TagDimension.COLOR || dimension == TagDimension.SEASON)) {
+                        suggestions(dimension)
+                            .filter { it !in currentValues }
+                            .take(4)
+                            .forEach { quick ->
+                                TagPill(
+                                    text = "+ $quick",
+                                    selected = false,
+                                    onClick = { onAdd(dimension, quick) },
+                                )
+                            }
                     }
                     TagPill(
                         text = stringResource(R.string.tag_add),

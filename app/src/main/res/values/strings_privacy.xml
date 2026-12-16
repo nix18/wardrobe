@@ -3,7 +3,7 @@
     <string name="privacy_policy_title">Privacy policy</string>
     <string name="privacy_policy_link">Privacy policy</string>
     <string name="privacy_consent_title">Welcome to Wardrobe</string>
-    <string name="privacy_consent_intro">Wardrobe manages clothes on your device and has no backend of its own. The developer does not collect your personal information. When you use AI recognition, try-on, or cloud sync, relevant photos and data go to the AI or sync service you configured.</string>
+    <string name="privacy_consent_intro">Welcome to your cozy, private little dressing room ✨\n\nWardrobe has no backend servers and zero ads — your clothes and photos live quietly on your own phone. Photos are only sent to the AI or cloud backup services you personally choose to connect.</string>
     <string name="privacy_consent_read_before">Read the\u0020</string>
     <string name="privacy_consent_read_after">\u0020for details. By tapping Agree, you confirm that you have read and accept the policy.</string>
     <string name="privacy_consent_agree">Agree</string>

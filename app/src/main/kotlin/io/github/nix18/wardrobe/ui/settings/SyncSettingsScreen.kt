@@ -10,7 +10,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import io.github.nix18.wardrobe.ui.components.TagPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -293,10 +296,46 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
             return@Scaffold
         }
         val config = state.config
+        var showNutstoreGuide by rememberSaveable { mutableStateOf(false) }
         Column(
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // 第一主角：零门槛手机打包压缩包备份（换手机最省心）
+            FormCard(
+                title = stringResource(R.string.v2_sync_zip_card_title),
+                footer = stringResource(R.string.v2_sync_zip_card_desc),
+            ) {
+                FormBlock {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                val date = SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date())
+                                exportLauncher.launch("wardrobe-backup-$date.zip")
+                            },
+                            enabled = !state.backupBusy,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        ) {
+                            Text(stringResource(R.string.sync_export))
+                        }
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                            enabled = !state.backupBusy,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        ) {
+                            if (state.backupBusy) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(stringResource(R.string.sync_import))
+                        }
+                    }
+                }
+            }
+
             FormCard(title = stringResource(R.string.sync_section_cloud), footer = stringResource(R.string.sync_intro)) {
                 SegmentedChoice(
                     options = BACKEND_OPTIONS,
@@ -313,6 +352,52 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                 }
                 if (config.type == SyncBackendType.WEBDAV || config.type == SyncBackendType.FTP) {
                     val isWebDav = config.type == SyncBackendType.WEBDAV
+                    if (isWebDav) {
+                        FormBlock {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TagPill(
+                                    text = stringResource(R.string.v2_sync_nutstore_fill),
+                                    selected = config.url.contains("jianguoyun"),
+                                    onClick = {
+                                        viewModel.update {
+                                            it.copy(
+                                                url = "https://dav.jianguoyun.com/dav/",
+                                                remoteDir = it.remoteDir.ifBlank { "wardrobe" },
+                                            )
+                                        }
+                                        showNutstoreGuide = true
+                                    },
+                                )
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.small)
+                                        .clickable { showNutstoreGuide = !showNutstoreGuide }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.v2_sync_nutstore_guide_title),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AppIcon(
+                                        if (showNutstoreGuide) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        size = 18.dp,
+                                    )
+                                }
+                                AnimatedVisibility(showNutstoreGuide) {
+                                    NoticeCard(
+                                        text = stringResource(R.string.v2_sync_nutstore_guide_body),
+                                        icon = R.drawable.ic_info,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     AppTextField(
                         value = config.url,
                         onValueChange = { v -> viewModel.update { it.copy(url = v) } },
@@ -419,31 +504,6 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         )
                     }
                 }
-            }
-
-            FormCard(title = stringResource(R.string.sync_section_backup), footer = stringResource(R.string.sync_backup_intro)) {
-                FormValueRow(
-                    label = stringResource(R.string.sync_export),
-                    value = null,
-                    placeholder = stringResource(R.string.sync_export_desc),
-                    enabled = !state.backupBusy,
-                    onClick = {
-                        val date = SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date())
-                        exportLauncher.launch("wardrobe-backup-$date.zip")
-                    },
-                )
-                FormValueRow(
-                    label = stringResource(R.string.sync_import),
-                    value = null,
-                    placeholder = stringResource(R.string.sync_import_desc),
-                    enabled = !state.backupBusy,
-                    onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                    trailing = if (state.backupBusy) {
-                        { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }
-                    } else {
-                        null
-                    },
-                )
             }
         }
     }

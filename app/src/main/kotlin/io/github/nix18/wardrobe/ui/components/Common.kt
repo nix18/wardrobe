@@ -1,8 +1,16 @@
 package io.github.nix18.wardrobe.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,24 +102,54 @@ fun EmptyState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
+    @DrawableRes illustration: Int? = if (icon == R.drawable.ic_hanger) R.drawable.ill_empty_wardrobe else null,
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
+    val extra = MaterialTheme.extraColors
     Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.fillMaxSize().padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // 大号灰色线性图标，不加底色（放在浅灰画布或白色页面上都清楚）
-        AppIcon(icon, null, tint = MaterialTheme.colorScheme.outline, size = 64.dp)
-        Spacer(Modifier.height(16.dp))
+        if (illustration != null) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = extra.card,
+                shadowElevation = 3.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Image(
+                    painter = painterResource(illustration),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(6.dp)
+                        .size(148.dp)
+                        .clip(RoundedCornerShape(18.dp)),
+                )
+            }
+        } else {
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(icon, null, tint = extra.brand, size = 34.dp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        if (message.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(20.dp))
         actions()
     }
