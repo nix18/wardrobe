@@ -74,6 +74,7 @@ import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagEditor
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.TopBarPillButton
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlin.math.roundToInt
@@ -121,9 +122,11 @@ fun GarmentEditScreen(
                 title = if (state.draft.tryOn.detected.size > 1) stringResource(R.string.edit_outfit) else stringResource(if (state.isNew) R.string.edit_title_new else R.string.edit_title_edit),
                 onBack = handleBack,
                 actions = {
-                    TextButton(onClick = viewModel::save, enabled = !state.saving && !state.loading) {
-                        Text(stringResource(R.string.action_save))
-                    }
+                    TopBarPillButton(
+                        text = stringResource(R.string.action_save),
+                        onClick = viewModel::save,
+                        enabled = !state.saving && !state.loading,
+                    )
                 },
             )
         },

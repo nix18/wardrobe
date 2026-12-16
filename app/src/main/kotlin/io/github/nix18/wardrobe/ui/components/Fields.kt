@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -76,9 +78,9 @@ fun AppTextField(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val colors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         errorContainerColor = MaterialTheme.colorScheme.errorContainer,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
@@ -139,7 +141,7 @@ fun AppTextField(
                     trailingIcon = trailingIcon,
                     suffix = suffix,
                     supportingText = supportingText,
-                    shape = MaterialTheme.shapes.extraSmall,
+                    shape = MaterialTheme.shapes.small,
                     colors = colors,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     container = {
@@ -147,8 +149,13 @@ fun AppTextField(
                             enabled = enabled,
                             isError = isError,
                             interactionSource = interaction,
+                            modifier = Modifier.border(
+                                0.85.dp,
+                                if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
+                                MaterialTheme.shapes.small,
+                            ),
                             colors = colors,
-                            shape = MaterialTheme.shapes.extraSmall,
+                            shape = MaterialTheme.shapes.small,
                         )
                     },
                 )
@@ -199,8 +206,9 @@ fun AppTextField(
                             Modifier
                         } else {
                             Modifier
-                                .clip(MaterialTheme.shapes.extraSmall)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clip(MaterialTheme.shapes.small)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                                .border(0.85.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
                         },
                     ),
@@ -424,12 +432,14 @@ fun <T> SegmentedChoice(
         }
         return
     }
+    val extra = MaterialTheme.extraColors
     Row(
         modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(3.dp),
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .padding(3.5.dp),
     ) {
         options.forEach { option ->
             val on = option == selected
@@ -437,16 +447,19 @@ fun <T> SegmentedChoice(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (on) MaterialTheme.extraColors.raised else Color.Transparent)
+                    .clip(CircleShape)
+                    .background(if (on) extra.card else Color.Transparent)
+                    .then(
+                        if (on) Modifier.border(0.95.dp, extra.brand.copy(alpha = 0.48f), CircleShape) else Modifier,
+                    )
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(option) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label(option),
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (on) extra.brand else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 6.dp),
@@ -456,7 +469,7 @@ fun <T> SegmentedChoice(
     }
 }
 
-/** 开关：开为主色轨道，关为浅灰轨道，滑块始终是白色大圆 */
+/** 法式山茶花开关：开启时山茶玫瑰轨道，珍珠白圆滑块内绽放迷你山茶花蕊 */
 @Composable
 fun AppSwitch(
     checked: Boolean,
@@ -464,22 +477,33 @@ fun AppSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val extra = MaterialTheme.extraColors
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
-        // 有 thumbContent 时关闭状态的滑块也是大圆
-        thumbContent = { Box(Modifier.size(SwitchDefaults.IconSize)) },
+        thumbContent = {
+            Box(Modifier.size(SwitchDefaults.IconSize), contentAlignment = Alignment.Center) {
+                if (checked) {
+                    AppIcon(
+                        R.drawable.ic_camellia_blossom,
+                        null,
+                        tint = extra.brand,
+                        size = 11.dp,
+                    )
+                }
+            }
+        },
         colors = SwitchDefaults.colors(
             checkedThumbColor = Color.White,
-            checkedTrackColor = MaterialTheme.extraColors.brand,
+            checkedTrackColor = extra.brand,
             checkedBorderColor = Color.Transparent,
             uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = MaterialTheme.extraColors.trackOff,
+            uncheckedTrackColor = extra.trackOff,
             uncheckedBorderColor = Color.Transparent,
-            disabledCheckedTrackColor = MaterialTheme.extraColors.brand.copy(alpha = 0.4f),
-            disabledUncheckedTrackColor = MaterialTheme.extraColors.trackOff.copy(alpha = 0.6f),
+            disabledCheckedTrackColor = extra.brand.copy(alpha = 0.4f),
+            disabledUncheckedTrackColor = extra.trackOff.copy(alpha = 0.6f),
             disabledUncheckedBorderColor = Color.Transparent,
         ),
     )

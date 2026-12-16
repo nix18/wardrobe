@@ -40,13 +40,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.BuildConfig
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.data.ai.AiLogBuffer
+import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.FormBlock
 import io.github.nix18.wardrobe.ui.components.FormCard
 import io.github.nix18.wardrobe.ui.components.FormDivider
 import io.github.nix18.wardrobe.ui.components.SettingsItem
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TopBarPillButton
 import io.github.nix18.wardrobe.ui.components.cardGroupItem
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import javax.inject.Inject
 
 @HiltViewModel
@@ -63,7 +66,9 @@ fun AiLogScreen(onBack: () -> Unit, viewModel: AiLogViewModel = hiltViewModel())
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SubPageTopBar(stringResource(R.string.settings_ai_log), onBack) {
-                TextButton(onClick = viewModel::clear) { Text(stringResource(R.string.action_clear)) }
+                if (lines.isNotEmpty()) {
+                    TopBarPillButton(text = stringResource(R.string.action_clear), onClick = viewModel::clear)
+                }
             }
         },
     ) { padding ->
@@ -121,6 +126,13 @@ fun AboutScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                AppIcon(
+                    R.drawable.ic_ribbon_bow,
+                    null,
+                    tint = MaterialTheme.extraColors.brand.copy(alpha = 0.72f),
+                    size = 18.dp,
                 )
             }
             FormCard {

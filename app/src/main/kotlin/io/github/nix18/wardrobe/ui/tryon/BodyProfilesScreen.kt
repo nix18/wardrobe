@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.ui.tryon
 
 import io.github.nix18.wardrobe.ui.components.localizedLabel
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -143,19 +144,11 @@ fun BodyProfilesScreen(
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
-            contentPadding = PaddingValues(start = 5.dp, end = 5.dp, top = 4.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    stringResource(R.string.body_list_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 11.dp, end = 11.dp, bottom = 6.dp),
-                )
-            }
             items(state.profiles, key = { it.id }) { profile ->
                 ModelCard(
                     profile = profile,
@@ -207,6 +200,7 @@ private fun ModelCard(
     Card(
         onClick = onClick,
         shape = FeedCardShape,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
@@ -291,10 +285,10 @@ private fun SheetOption(icon: Int, title: String, subtitle: String, onClick: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 22.dp)
+            AppIcon(icon, null, tint = MaterialTheme.extraColors.brand, size = 21.dp)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

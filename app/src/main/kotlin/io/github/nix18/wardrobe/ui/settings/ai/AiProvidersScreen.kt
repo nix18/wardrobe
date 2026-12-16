@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.settings.ai
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -271,20 +272,13 @@ fun AiProvidersScreen(
                 item(key = "concierge_quick_btn") {
                     FilledTonalButton(
                         onClick = { showCatalogSheet = true },
+                        shape = CircleShape,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     ) {
-                        AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                        AppIcon(R.drawable.ic_camellia_blossom, null, size = 17.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.v2_wizard_open_btn))
                     }
-                }
-                item(key = "hint") {
-                    Text(
-                        stringResource(R.string.provider_list_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
                 }
                 val (imageProviders, chatProviders) = state.providers.partition { it.apiFormat.generatesImages }
                 listOf(
@@ -382,7 +376,8 @@ private fun ProviderCard(
     var menu by remember { mutableStateOf(false) }
     Card(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
     ) {
         Row(

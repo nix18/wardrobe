@@ -67,10 +67,10 @@ fun TagEditor(
                             trailing = { AppIcon(R.drawable.ic_close, stringResource(R.string.action_delete), size = 12.dp) },
                         )
                     }
-                    if (currentValues.size < 2 && (dimension == TagDimension.COLOR || dimension == TagDimension.SEASON)) {
+                    if (currentValues.isEmpty() && (dimension == TagDimension.COLOR || dimension == TagDimension.SEASON)) {
                         suggestions(dimension)
                             .filter { it !in currentValues }
-                            .take(4)
+                            .take(2)
                             .forEach { quick ->
                                 TagPill(
                                     text = "+ $quick",

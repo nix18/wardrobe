@@ -60,6 +60,7 @@ import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.cardGroupItem
 import io.github.nix18.wardrobe.ui.components.categoryIcon
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -137,7 +138,7 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                            Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             AppIcon(
@@ -147,8 +148,8 @@ fun TaxonomyScreen(onBack: () -> Unit, viewModel: TaxonomyViewModel = hiltViewMo
                                     TaxonomyKind.LOCATION -> R.drawable.ic_wardrobe
                                 },
                                 null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                size = 20.dp,
+                                tint = MaterialTheme.extraColors.brand,
+                                size = 19.dp,
                             )
                         }
                         Spacer(Modifier.width(12.dp))

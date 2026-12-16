@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 法式丝缎蝴蝶结图标（24 网格，描边 1.65，圆头圆角） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 左耳蝴蝶结 -->
+    <path
+        android:pathData="M10.2,10.6C8.1,7.8 4.2,6.8 3.5,9.6C2.9,12.2 6.4,14.2 10.1,12.2"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 右耳蝴蝶结 -->
+    <path
+        android:pathData="M13.8,10.6C15.9,7.8 19.8,6.8 20.5,9.6C21.1,12.2 17.6,14.2 13.9,12.2"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 飘逸丝带双尾 -->
+    <path
+        android:pathData="M10.6,13.1C9.5,15.6 8.2,17.8 6.4,19.4M13.4,13.1C14.5,15.6 15.8,17.8 17.6,19.4"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 蝴蝶结圆润中心结 -->
+    <path
+        android:pathData="M12,9.4C13.1,9.4 14.0,10.3 14.0,11.4C14.0,12.5 13.1,13.4 12,13.4C10.9,13.4 10.0,12.5 10.0,11.4C10.0,10.3 10.9,9.4 12,9.4Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.65" />
+</vector>

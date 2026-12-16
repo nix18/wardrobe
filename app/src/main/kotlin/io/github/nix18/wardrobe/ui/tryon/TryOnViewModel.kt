@@ -59,6 +59,9 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 /** 从照片生成动作模板的过程 */
@@ -125,6 +128,8 @@ data class TryOnUiState(
     /** 生图队列中等待的任务 id（试穿与模特形象共用） */
     val waiting: List<String> = emptyList(),
     val history: List<Outfit> = emptyList(),
+    val historyQuery: String = "",
+    val historyPage: Int = 0,
     val hasImageProvider: Boolean = true,
     /** 服务商列表已读出（读出前 [hasImageProvider] 只是默认值，没有图像服务时列表顶部随后会插入提示卡片） */
     val providersLoaded: Boolean = false,
@@ -188,6 +193,48 @@ data class TryOnUiState(
      */
     val rounds: Int get() = if (generatesTogether) 2 else (views.size + 1) / 2
 
+    /** 按关键词检索试穿记录（匹配穿搭标题、穿法备注、所穿单品名、模特名、动作/背景名与日期） */
+    fun filterHistory(): List<Outfit> {
+        val q = historyQuery.trim()
+        if (q.isEmpty()) return history
+        val tokens = q.lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return history
+        val modelNames = models.associate { it.id to it.name }
+        val poseNames = poses.associate { it.id to it.name }
+        val bgNames = backgrounds.associate { it.id to it.name }
+        val byKey = garments.associateBy { it.id }
+        val byGarmentId = garments.groupBy { it.garmentId }
+        val dateFmt = SimpleDateFormat("yyyy-MM-dd MM-dd", Locale.US)
+
+        return history.filter { outfit ->
+            val wornNames = buildList {
+                outfit.worn.forEach { w ->
+                    w.snapshot?.name?.takeIf { it.isNotBlank() }?.let(::add)
+                    byKey[w.key]?.let {
+                        add(it.name)
+                        if (it.sourceName.isNotBlank()) add(it.sourceName)
+                    }
+                    byGarmentId[w.garmentId].orEmpty().forEach { g ->
+                        if (w.partId == null || w.partId == g.partId) {
+                            add(g.name)
+                            if (g.sourceName.isNotBlank()) add(g.sourceName)
+                        }
+                    }
+                }
+            }
+            val haystack = buildString {
+                append(outfit.name).append(' ')
+                append(outfit.note).append(' ')
+                outfit.bodyProfileId?.let { modelNames[it] }?.let { append(it).append(' ') }
+                outfit.poseId?.let { poseNames[it] }?.let { append(it).append(' ') }
+                outfit.backgroundId?.let { bgNames[it] }?.let { append(it).append(' ') }
+                wornNames.forEach { append(it).append(' ') }
+                append(dateFmt.format(Date(outfit.createdAt)))
+            }.lowercase(Locale.ROOT)
+            tokens.all { haystack.contains(it) }
+        }
+    }
+
     companion object {
         /** 选择栏中位置的顺序，同时也是由内到外的穿着层次 */
         val SLOTS = listOf(
@@ -197,6 +244,9 @@ data class TryOnUiState(
 
         /** 一次最多试穿的件数：参考图再多，模型也难以兼顾每件的细节 */
         const val MAX_WORN = 8
+
+        /** 试穿记录每页展示条数（3 行 × 2 列），避免长列表刷屏卡顿 */
+        const val HISTORY_PAGE_SIZE = 6
     }
 }
 
@@ -250,7 +300,16 @@ class TryOnViewModel @Inject constructor(
         viewModelScope.launch { generator.jobs.collect { jobs -> _state.update { it.copy(jobs = jobs) } } }
         viewModelScope.launch { generator.lastSucceeded.collect { job -> _state.update { it.copy(lastSucceeded = job) } } }
         viewModelScope.launch { runner.waiting.collect { ids -> _state.update { it.copy(waiting = ids) } } }
-        viewModelScope.launch { outfits.outfits.collect { list -> _state.update { it.copy(history = list) } } }
+        viewModelScope.launch {
+            outfits.outfits.collect { list ->
+                _state.update { s ->
+                    val next = s.copy(history = list)
+                    val maxPage = ((next.filterHistory().size + TryOnUiState.HISTORY_PAGE_SIZE - 1) / TryOnUiState.HISTORY_PAGE_SIZE)
+                        .coerceAtLeast(1) - 1
+                    next.copy(historyPage = s.historyPage.coerceIn(0, maxPage))
+                }
+            }
+        }
         viewModelScope.launch {
             poseRepository.guides.collect { list ->
                 // 选中的模板被删除（包括在其他设备上删除）时回到默认
@@ -327,6 +386,16 @@ class TryOnViewModel @Inject constructor(
     }
 
     fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
+
+    fun setHistoryQuery(query: String) = _state.update {
+        it.copy(historyQuery = query.take(80), historyPage = 0)
+    }
+
+    fun setHistoryPage(page: Int) = _state.update { s ->
+        val maxPage = ((s.filterHistory().size + TryOnUiState.HISTORY_PAGE_SIZE - 1) / TryOnUiState.HISTORY_PAGE_SIZE)
+            .coerceAtLeast(1) - 1
+        s.copy(historyPage = page.coerceIn(0, maxPage))
+    }
 
     fun setLook(look: LookOverride) = _state.update { it.copy(look = look) }
 

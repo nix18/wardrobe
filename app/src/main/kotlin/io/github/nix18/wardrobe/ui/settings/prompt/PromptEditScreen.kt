@@ -61,6 +61,7 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.TopBarPillButton
 import io.github.nix18.wardrobe.ui.navigation.PromptEditRoute
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -181,7 +182,10 @@ fun PromptEditScreen(onBack: () -> Unit, viewModel: PromptEditViewModel = hiltVi
                 title = "${viewModel.family.localizedLabel()} · ${viewModel.task.localizedLabel()}",
                 onBack = onBack,
                 actions = {
-                    TextButton(onClick = viewModel::save) { Text(stringResource(R.string.action_save)) }
+                    TopBarPillButton(
+                        text = stringResource(R.string.action_save),
+                        onClick = viewModel::save,
+                    )
                     IconButton(onClick = { menu = true }) {
                         AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.action_more))
                     }

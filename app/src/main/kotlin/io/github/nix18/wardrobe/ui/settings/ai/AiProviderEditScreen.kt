@@ -74,6 +74,7 @@ import io.github.nix18.wardrobe.ui.components.PillSearchField
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SelectField
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TopBarPillButton
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 
 /**
@@ -104,9 +105,11 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 title = stringResource(if (state.isNew) R.string.provider_add else R.string.provider_edit),
                 onBack = onBack,
                 actions = {
-                    TextButton(onClick = viewModel::save, enabled = state.canSave && !state.saving) {
-                        Text(stringResource(R.string.action_save))
-                    }
+                    TopBarPillButton(
+                        text = stringResource(R.string.action_save),
+                        onClick = viewModel::save,
+                        enabled = state.canSave && !state.saving,
+                    )
                 },
             )
         },
@@ -393,6 +396,7 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 OutlinedButton(
                     onClick = viewModel::test,
                     enabled = !state.testing && state.canSave,
+                    shape = CircleShape,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                 ) {
                     if (state.testing) {
@@ -404,9 +408,10 @@ fun AiProviderEditScreen(onBack: () -> Unit, viewModel: AiProviderEditViewModel 
                 Button(
                     onClick = viewModel::save,
                     enabled = state.canSave && !state.saving,
+                    shape = CircleShape,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                 ) {
-                    Text(stringResource(R.string.action_save))
+                    Text(stringResource(R.string.action_save), fontWeight = FontWeight.SemiBold)
                 }
             }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

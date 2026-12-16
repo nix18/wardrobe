@@ -3,7 +3,9 @@ package io.github.nix18.wardrobe.ui.search
 import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.localizedLabel
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -270,28 +272,54 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
             }
 
             if (!state.searched) {
-                // 常用标签
+                // 常用标签：默认仅展示 3 个核心维度（每维最多 6 个高频词），拒绝满屏标签轰炸，按需展开全部
                 item(key = "quick", span = StaggeredGridItemSpan.FullLine) {
+                    var showAllQuick by rememberSaveable { mutableStateOf(false) }
+                    val visibleDims = if (showAllQuick) QUICK_DIMENSIONS else QUICK_DIMENSIONS.take(3)
+                    val maxPerDim = if (showAllQuick) 12 else 6
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.extraColors.card)
+                            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+                            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
                     ) {
-                        Text(stringResource(R.string.search_quick_tags), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
-                        QUICK_DIMENSIONS.forEach { dimension ->
-                            val terms = state.vocabulary[dimension].orEmpty().map { it.value }.ifEmpty { dimension.examples.take(10) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(
+                                R.drawable.ic_camellia_blossom,
+                                null,
+                                tint = MaterialTheme.extraColors.brand.copy(alpha = 0.8f),
+                                size = 14.dp,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.search_quick_tags),
+                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { showAllQuick = !showAllQuick },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    stringResource(if (showAllQuick) R.string.search_hide_filters else R.string.v2_search_more_tags),
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                        visibleDims.forEach { dimension ->
+                            val terms = state.vocabulary[dimension].orEmpty().map { it.value }.ifEmpty { dimension.examples.take(8) }
                             if (terms.isNotEmpty()) {
                                 Text(
                                     dimension.localizedLabel(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                                    modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
                                 )
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    terms.take(16).forEach { term ->
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    terms.take(maxPerDim).forEach { term ->
                                         TagPill(
                                             text = term,
                                             selected = term in state.tags[dimension],
@@ -523,6 +551,7 @@ private fun CandidateCard(candidate: DuplicateCandidateUi, onClick: () -> Unit) 
     val isSame = verdict?.same == true
     Card(
         onClick = onClick,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(
             containerColor = if (isSame) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f) else MaterialTheme.extraColors.card,
         ),

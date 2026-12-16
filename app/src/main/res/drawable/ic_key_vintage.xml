@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 法式复古爱心钥匙图标（24 网格，描边 1.65，圆头圆角） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 爱心钥匙柄 -->
+    <path
+        android:pathData="M8.5,14.2C5.2,14.2 3.2,11.8 3.2,9.2C3.2,7.3 4.6,5.8 6.4,5.8C7.4,5.8 8.1,6.3 8.5,7.0C8.9,6.3 9.6,5.8 10.6,5.8C12.4,5.8 13.8,7.3 13.8,9.2C13.8,11.8 11.8,14.2 8.5,14.2Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 钥匙杆与双齿 -->
+    <path
+        android:pathData="M13.6,10.4L20.8,10.4M17.4,10.4L17.4,13.4M20.2,10.4L20.2,14.2"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

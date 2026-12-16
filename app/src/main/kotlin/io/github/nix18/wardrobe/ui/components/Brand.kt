@@ -1,7 +1,9 @@
 package io.github.nix18.wardrobe.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -43,15 +46,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /*
- * 基础组件：胶囊标签页（选中项为浅主色底）、类别筛选条、标签、分区卡片、胶囊搜索框。
+ * 法式山茶花基础组件：花瓣胶囊标签页、类别筛选条、花瓣标签胶囊、水彩分区卡片、胶囊搜索框。
  */
 
 /**
- * 标签页：一排胶囊按钮，选中项为浅主色底、主色加粗文字，未选中为灰色文字。
- * @param centered 居中排列（顶栏中间）；否则从左排列
+ * 标签页：一排花瓣胶囊按钮，选中项为淡山茶粉底 + 玫瑰描边 + 加粗文字。
  */
 @Composable
 fun TextTabs(
@@ -73,7 +76,7 @@ fun TextTabs(
     }
 }
 
-/** 类别筛选条：横向滚动的胶囊，选中项样式与 [TextTabs] 相同 */
+/** 类别筛选条：横向滚动的花瓣胶囊，选中项样式与 [TextTabs] 相同 */
 @Composable
 fun CategoryTabs(
     items: List<String>,
@@ -82,7 +85,6 @@ fun CategoryTabs(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    // 选中项滚动到可见范围
     LaunchedEffect(selected) {
         if (selected >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == selected }) {
             listState.animateScrollToItem(selected.coerceAtLeast(0))
@@ -92,7 +94,7 @@ fun CategoryTabs(
         state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(items) { index, item ->
@@ -103,19 +105,23 @@ fun CategoryTabs(
 
 @Composable
 private fun PillTab(text: String, selected: Boolean, onClick: () -> Unit, fontSize: Int) {
+    val extra = MaterialTheme.extraColors
     val container by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         label = "tab-container",
     )
     val content by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.extraColors.tabInactive,
+        if (selected) MaterialTheme.colorScheme.onPrimaryContainer else extra.tabInactive,
         label = "tab-content",
     )
     Box(
         Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 34.dp)
             .clip(CircleShape)
             .background(container)
+            .then(
+                if (selected) Modifier.border(0.9.dp, extra.brand.copy(alpha = 0.42f), CircleShape) else Modifier,
+            )
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -131,8 +137,8 @@ private fun PillTab(text: String, selected: Boolean, onClick: () -> Unit, fontSi
 }
 
 /**
- * 胶囊标签：浅灰底；选中时为浅主色底、主色文字。
- * @param onCanvas 放在浅灰画布上时未选中为白底
+ * 法式花瓣胶囊标签：
+ * 未选中为温润奶油棉纸细描边；选中为淡山茶粉底 + 山茶玫瑰描边 + 精致小花蕊圆点。
  */
 @Composable
 fun TagPill(
@@ -144,16 +150,22 @@ fun TagPill(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val extra = MaterialTheme.extraColors
     val container = when {
         selected -> MaterialTheme.colorScheme.primaryContainer
-        onCanvas -> MaterialTheme.extraColors.card
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        onCanvas -> extra.card
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
     }
-    val content = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val border = when {
+        selected -> BorderStroke(1.dp, extra.brand.copy(alpha = 0.52f))
+        else -> BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    val content = if (selected) extra.brand else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = CircleShape,
         color = container,
         contentColor = content,
+        border = border,
         modifier = modifier
             .heightIn(min = 32.dp)
             .clip(CircleShape)
@@ -162,18 +174,26 @@ fun TagPill(
             ),
     ) {
         Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (leading != null) {
                 leading()
                 Spacer(Modifier.width(4.dp))
+            } else if (selected && onClick != null && trailing == null) {
+                Box(
+                    Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(extra.brand),
+                )
+                Spacer(Modifier.width(5.dp))
             }
             Text(
                 text,
                 fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -186,8 +206,7 @@ fun TagPill(
 }
 
 /**
- * 分区卡片：浅灰画布上的白色圆角卡片，标题加粗，右侧可放“管理 ›”之类的操作。
- * 内容自带左右边距（16dp），与标题对齐。
+ * 分区卡片：温润棉纸圆角卡片 + 细玫瑰灰描边 + 山茶花标题小点缀。
  */
 @Composable
 fun SectionCard(
@@ -196,17 +215,26 @@ fun SectionCard(
     action: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val extra = MaterialTheme.extraColors
     Surface(
         modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.extraColors.card,
+        color = extra.card,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(bottom = 14.dp)) {
             if (title != null) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 16.dp, end = 4.dp, top = 4.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(start = 15.dp, end = 8.dp, top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    AppIcon(
+                        R.drawable.ic_camellia_blossom,
+                        null,
+                        tint = extra.brand.copy(alpha = 0.78f),
+                        size = 14.dp,
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         title,
                         style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
@@ -222,22 +250,31 @@ fun SectionCard(
     }
 }
 
-/** 分区卡片标题右侧的灰色文字操作（如“管理 ›”） */
+/** 分区卡片标题右侧的柔和山茶花小胶囊操作（如“管理模特 ›”） */
 @Composable
 fun CardAction(text: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 44.dp)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
+    val extra = MaterialTheme.extraColors
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+        contentColor = extra.brand,
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Text("$text ›", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Spacer(Modifier.width(2.dp))
+            AppIcon(R.drawable.ic_chevron_right, null, tint = extra.brand, size = 14.dp)
+        }
     }
 }
 
-/** 胶囊搜索框（浅灰底，左侧图标，右侧可放清除等按钮） */
+/** 法式棉纸胶囊搜索框（柔和描边 + 山茶花光标） */
 @Composable
 fun PillSearchField(
     value: String,
@@ -253,7 +290,7 @@ fun PillSearchField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp, color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -262,19 +299,20 @@ fun PillSearchField(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(start = 12.dp, end = 4.dp),
+                    .heightIn(min = 42.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f))
+                    .border(0.85.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
+                    .padding(start = 13.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 leading()
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(7.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
                             placeholder,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                             color = MaterialTheme.colorScheme.outline,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

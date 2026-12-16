@@ -4,7 +4,7 @@
     <string name="me_stat_favorites">收藏</string>
     <string name="me_stat_outfits">试穿</string>
     <string name="me_stat_models">模特</string>
-    <string name="me_sync_off">🔒 仅安放在本机 · 无广告 · 私密守护</string>
+    <string name="me_sync_off">本机存储 · 无广告</string>
     <string name="me_quick_tasks_running">%1$d 件整理中</string>
     <string name="me_quick_tasks_none">整整齐齐</string>
     <string name="me_quick_models">%1$d 位模特</string>
@@ -12,18 +12,18 @@
     <string name="me_quick_outfits">%1$d 套美照</string>
     <string name="me_quick_outfits_none">去试穿</string>
     <string name="me_quick_dedupe">买前防撞款</string>
-    <string name="me_recent">最近收进来的小美好</string>
+    <string name="me_recent">最近收录</string>
     <string name="me_recent_all">全部</string>
     <string name="me_recent_item">最近添加的第 %1$d 件衣物</string>
     <!-- 设置首页 -->
     <string name="settings_language">语言</string>
     <string name="settings_language_system">跟随系统</string>
-    <string name="settings_section_ai">✨ AI 穿搭小助手</string>
-    <string name="settings_section_wardrobe">🎀 衣帽间小格子</string>
-    <string name="settings_section_data">☁️ 备份与私密守护</string>
-    <string name="settings_section_appearance">🎨 手帐主题与关于</string>
+    <string name="settings_section_ai">AI 穿搭助手</string>
+    <string name="settings_section_wardrobe">衣帽间收纳</string>
+    <string name="settings_section_data">备份与同步</string>
+    <string name="settings_section_appearance">外观与关于</string>
     <string name="settings_ai_providers">AI 服务</string>
-    <string name="settings_ai_providers_empty">点此 30 秒点亮识图与魔法试衣小助手（内含豆包、千问、免费卡一键配置～）</string>
+    <string name="settings_ai_providers_empty">30 秒图文向导，一键配置识图与试穿</string>
     <string name="settings_ai_providers_summary">%1$d 个服务 · 默认：%2$s</string>
     <string name="settings_prompts">提示词模板</string>
     <string name="settings_prompts_summary">按模型家族自动匹配，可自行修改</string>
@@ -38,7 +38,7 @@
     <string name="settings_count">%1$d 项</string>
     <string name="settings_sync">云同步与备份</string>
     <string name="settings_sync_not_signed_in">未登录</string>
-    <string name="settings_sync_off">未开启 · 支持谷歌云盘 / WebDAV / FTP，以及本地备份</string>
+    <string name="settings_sync_off">未开启 · 支持本地打包 / WebDAV / 云盘</string>
     <string name="settings_theme">主题</string>
     <string name="settings_dynamic_color">动态取色</string>
     <string name="settings_dynamic_color_summary">强调色、卡片与底栏都跟随系统壁纸；关闭时为小衣柜的陶土色（Android 12+）</string>
