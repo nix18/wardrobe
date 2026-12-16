@@ -2,13 +2,8 @@ package io.github.nix18.wardrobe.ui.components.atelier
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -58,8 +53,6 @@ import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -212,28 +205,18 @@ fun RongrongCatAvatar(
     val extra = MaterialTheme.extraColors
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.35f
 
-    val transition = rememberInfiniteTransition(label = "rongrong-cat")
-    val swayPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "rongrong-sway",
-    )
-
     val eyeOpen = remember { Animatable(1f) }
-    SafePeriodicMotionEffect(key = Unit) {
+    SafePeriodicMotionEffect(key = purring) {
+        if (purring) return@SafePeriodicMotionEffect
         val rng = Random(19)
         while (true) {
-            delay(3300L + rng.nextLong(2100L))
+            delay(4200L + rng.nextLong(2200L))
             eyeOpen.animateTo(0.10f, tween(90))
             eyeOpen.animateTo(1f, tween(130))
         }
     }
 
-    val breath = sin(swayPhase * 2.0 * PI).toFloat()
+    val breath = if (purring) 0.35f else 0f
 
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(

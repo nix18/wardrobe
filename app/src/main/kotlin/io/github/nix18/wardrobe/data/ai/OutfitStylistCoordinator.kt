@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.ai
 
+import dagger.Lazy
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
@@ -9,10 +10,12 @@ import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,7 +50,7 @@ data class AiStylistUiState(
  */
 @Singleton
 class OutfitStylistCoordinator @Inject constructor(
-    private val aiService: AiService,
+    private val aiService: Lazy<AiService>,
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
 ) {
@@ -141,12 +144,14 @@ class OutfitStylistCoordinator @Inject constructor(
             }
 
             val validPinIds = _state.value.pinnedIds.filter { id -> stylistItems.any { it.id == id } }
-            val proposals = aiService.recommendOutfits(
-                items = stylistItems,
-                wish = effectiveWish,
-                pinnedIds = validPinIds,
-                languageTag = languageTag,
-            )
+            val proposals = withContext(Dispatchers.IO) {
+                aiService.get().recommendOutfits(
+                    items = stylistItems,
+                    wish = effectiveWish,
+                    pinnedIds = validPinIds,
+                    languageTag = languageTag,
+                )
+            }
 
             if (proposals.isEmpty()) {
                 _state.update {

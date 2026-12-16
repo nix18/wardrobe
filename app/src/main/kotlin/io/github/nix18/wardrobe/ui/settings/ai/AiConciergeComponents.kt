@@ -5,11 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -76,6 +73,7 @@ import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.drawSparkleMotif
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -476,16 +474,11 @@ fun SparkleCelebrationDialog(
     val extra = MaterialTheme.extraColors
     var tagExisting by remember { mutableStateOf(celebration.untaggedCount > 0) }
 
-    val transition = rememberInfiniteTransition(label = "confetti")
-    val fall by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "confetti-fall",
-    )
+    val fallAnim = remember { Animatable(0.35f) }
+    SafePeriodicMotionEffect(key = celebration.bundleId) {
+        fallAnim.animateTo(1.20f, tween(2000, easing = LinearEasing))
+    }
+    val fall = fallAnim.value
 
     AppDialog(
         onDismissRequest = { onDismiss(false) },

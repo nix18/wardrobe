@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.ui.components.atelier
 
 import android.animation.ValueAnimator
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -12,6 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.InfiniteAnimationPolicy
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -21,20 +23,25 @@ import kotlinx.coroutines.currentCoroutineContext
 val LocalMotionEnabled = staticCompositionLocalOf { true }
 
 /**
- * 安全的间歇循环动效协程（用于猫咪自然眨眼、摸摸头呼噜气泡自动收起等）：
- * 在 Robolectric / createComposeRule 下检测到 [InfiniteAnimationPolicy] 时立即退出，
- * 确保 compose.waitForIdle() 永远零阻塞，同时尊重系统无障碍动画开关。
+ * 安全的间歇动效协程（用于猫咪自然眨眼、摸摸头呼噜气泡自动收起等）：
+ * - 在 Robolectric / createComposeRule 下检测到 [InfiniteAnimationPolicy] 时立即退出；
+ * - 在系统无障碍或自动化测试关闭动画（`animator_duration_scale == 0`）时立即退出，不启动任何帧回调。
  */
 @Composable
 fun SafePeriodicMotionEffect(
     key: Any? = Unit,
     block: suspend CoroutineScope.() -> Unit,
 ) {
+    val context = LocalContext.current
     val enabled = LocalMotionEnabled.current && !LocalInspectionMode.current
     LaunchedEffect(key, enabled) {
         if (!enabled) return@LaunchedEffect
         if (currentCoroutineContext()[InfiniteAnimationPolicy] != null) return@LaunchedEffect
         if (!runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)) return@LaunchedEffect
+        val scale = runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        if (scale <= 0f) return@LaunchedEffect
         block()
     }
 }
