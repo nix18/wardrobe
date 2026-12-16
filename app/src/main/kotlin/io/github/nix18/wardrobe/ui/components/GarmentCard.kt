@@ -91,9 +91,10 @@ fun GarmentCard(
                     .aspectRatio(feedAspectRatio(garment.coverAspect))
                     .clip(RoundedCornerShape(12.dp)),
             )
+            val activeParts = garment.parts.filter { it.enabled }.ifEmpty { garment.parts }
             val statusText = when (garment.aiStatus) {
                 AnalysisStatus.PENDING, AnalysisStatus.RUNNING, AnalysisStatus.FAILED -> garment.aiStatus.localizedLabel()
-                else -> badge ?: garment.parts.takeIf { it.size > 1 }?.let { stringResource(R.string.garment_outfit_badge, it.size) }
+                else -> badge ?: activeParts.takeIf { it.size > 1 }?.let { stringResource(R.string.garment_outfit_badge, it.size) }
             }
             if (statusText != null) {
                 ImageLabel(
@@ -115,9 +116,10 @@ fun GarmentCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 10.dp, end = 2.dp, bottom = 3.dp),
         ) {
+            val activeParts = garment.parts.filter { it.enabled }.ifEmpty { garment.parts }
             Text(
-                if (garment.parts.size > 1 && !showMatchingSubtitle) {
-                    garment.parts.map { it.type.localizedLabel() }.distinct().joinToString(" · ")
+                if (activeParts.size > 1 && !showMatchingSubtitle) {
+                    activeParts.map { it.type.localizedLabel() }.distinct().joinToString(" · ")
                 } else {
                     subtitle.orEmpty()
                 },

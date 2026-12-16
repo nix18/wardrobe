@@ -24,10 +24,17 @@ class CategoryCatalog(items: List<TaxonomyItem>) {
 
     fun classify(part: TryOnPart, preferred: List<String> = emptyList()): TryOnPart {
         val text = (part.name + " " + part.tags[TagDimension.CATEGORY].joinToString(" ")).lowercase()
-        val category = get(part.categoryId)
-            ?: categories.filter { item -> listOf(item.name.lowercase()).plus(aliases(item.id)).any { it.isNotBlank() && text.contains(it) } }
+        fun bestTextMatch(pool: List<TaxonomyItem>): TaxonomyItem? =
+            pool.filter { item -> listOf(item.name.lowercase()).plus(aliases(item.id)).any { it.isNotBlank() && text.contains(it) } }
                 .maxByOrNull { item -> listOf(item.name.lowercase()).plus(aliases(item.id)).filter { text.contains(it) }.maxOf { it.length } }
-            ?: preferred.mapNotNull(::get).firstOrNull { type(it.id) == part.type }
+        val hasConcreteType = part.type != GarmentType.AUTO && part.type != GarmentType.NONE
+        val typedPool = if (hasConcreteType) categories.filter { type(it.id) == part.type } else categories
+        val category = get(part.categoryId)
+            ?: bestTextMatch(typedPool)
+            ?: preferred.mapNotNull(::get).firstOrNull { !hasConcreteType || type(it.id) == part.type }
+            ?: (if (hasConcreteType) get(defaultCategory(part.type))?.takeIf { it.id != "cat-unclassified" } else null)
+            ?: bestTextMatch(categories)
+            ?: preferred.firstNotNullOfOrNull(::get)
             ?: get(defaultCategory(part.type))
         return part.copy(categoryId = category?.id ?: "cat-unclassified", type = category?.let { type(it.id) } ?: GarmentType.NONE,
             tags = part.tags.copy(values = part.tags.values - TagDimension.CATEGORY.key))

@@ -152,4 +152,11 @@
     <string name="v2_sync_nutstore_guide_body">① 堅果雲 → 帳戶資訊 → 安全選項
 ② 第三方應用管理 → 新增應用密碼
 ③ 貼上產生的應用密碼（非登入密碼）。</string>
+    <string name="v2_tryon_biu_btn_sent">Biu~ 已發往試衣鏡 ✨</string>
+    <string name="v2_tryon_biu_btn_queued">Biu~ 已加入排隊 ✨</string>
+    <string name="v2_tryon_biu_toast_title">Biu~ 試穿任務已發出 ✨</string>
+    <string name="v2_tryon_biu_toast_queued_title">Biu~ 已排入試衣佇列 ✨</string>
+    <string name="v2_tryon_biu_toast_sub">%1$s · %2$d 個視角背景繪製中</string>
+    <string name="v2_tryon_biu_view_progress">看進度</string>
+    <string name="v2_tryon_outfit_applied">✨ 已為模特換上所選搭配</string>
 </resources>

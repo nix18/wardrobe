@@ -108,7 +108,7 @@ class WardrobeViewModel @Inject constructor(
         providers.providers,
     ) { all, snapshot, f, pending, providerList ->
         val filtered = all.filter {
-            (f.categoryId == null || f.categoryId in it.categoryIds) &&
+            snapshot.matchesCategory(it, f.categoryId) &&
                 (f.locationId == null || it.locationId == f.locationId) &&
                 (!f.favoritesOnly || it.favorite)
         }

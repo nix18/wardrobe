@@ -71,9 +71,9 @@ import io.github.nix18.wardrobe.ui.components.GarmentCard
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.localizedCategorySummary
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import io.github.nix18.wardrobe.ui.components.localizedName
-import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
 import io.github.nix18.wardrobe.ui.components.atelier.LookbookWardrobeView
@@ -312,6 +312,7 @@ internal fun WardrobeContent(
                 viewMode == WardrobeViewMode.LOOKBOOK -> LookbookWardrobeView(
                     garments = state.garments,
                     taxonomy = state.taxonomy,
+                    selectedCategoryId = state.filters.categoryId,
                     onOpenGarment = actions.onOpenGarment,
                     onToggleFavorite = actions.onToggleFavorite,
                     headerItem = if (canOpenDeck) {
@@ -341,7 +342,7 @@ internal fun WardrobeContent(
                     }
                     items(state.garments, key = { it.id }) { garment ->
                         val subtitle = listOfNotNull(
-                            state.taxonomy.localizedNames(garment.categoryIds).joinToString("/").ifEmpty { null },
+                            state.taxonomy.localizedCategorySummary(garment, state.filters.categoryId),
                             state.taxonomy.localizedName(garment.locationId),
                         ).joinToString(" · ")
                         GarmentCard(
@@ -349,6 +350,7 @@ internal fun WardrobeContent(
                             subtitle = subtitle,
                             onClick = { actions.onOpenGarment(garment.id) },
                             onToggleFavorite = { actions.onToggleFavorite(garment) },
+                            showMatchingSubtitle = state.filters.categoryId != null,
                             modifier = Modifier.animateItem(),
                         )
                     }

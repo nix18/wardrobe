@@ -46,7 +46,9 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
+import io.github.nix18.wardrobe.ui.components.localizedCategorySummary
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.settings.RecentGarment
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -73,17 +75,24 @@ fun LookbookWardrobeView(
     onOpenGarment: (String) -> Unit,
     onToggleFavorite: (GarmentSummary) -> Unit,
     modifier: Modifier = Modifier,
+    selectedCategoryId: String? = null,
     headerItem: (@Composable () -> Unit)? = null,
 ) {
     val unassignedLabel = stringResource(R.string.v2_lookbook_unassigned)
-    val chapters = remember(garments) {
-        val byCat = linkedMapOf<String, MutableList<GarmentSummary>>()
-        for (g in garments) {
-            val key = g.categoryIds.firstOrNull() ?: "_unassigned"
-            byCat.getOrPut(key) { mutableListOf() }.add(g)
-        }
-        byCat.entries.map { (catId, items) ->
-            catId to items.chunked(2)
+    val chapters = remember(garments, selectedCategoryId, taxonomy) {
+        if (selectedCategoryId != null) {
+            if (garments.isEmpty()) emptyList()
+            else listOf(selectedCategoryId to garments.chunked(2))
+        } else {
+            val orderMap = taxonomy.categories.mapIndexed { idx, item -> item.id to idx }.toMap()
+            val byCat = linkedMapOf<String, MutableList<GarmentSummary>>()
+            for (g in garments) {
+                val key = taxonomy.directCategoryIds(g).firstOrNull() ?: "_unassigned"
+                byCat.getOrPut(key) { mutableListOf() }.add(g)
+            }
+            byCat.entries
+                .sortedBy { (catId, _) -> orderMap[catId] ?: Int.MAX_VALUE }
+                .map { (catId, items) -> catId to items.chunked(2) }
         }
     }
 
@@ -131,6 +140,8 @@ fun LookbookWardrobeView(
             itemsIndexed(rows, key = { rowIdx, _ -> "page_${catId}_$rowIdx" }) { rowIdx, pair ->
                 LookbookCollageRow(
                     items = pair,
+                    taxonomy = taxonomy,
+                    selectedCategoryId = selectedCategoryId,
                     seed = chapterIdx * 5 + rowIdx,
                     onOpenGarment = onOpenGarment,
                     onToggleFavorite = onToggleFavorite,
@@ -143,6 +154,8 @@ fun LookbookWardrobeView(
 @Composable
 private fun LookbookCollageRow(
     items: List<GarmentSummary>,
+    taxonomy: TaxonomySnapshot,
+    selectedCategoryId: String?,
     seed: Int,
     onOpenGarment: (String) -> Unit,
     onToggleFavorite: (GarmentSummary) -> Unit,
@@ -162,9 +175,17 @@ private fun LookbookCollageRow(
                 val tapeTilt = TapeAngles[idx % TapeAngles.size]
                 // 错落拼贴感：右列卡片轻微下移 6dp 模拟杂志手帐自然排版
                 val staggerTop = if (col == 1) 6.dp else 0.dp
+                val direct = remember(garment, taxonomy) { taxonomy.directCategoryIds(garment) }
+                val showCategoryCaption = direct.size > 1 || (selectedCategoryId != null && selectedCategoryId !in direct)
+                val categoryCaption = if (showCategoryCaption) {
+                    taxonomy.localizedCategorySummary(garment, selectedCategoryId)
+                } else {
+                    null
+                }
 
                 WashiTapedLookbookCard(
                     garment = garment,
+                    categoryCaption = categoryCaption,
                     tapeColor = tapeColor,
                     tapeAngle = tapeTilt,
                     cardAngle = cardTilt,
@@ -184,6 +205,7 @@ private fun LookbookCollageRow(
 @Composable
 private fun WashiTapedLookbookCard(
     garment: GarmentSummary,
+    categoryCaption: String?,
     tapeColor: Color,
     tapeAngle: Float,
     cardAngle: Float,
@@ -192,6 +214,7 @@ private fun WashiTapedLookbookCard(
     modifier: Modifier = Modifier,
 ) {
     val extra = MaterialTheme.extraColors
+    val activeParts = remember(garment.parts) { garment.parts.filter { it.enabled }.ifEmpty { garment.parts } }
     Box(
         modifier = modifier.graphicsLayer { rotationZ = cardAngle },
         contentAlignment = Alignment.TopCenter,
@@ -215,6 +238,12 @@ private fun WashiTapedLookbookCard(
                         .aspectRatio(0.84f)
                         .clip(RoundedCornerShape(9.dp)),
                 )
+                if (activeParts.size > 1) {
+                    ImageLabel(
+                        text = stringResource(R.string.garment_outfit_badge, activeParts.size),
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    )
+                }
                 if (garment.favorite) {
                     Box(
                         Modifier
@@ -251,6 +280,17 @@ private fun WashiTapedLookbookCard(
                         .size(6.dp)
                         .clip(CircleShape)
                         .background(tapeColor.copy(alpha = 0.95f)),
+                )
+            }
+            if (!categoryCaption.isNullOrBlank()) {
+                Text(
+                    text = categoryCaption,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp),
                 )
             }
         }

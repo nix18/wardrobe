@@ -4,20 +4,55 @@ import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,7 +161,15 @@ fun TryOnScreen(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "zh-CN" }
+    var dispatchedEvent by remember { mutableStateOf<TryOnDispatchedEvent?>(null) }
+    var dispatchToken by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
+    LaunchedEffect(Unit) {
+        viewModel.dispatched.collect { event ->
+            dispatchedEvent = event
+            dispatchToken++
+        }
+    }
     val posePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(viewModel::createPoseFrom)
     }
@@ -210,6 +253,8 @@ fun TryOnScreen(
             onHistoryPage = viewModel::setHistoryPage,
         ),
         scrollToHistory = showHistory,
+        dispatchedEvent = dispatchedEvent,
+        dispatchToken = dispatchToken,
     )
 }
 
@@ -260,8 +305,38 @@ internal fun TryOnContent(
     actions: TryOnActions,
     scrollToHistory: Boolean = false,
     stylistState: AiStylistUiState = AiStylistUiState(),
+    dispatchedEvent: TryOnDispatchedEvent? = null,
+    dispatchToken: Int = 0,
 ) {
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    var buttonSent by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
+    var bannerVisible by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
+
+    LaunchedEffect(dispatchToken) {
+        if (dispatchToken > 0 && dispatchedEvent != null) {
+            runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+        }
+    }
+    LaunchedEffect(dispatchToken, state.job?.id) {
+        if (dispatchToken <= 0 || dispatchedEvent == null || state.job == null) return@LaunchedEffect
+        withFrameNanos { }
+        val jobVisible = listState.layoutInfo.visibleItemsInfo.any { it.key == "job" }
+        if (!jobVisible) {
+            val jobIndex = (if (!state.hasImageProvider) 1 else 0) + 5
+            if (jobIndex in 0 until listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(jobIndex)
+            }
+        }
+    }
+    SafePeriodicMotionEffect(key = dispatchToken) {
+        if (dispatchToken <= 0 || dispatchedEvent == null) return@SafePeriodicMotionEffect
+        delay(2600)
+        buttonSent = false
+        delay(1600)
+        bannerVisible = false
+    }
     var editingLook by rememberSaveable { mutableStateOf(false) }
     var showStylistDeck by rememberSaveable { mutableStateOf(false) }
     val lookBase = state.model?.look
@@ -326,12 +401,13 @@ internal fun TryOnContent(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
             if (!state.hasImageProvider) {
                 item(key = "provider") {
                     Surface(
@@ -522,17 +598,14 @@ internal fun TryOnContent(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
-                    Button(
-                        onClick = actions.onGenerate,
+                    TryOnBiuGenerateButton(
                         enabled = state.canGenerate,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.extraColors.brand),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
-                    ) {
-                        AppIcon(R.drawable.ic_camellia_blossom, null, size = 18.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.tryon_generate), fontWeight = FontWeight.SemiBold)
-                    }
+                        sent = buttonSent,
+                        queued = dispatchedEvent?.queued == true,
+                        dispatchToken = dispatchToken,
+                        onClick = actions.onGenerate,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
                     if (state.views.isNotEmpty()) {
                         Text(
                             if (state.generatesTogether && state.imageSets) {
@@ -712,6 +785,32 @@ internal fun TryOnContent(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = bannerVisible && dispatchedEvent != null,
+            enter = slideInVertically { -it } + fadeIn(tween(220)),
+            exit = slideOutVertically { -it } + fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            dispatchedEvent?.let { evt ->
+                TryOnDispatchedBanner(
+                    event = evt,
+                    onViewProgress = {
+                        bannerVisible = false
+                        val jobIndex = (if (!state.hasImageProvider) 1 else 0) + 5
+                        if (state.job != null && jobIndex in 0 until listState.layoutInfo.totalItemsCount) {
+                            coroutineScope.launch { listState.animateScrollToItem(jobIndex) }
+                        } else {
+                            actions.onOpenTasks()
+                        }
+                    },
+                    onDismiss = { bannerVisible = false },
+                )
+            }
+        }
         }
     }
 
@@ -1163,5 +1262,257 @@ private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp),
         )
+    }
+}
+
+private val SentSageColor = Color(0xFF5D8A6E)
+
+/**
+ * 试穿发射主按钮（「Biu~」纸飞机星芒飞跃 + 莫兰迪鼠尾草绿已发送胶囊变身）：
+ * - 点击提交成功后立即触发弹性微跃、纸飞机弧线飞星尾迹与花瓣绽放；
+ * - 按钮短时切换为「Biu~ 已发往试衣镜 ✨」，消除用户不知任务已发出的迟疑感。
+ */
+@Composable
+internal fun TryOnBiuGenerateButton(
+    enabled: Boolean,
+    sent: Boolean,
+    queued: Boolean,
+    dispatchToken: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extra = MaterialTheme.extraColors
+    val containerColor by animateColorAsState(
+        targetValue = if (sent) SentSageColor else extra.brand,
+        animationSpec = tween(240),
+        label = "biu-btn-color",
+    )
+    val buttonScale by animateFloatAsState(
+        targetValue = if (sent) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        label = "biu-btn-scale",
+    )
+    val flightAnim = remember { Animatable(0f) }
+    SafePeriodicMotionEffect(key = dispatchToken) {
+        if (dispatchToken <= 0) return@SafePeriodicMotionEffect
+        flightAnim.snapTo(0.01f)
+        flightAnim.animateTo(1f, tween(durationMillis = 780, easing = FastOutSlowInEasing))
+        flightAnim.snapTo(0f)
+    }
+    val flight = flightAnim.value
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = containerColor,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .graphicsLayer {
+                    scaleX = buttonScale
+                    scaleY = buttonScale
+                },
+        ) {
+            AnimatedContent(
+                targetState = sent to queued,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                label = "biu-btn-content",
+            ) { (isSent, isQueued) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(
+                        id = if (isSent) R.drawable.ic_paper_plane_biu else R.drawable.ic_camellia_blossom,
+                        contentDescription = null,
+                        size = 18.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = when {
+                            isSent && isQueued -> stringResource(R.string.v2_tryon_biu_btn_queued)
+                            isSent -> stringResource(R.string.v2_tryon_biu_btn_sent)
+                            else -> stringResource(R.string.tryon_generate)
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        if (flight in 0.01f..0.99f) {
+            val rose = extra.brand
+            val gold = extra.starAmber
+            val blush = extra.spriteBlush
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { clip = false },
+            ) {
+                val start = Offset(size.width * 0.34f, size.height * 0.50f)
+                val control = Offset(size.width * 0.62f, -size.height * 0.95f)
+                val end = Offset(size.width * 0.94f, -size.height * 0.72f)
+
+                fun quadAt(t: Float): Offset {
+                    val u = 1f - t
+                    return Offset(
+                        x = u * u * start.x + 2f * u * t * control.x + t * t * end.x,
+                        y = u * u * start.y + 2f * u * t * control.y + t * t * end.y,
+                    )
+                }
+
+                // 渐隐香槟金星尘飞行尾迹
+                val trailStart = (flight - 0.36f).coerceAtLeast(0f)
+                val trailPath = Path()
+                val steps = 14
+                for (i in 0..steps) {
+                    val t = trailStart + (flight - trailStart) * (i / steps.toFloat())
+                    val pt = quadAt(t)
+                    if (i == 0) trailPath.moveTo(pt.x, pt.y) else trailPath.lineTo(pt.x, pt.y)
+                }
+                val fade = (1f - flight * 0.72f).coerceIn(0f, 1f)
+                drawPath(
+                    path = trailPath,
+                    color = gold.copy(alpha = 0.78f * fade),
+                    style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round),
+                )
+
+                // 四散绽放的山茶粉与暖金星芒粒子
+                val palette = listOf(rose, gold, SentSageColor, blush)
+                for (i in 0 until 8) {
+                    val angle = (i * 45.0 + 18.0) * PI / 180.0
+                    val radius = (12.dp.toPx() + (i % 3) * 9.dp.toPx()) * flight
+                    val origin = quadAt((flight * 0.7f).coerceAtMost(1f))
+                    val sx = origin.x + cos(angle).toFloat() * radius
+                    val sy = origin.y + sin(angle).toFloat() * radius * 0.72f
+                    val starAlpha = (1f - flight).coerceIn(0f, 1f)
+                    val c = palette[i % palette.size].copy(alpha = 0.88f * starAlpha)
+                    val r = (3.6f - (i % 2) * 0.9f).dp.toPx() * (0.65f + 0.35f * (1f - flight))
+                    if (i % 2 == 0) {
+                        val star = Path().apply {
+                            moveTo(sx, sy - r)
+                            lineTo(sx + r * 0.32f, sy - r * 0.32f)
+                            lineTo(sx + r, sy)
+                            lineTo(sx + r * 0.32f, sy + r * 0.32f)
+                            lineTo(sx, sy + r)
+                            lineTo(sx - r * 0.32f, sy + r * 0.32f)
+                            lineTo(sx - r, sy)
+                            lineTo(sx - r * 0.32f, sy - r * 0.32f)
+                            close()
+                        }
+                        drawPath(star, c)
+                    } else {
+                        drawCircle(c, radius = r * 0.65f, center = Offset(sx, sy))
+                    }
+                }
+
+                // 弧线前端领航的折纸小飞机
+                val head = quadAt(flight)
+                val prev = quadAt((flight - 0.04f).coerceAtLeast(0f))
+                val angleDeg = (atan2(head.y - prev.y, head.x - prev.x) * 180f / PI.toFloat())
+                val planeLen = 11.dp.toPx()
+                rotate(degrees = angleDeg, pivot = head) {
+                    val plane = Path().apply {
+                        moveTo(head.x + planeLen * 0.7f, head.y)
+                        lineTo(head.x - planeLen * 0.6f, head.y - planeLen * 0.45f)
+                        lineTo(head.x - planeLen * 0.3f, head.y)
+                        lineTo(head.x - planeLen * 0.6f, head.y + planeLen * 0.45f)
+                        close()
+                    }
+                    drawPath(plane, rose.copy(alpha = (1.15f - flight).coerceIn(0f, 1f)))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 试穿任务发出后的顶部法式山茶花快捷反馈浮层胶囊：
+ * 即刻告知用户「Biu~ 试穿任务已发出」及所选单品/视角数，并提供一键「看进度」跳转。
+ */
+@Composable
+internal fun TryOnDispatchedBanner(
+    event: TryOnDispatchedEvent,
+    onViewProgress: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extra = MaterialTheme.extraColors
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = extra.card,
+        border = BorderStroke(0.9.dp, extra.brand.copy(alpha = 0.38f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(6.dp, RoundedCornerShape(22.dp), ambientColor = extra.paperShadow, spotColor = extra.paperShadow)
+            .atelierFrame(
+                color = extra.starAmber.copy(alpha = 0.38f),
+                inset = 4.dp,
+                cornerRadius = 18.dp,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RongrongCatAvatar(
+                mood = RongrongMood.STYLING,
+                purring = true,
+                size = 36.dp,
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        if (event.queued) R.string.v2_tryon_biu_toast_queued_title else R.string.v2_tryon_biu_toast_title,
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.v2_tryon_biu_toast_sub, event.title, event.viewCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onViewProgress),
+            ) {
+                Text(
+                    text = stringResource(R.string.v2_tryon_biu_view_progress),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(30.dp),
+            ) {
+                AppIcon(
+                    R.drawable.ic_close,
+                    stringResource(R.string.action_close),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    size = 15.dp,
+                )
+            }
+        }
     }
 }

@@ -202,7 +202,7 @@ fun GarmentEditScreen(
 
             FormCard(title = stringResource(R.string.edit_section_basic)) {
                 if (state.taxonomy.categories.isNotEmpty() && editingParts.size <= 1) {
-                    val activeCatIds = (state.draft.categoryIds + listOfNotNull(editingParts.firstOrNull()?.categoryId)).toSet()
+                    val activeCatIds = state.taxonomy.directCategoryIds(editingParts, state.draft.categoryIds).toSet()
                     FormBlock(label = stringResource(R.string.v2_quick_category_label)) {
                         ChoiceChips(
                             options = state.taxonomy.categories.map { it.id to it.localizedName() },
