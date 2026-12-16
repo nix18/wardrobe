@@ -317,6 +317,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                                 exportLauncher.launch("wardrobe-backup-$date.zip")
                             },
                             enabled = !state.backupBusy,
+                            shape = CircleShape,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         ) {
                             Text(stringResource(R.string.sync_export))
@@ -324,6 +325,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         OutlinedButton(
                             onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                             enabled = !state.backupBusy,
+                            shape = CircleShape,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         ) {
                             if (state.backupBusy) {
@@ -465,7 +467,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
 
             Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (config.isReady) {
-                    OutlinedButton(onClick = viewModel::test, enabled = !state.testing, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                    OutlinedButton(onClick = viewModel::test, enabled = !state.testing, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
                         if (state.testing) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
@@ -473,11 +475,11 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         Text(stringResource(R.string.sync_test))
                     }
                 }
-                OutlinedButton(onClick = { viewModel.save() }, enabled = state.dirty, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                OutlinedButton(onClick = { viewModel.save() }, enabled = state.dirty, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
                     Text(stringResource(R.string.action_save))
                 }
                 if (config.isReady) {
-                    Button(onClick = viewModel::sync, enabled = syncState !is SyncState.Running, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                    Button(onClick = viewModel::sync, enabled = syncState !is SyncState.Running, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
                         Text(stringResource(R.string.sync_now))
                     }
                 }

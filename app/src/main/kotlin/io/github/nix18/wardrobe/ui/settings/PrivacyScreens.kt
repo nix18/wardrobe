@@ -156,30 +156,7 @@ fun PrivacyConsentDialog(onAgree: () -> Unit, onDisagree: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RongrongCatAvatar(mood = RongrongMood.COZY, purring = true, size = 54.dp)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf(
-                    stringResource(R.string.v2_privacy_badge_local),
-                    stringResource(R.string.v2_privacy_badge_clean),
-                    stringResource(R.string.v2_privacy_badge_encrypted),
-                ).forEach { badge ->
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    ) {
-                        Text(
-                            badge,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text,
                 style = MaterialTheme.typography.bodyMedium,

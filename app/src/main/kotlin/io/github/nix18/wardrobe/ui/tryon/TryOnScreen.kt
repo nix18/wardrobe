@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -95,6 +96,7 @@ import io.github.nix18.wardrobe.ui.components.FormSwitchRow
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.PillSearchField
 import io.github.nix18.wardrobe.ui.components.SectionCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TagPill
@@ -204,6 +206,8 @@ fun TryOnScreen(
             onDismissJob = viewModel::dismissJob,
             onRetryJob = viewModel::retryFailedViews,
             onHistoryShown = viewModel::historyShown,
+            onHistoryQuery = viewModel::setHistoryQuery,
+            onHistoryPage = viewModel::setHistoryPage,
         ),
         scrollToHistory = showHistory,
     )
@@ -244,6 +248,8 @@ internal class TryOnActions(
     val onDismissJob: (String) -> Unit = {},
     val onRetryJob: (String) -> Unit = {},
     val onHistoryShown: () -> Unit = {},
+    val onHistoryQuery: (String) -> Unit = {},
+    val onHistoryPage: (Int) -> Unit = {},
 )
 
 /** [scrollToHistory] 为 true 时滚到试穿记录，完成后调用 [TryOnActions.onHistoryShown] */
@@ -262,9 +268,31 @@ internal fun TryOnContent(
     if (editingLook && lookBase != null) {
         LookOverrideSheet(base = lookBase, override = state.look, onChange = actions.onLook, onDismiss = { editingLook = false })
     }
-    // 试穿记录在列表最后：表头之后是记录行（没有记录时是一行提示）
-    val historyRows = if (state.history.isEmpty()) 1 else (state.history.size + HISTORY_COLUMNS - 1) / HISTORY_COLUMNS
-    val historyItems by rememberUpdatedState(1 + historyRows)
+    val filteredHistory = remember(
+        state.history,
+        state.historyQuery,
+        state.garments,
+        state.models,
+        state.poses,
+        state.backgrounds,
+    ) {
+        state.filterHistory()
+    }
+    val historyPageCount = ((filteredHistory.size + TryOnUiState.HISTORY_PAGE_SIZE - 1) / TryOnUiState.HISTORY_PAGE_SIZE)
+        .coerceAtLeast(1)
+    val currentHistoryPage = state.historyPage.coerceIn(0, historyPageCount - 1)
+    val pagedHistory = remember(filteredHistory, currentHistoryPage) {
+        filteredHistory
+            .drop(currentHistoryPage * TryOnUiState.HISTORY_PAGE_SIZE)
+            .take(TryOnUiState.HISTORY_PAGE_SIZE)
+    }
+    val pagedHistoryRows = remember(pagedHistory) { pagedHistory.chunked(HISTORY_COLUMNS) }
+    val showHistoryPager = state.history.isNotEmpty() && pagedHistory.isNotEmpty() && historyPageCount > 1
+
+    // 试穿记录在列表最后：表头（含搜索框）之后是当前页记录行（空记录或无匹配时为 1 行卡片）+ 可选分页条
+    val bodyItemCount = if (state.history.isEmpty() || pagedHistory.isEmpty()) 1 else pagedHistoryRows.size
+    val pagerItemCount = if (showHistoryPager) 1 else 0
+    val historyItems by rememberUpdatedState(1 + bodyItemCount + pagerItemCount)
     LaunchedEffect(scrollToHistory, state.ready) {
         if (!scrollToHistory || !state.ready) return@LaunchedEffect
         // 等数据都读出再滚：服务商、衣物陆续读出时上方会插入卡片（没有图像服务的提示），先算好的位置会落到别的卡片上
@@ -324,12 +352,13 @@ internal fun TryOnContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.ill_cat_star),
+                                painter = painterResource(R.drawable.ill_camellia_mannequin),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(62.dp, 54.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
+                                    .size(58.dp, 58.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -496,11 +525,13 @@ internal fun TryOnContent(
                     Button(
                         onClick = actions.onGenerate,
                         enabled = state.canGenerate,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 46.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.extraColors.brand),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
                     ) {
-                        AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                        AppIcon(R.drawable.ic_camellia_blossom, null, size = 18.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.tryon_generate))
+                        Text(stringResource(R.string.tryon_generate), fontWeight = FontWeight.SemiBold)
                     }
                     if (state.views.isNotEmpty()) {
                         Text(
@@ -534,26 +565,150 @@ internal fun TryOnContent(
                 }
             }
 
-            item(key = "history_header") { SectionHeader(stringResource(R.string.tryon_history)) }
+            item(key = "history_header") {
+                Column {
+                    SectionHeader(
+                        text = stringResource(R.string.tryon_history),
+                        action = {
+                            if (state.history.isNotEmpty()) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                    contentColor = MaterialTheme.extraColors.brand,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.v2_history_count_badge, filteredHistory.size),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    if (state.history.isNotEmpty()) {
+                        PillSearchField(
+                            value = state.historyQuery,
+                            onValueChange = actions.onHistoryQuery,
+                            placeholder = stringResource(R.string.v2_history_search_hint),
+                            leading = {
+                                AppIcon(
+                                    R.drawable.ic_search,
+                                    null,
+                                    tint = MaterialTheme.extraColors.brand,
+                                    size = 18.dp,
+                                )
+                            },
+                            trailing = {
+                                if (state.historyQuery.isNotBlank()) {
+                                    IconButton(
+                                        onClick = { actions.onHistoryQuery("") },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        AppIcon(
+                                            R.drawable.ic_close,
+                                            stringResource(R.string.action_clear),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            size = 16.dp,
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
+                        )
+                    }
+                }
+            }
             if (state.history.isEmpty()) {
                 item(key = "history_empty") {
-                    Text(
-                        stringResource(R.string.tryon_history_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.extraColors.card,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ill_camellia_mannequin),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                stringResource(R.string.tryon_history_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            } else if (pagedHistory.isEmpty()) {
+                item(key = "history_search_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.extraColors.card,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppIcon(
+                                R.drawable.ic_camellia_blossom,
+                                null,
+                                tint = MaterialTheme.extraColors.brand,
+                                size = 20.dp,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.v2_history_search_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { actions.onHistoryQuery("") }) {
+                                Text(stringResource(R.string.action_clear))
+                            }
+                        }
+                    }
                 }
             } else {
-                items(state.history.chunked(HISTORY_COLUMNS), key = { row -> row.first().id }) { row ->
+                items(pagedHistoryRows, key = { row -> row.first().id }) { row ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         row.forEach { outfit ->
                             HistoryTile(outfit, onClick = { actions.onOpenOutfit(outfit.id) }, modifier = Modifier.weight(1f))
                         }
                         repeat(HISTORY_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (showHistoryPager) {
+                    item(key = "history_pager") {
+                        CamelliaHistoryPager(
+                            currentPage = currentHistoryPage,
+                            pageCount = historyPageCount,
+                            onSelectPage = actions.onHistoryPage,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
                     }
                 }
             }
@@ -876,6 +1031,94 @@ private fun JobCard(
                 }
                 if (job.outfitId != null) {
                     FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.tryon_view_result)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CamelliaHistoryPager(
+    currentPage: Int,
+    pageCount: Int,
+    onSelectPage: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extra = MaterialTheme.extraColors
+    val windowSize = 5
+    val half = windowSize / 2
+    val startPage = (currentPage - half).coerceAtLeast(0).coerceAtMost((pageCount - windowSize).coerceAtLeast(0))
+    val endPage = (startPage + windowSize - 1).coerceAtMost(pageCount - 1)
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Surface(
+            shape = CircleShape,
+            color = extra.card,
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val canPrev = currentPage > 0
+                Surface(
+                    shape = CircleShape,
+                    color = if (canPrev) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else androidx.compose.ui.graphics.Color.Transparent,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = canPrev) { onSelectPage(currentPage - 1) },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppIcon(
+                            R.drawable.ic_chevron_left,
+                            stringResource(R.string.v2_history_prev),
+                            tint = if (canPrev) extra.brand else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            size = 18.dp,
+                        )
+                    }
+                }
+
+                for (p in startPage..endPage) {
+                    val active = p == currentPage
+                    Surface(
+                        shape = CircleShape,
+                        color = if (active) extra.brand else androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .height(30.dp)
+                            .width(if (p >= 9) 34.dp else 30.dp)
+                            .clip(CircleShape)
+                            .clickable { onSelectPage(p) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = (p + 1).toString(),
+                                fontSize = 12.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+
+                val canNext = currentPage < pageCount - 1
+                Surface(
+                    shape = CircleShape,
+                    color = if (canNext) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else androidx.compose.ui.graphics.Color.Transparent,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = canNext) { onSelectPage(currentPage + 1) },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppIcon(
+                            R.drawable.ic_chevron_right,
+                            stringResource(R.string.v2_history_next),
+                            tint = if (canNext) extra.brand else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            size = 18.dp,
+                        )
+                    }
                 }
             }
         }

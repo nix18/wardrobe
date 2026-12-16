@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -54,15 +55,31 @@ fun FormCard(
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         if (title != null) {
-            Text(
-                title,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
+            Row(
+                Modifier.padding(start = 4.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(
+                    R.drawable.ic_camellia_blossom,
+                    null,
+                    tint = MaterialTheme.extraColors.brand.copy(alpha = 0.75f),
+                    size = 13.dp,
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    title,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         val card = MaterialTheme.extraColors.card
-        Surface(shape = MaterialTheme.shapes.large, color = card, modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = card,
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             CompositionLocalProvider(LocalInFormCard provides true) {
                 Column(
                     // 每行在底部画分隔线；这里盖住最后一行的那条，卡片底部就没有多余的线

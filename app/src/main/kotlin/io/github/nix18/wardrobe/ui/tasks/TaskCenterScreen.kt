@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.ui.tasks
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,22 +90,25 @@ fun TaskCenterScreen(
         topBar = {
             // 返回箭头 + 居中的二级标签页，不另设标题行
             Surface(color = MaterialTheme.extraColors.subPageBar) {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BackButton(onBack)
-                    TextTabs(
-                        titles = listOf(
-                            tabLabel(R.string.tasks_tab_analysis, state.analysis.size),
-                            tabLabel(R.string.tasks_tab_images, state.images.size),
-                        ),
-                        selected = tab,
-                        onSelect = viewModel::selectTab,
-                        fontSize = 16,
-                        modifier = Modifier.weight(1f).semantics { paneTitle = title },
-                    )
-                    Spacer(Modifier.width(48.dp))
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth().statusBarsPadding().height(54.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BackButton(onBack)
+                        TextTabs(
+                            titles = listOf(
+                                tabLabel(R.string.tasks_tab_analysis, state.analysis.size),
+                                tabLabel(R.string.tasks_tab_images, state.images.size),
+                            ),
+                            selected = tab,
+                            onSelect = viewModel::selectTab,
+                            fontSize = 15,
+                            modifier = Modifier.weight(1f).semantics { paneTitle = title },
+                        )
+                        Spacer(Modifier.width(48.dp))
+                    }
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }
             }
         },
@@ -383,6 +387,7 @@ private fun ImageTaskCard(
     val canOpen = item.kind == ImageTaskItem.Kind.MODEL || item.outfitId != null
     Card(
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
         modifier = modifier.fillMaxWidth(),
     ) {

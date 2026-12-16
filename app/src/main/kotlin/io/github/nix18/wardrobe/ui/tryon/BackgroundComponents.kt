@@ -27,7 +27,9 @@ import io.github.nix18.wardrobe.data.background.BackgroundJob
 import io.github.nix18.wardrobe.data.background.BackgroundRenderer
 import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppSwitch
 import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.TagPill
 import java.io.File
 
 @Composable
@@ -74,9 +76,9 @@ internal fun BackgroundPickerSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { Text(stringResource(R.string.background_choose_tryon), style = MaterialTheme.typography.headlineSmall) }
             item { Text(stringResource(R.string.background_fixed_camera), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selectedId == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.background_default_short)) })
-                OutlinedButton(onClick = onImport) { AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.background_add_photo)) }
+            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TagPill(stringResource(R.string.background_default_short), selected = selectedId == null, onClick = { onSelect(null) })
+                OutlinedButton(onClick = onImport, shape = androidx.compose.foundation.shape.CircleShape) { AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.background_add_photo)) }
             } }
             items(jobs, key = { it.id }) { job ->
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -137,7 +139,7 @@ internal fun BackgroundImportDialog(uri: Uri, onCreate: (String, Boolean) -> Uni
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(stringResource(R.string.background_remove_people), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.background_remove_off_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Switch(extract, onCheckedChange = { extract = it })
+                AppSwitch(extract, onCheckedChange = { extract = it })
             }
             Text(if (extract) stringResource(R.string.background_extract_notice) else stringResource(R.string.background_keep_notice),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -4,7 +4,7 @@
     <string name="me_stat_favorites">Favorites</string>
     <string name="me_stat_outfits">Try-ons</string>
     <string name="me_stat_models">Models</string>
-    <string name="me_sync_off">🔒 Stored safely on this phone · Ad-free</string>
+    <string name="me_sync_off">Stored on device · Ad-free</string>
     <string name="me_quick_tasks_running">%1$d tidying</string>
     <string name="me_quick_tasks_none">All tidy</string>
     <string name="me_quick_models">%1$d muses</string>
@@ -18,12 +18,12 @@
     <!-- 设置首页 -->
     <string name="settings_language">Language</string>
     <string name="settings_language_system">Follow system</string>
-    <string name="settings_section_ai">✨ AI Styling Helper</string>
-    <string name="settings_section_wardrobe">🎀 Closet Cubbies</string>
-    <string name="settings_section_data">☁️ Backup &amp; Safe-keeping</string>
-    <string name="settings_section_appearance">🎨 Journal Theme &amp; About</string>
+    <string name="settings_section_ai">AI Styling Helper</string>
+    <string name="settings_section_wardrobe">Closet Cubbies</string>
+    <string name="settings_section_data">Backup &amp; Sync</string>
+    <string name="settings_section_appearance">Appearance &amp; About</string>
     <string name="settings_ai_providers">AI Services</string>
-    <string name="settings_ai_providers_empty">Tap for 30-sec guided setup of photo tagging &amp; Magic Mirror try-on~</string>
+    <string name="settings_ai_providers_empty">30-sec visual guide for tagging &amp; try-on</string>
     <string name="settings_ai_providers_summary">Services: %1$d · Default: %2$s</string>
     <string name="settings_prompts">Prompt templates</string>
     <string name="settings_prompts_summary">Matched by model family. Templates are editable.</string>

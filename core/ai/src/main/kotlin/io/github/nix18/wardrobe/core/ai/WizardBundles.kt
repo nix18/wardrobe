@@ -38,6 +38,7 @@ data class WizardBundle(
     val network: NetworkRequirement,
     val apiKeyUrl: String,
     val activationUrl: String? = null,
+    val docUrl: String? = null,
     val keyPattern: Regex,
     val roles: List<BundleRoleSpec>,
 )
@@ -49,8 +50,9 @@ object WizardBundles {
             id = "doubao_all",
             capability = BundleCapability.ALL_IN_ONE,
             network = NetworkRequirement.CN_DIRECT,
-            apiKeyUrl = "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey",
-            activationUrl = "https://console.volcengine.com/ark/region:ark+cn-beijing/openManagement",
+            apiKeyUrl = "https://console.volcengine.com/ark/region:cn-beijing/apiKey",
+            activationUrl = "https://console.volcengine.com/ark/region:cn-beijing/openManagement",
+            docUrl = "https://docs.volcengine.com/docs/ark/quick-start?lang=zh",
             keyPattern = Regex("^(ark-[A-Za-z0-9_-]{16,}|[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$"),
             roles = listOf(
                 BundleRoleSpec(
@@ -75,7 +77,8 @@ object WizardBundles {
             id = "qwen_all",
             capability = BundleCapability.ALL_IN_ONE,
             network = NetworkRequirement.CN_DIRECT,
-            apiKeyUrl = "https://bailian.console.aliyun.com/?apiKey=1",
+            apiKeyUrl = "https://bailian.console.aliyun.com/?tab=model#/api-key",
+            docUrl = "https://help.aliyun.com/zh/model-studio/get-api-key",
             keyPattern = Regex("^sk-[a-zA-Z0-9_-]{24,}$"),
             roles = listOf(
                 BundleRoleSpec(
@@ -111,7 +114,8 @@ object WizardBundles {
             capability = BundleCapability.ALL_IN_ONE,
             network = NetworkRequirement.OVERSEAS,
             apiKeyUrl = "https://aistudio.google.com/apikey",
-            keyPattern = Regex("^AIzaSy[A-Za-z0-9_-]{33}$"),
+            docUrl = "https://aistudio.google.com/docs/api-key",
+            keyPattern = Regex("^AIza[A-Za-z0-9_-]{31,45}$"),
             roles = listOf(
                 BundleRoleSpec(
                     roleKey = "gemini_chat",
@@ -137,8 +141,9 @@ object WizardBundles {
             id = "zhipu_free",
             capability = BundleCapability.RECOGNITION_ONLY,
             network = NetworkRequirement.CN_DIRECT,
-            apiKeyUrl = "https://open.bigmodel.cn/usercenter/apikeys",
-            keyPattern = Regex("^[0-9a-zA-Z]{20,40}\\.[0-9a-zA-Z]{10,36}$"),
+            apiKeyUrl = "https://open.bigmodel.cn/apikey/platform",
+            docUrl = "https://docs.bigmodel.cn/cn/guide/start/quick-start",
+            keyPattern = Regex("^[0-9a-zA-Z_-]{16,48}\\.[0-9a-zA-Z_-]{10,48}$"),
             roles = listOf(
                 BundleRoleSpec(
                     roleKey = "zhipu_free_vision",
@@ -157,8 +162,9 @@ object WizardBundles {
             id = "siliconflow_starter",
             capability = BundleCapability.RECOGNITION_ONLY,
             network = NetworkRequirement.CN_DIRECT,
-            apiKeyUrl = "https://cloud.siliconflow.cn/account/ak",
-            keyPattern = Regex("^sk-[a-zA-Z0-9]{32,}$"),
+            apiKeyUrl = "https://cloud.siliconflow.cn/me/account/ak",
+            docUrl = "https://docs.siliconflow.cn/docs/userguide/quickstart",
+            keyPattern = Regex("^sk-[a-zA-Z0-9_-]{24,}$"),
             roles = listOf(
                 BundleRoleSpec(
                     roleKey = "siliconflow_vision",
@@ -182,10 +188,10 @@ object WizardBundles {
  */
 object SmartKeyExtractor {
     private val CANDIDATE_TOKENS = listOf(
-        Regex("AIzaSy[A-Za-z0-9_-]{33}"),
+        Regex("AIza[A-Za-z0-9_-]{31,45}"),
         Regex("ark-[A-Za-z0-9_-]{16,}"),
         Regex("[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"),
-        Regex("[0-9a-zA-Z]{20,40}\\.[0-9a-zA-Z]{10,36}"),
+        Regex("[0-9a-zA-Z_-]{16,48}\\.[0-9a-zA-Z_-]{10,48}"),
         Regex("sk-[A-Za-z0-9_-]{24,}"),
     )
 
@@ -212,7 +218,8 @@ object SmartKeyExtractor {
         }
 
         val detectedOther = when {
-            exactInText.startsWith("AIzaSy") && exactInText.length == 39 -> WizardBundles.byId("gemini_all")
+            exactInText.startsWith("AIza") && WizardBundles.byId("gemini_all")?.keyPattern?.matches(exactInText) == true ->
+                WizardBundles.byId("gemini_all")
             exactInText.contains('.') && WizardBundles.byId("zhipu_free")?.keyPattern?.matches(exactInText) == true ->
                 WizardBundles.byId("zhipu_free")
             (exactInText.startsWith("ark-") || exactInText.count { it == '-' } == 4) &&

@@ -48,4 +48,21 @@ class WizardBundlesTest {
         assertFalse(zhipuCross.matchesCurrentBundle)
         assertEquals("zhipu_free", zhipuCross.suggestedBundle?.id)
     }
+
+    @Test
+    fun `every bundle uses verified https console and documentation URLs`() {
+        for (bundle in WizardBundles.all) {
+            assertTrue(bundle.apiKeyUrl.startsWith("https://"), "apiKeyUrl must be https for ${bundle.id}")
+            assertFalse(bundle.apiKeyUrl.contains("/usercenter/apikeys"), "Legacy 404 Zhipu route must not be used")
+            bundle.activationUrl?.let {
+                assertTrue(it.startsWith("https://"), "activationUrl must be https for ${bundle.id}")
+            }
+            bundle.docUrl?.let {
+                assertTrue(it.startsWith("https://"), "docUrl must be https for ${bundle.id}")
+            }
+        }
+        assertEquals("https://open.bigmodel.cn/apikey/platform", WizardBundles.byId("zhipu_free")?.apiKeyUrl)
+        assertEquals("https://bailian.console.aliyun.com/?tab=model#/api-key", WizardBundles.byId("qwen_all")?.apiKeyUrl)
+        assertEquals("https://cloud.siliconflow.cn/me/account/ak", WizardBundles.byId("siliconflow_starter")?.apiKeyUrl)
+    }
 }

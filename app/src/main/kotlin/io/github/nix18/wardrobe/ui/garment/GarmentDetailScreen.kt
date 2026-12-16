@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -320,29 +321,52 @@ internal fun DetailBottomBar(
     onTryOn: () -> Unit,
     tryOnLabel: String? = null,
 ) {
+    val extra = MaterialTheme.extraColors
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.navigationBarsPadding()) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconToggleButton(checked = favorite, onCheckedChange = { onToggleFavorite() }) {
-                    AppIcon(
-                        if (favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
-                        stringResource(R.string.detail_favorite),
-                        tint = if (favorite) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (favorite) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(
+                            if (favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
+                            stringResource(R.string.detail_favorite),
+                            tint = if (favorite) extra.brand else MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 20.dp,
+                        )
+                    }
                 }
-                Spacer(Modifier.width(4.dp))
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
-                    AppIcon(R.drawable.ic_edit, null, size = 18.dp)
+                Spacer(Modifier.width(6.dp))
+                OutlinedButton(
+                    onClick = onEdit,
+                    shape = CircleShape,
+                    border = BorderStroke(0.95.dp, extra.brand.copy(alpha = 0.42f)),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                ) {
+                    AppIcon(R.drawable.ic_edit, null, size = 17.dp, tint = extra.brand)
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.detail_edit_info), maxLines = 1)
+                    Text(stringResource(R.string.detail_edit_info), color = extra.brand, maxLines = 1)
                 }
                 Spacer(Modifier.width(10.dp))
-                Button(onClick = onTryOn, modifier = Modifier.weight(1f)) {
-                    AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                Button(
+                    onClick = onTryOn,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                ) {
+                    AppIcon(R.drawable.ic_camellia_blossom, null, size = 17.dp)
                     Spacer(Modifier.width(6.dp))
                     Text(tryOnLabel ?: stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }

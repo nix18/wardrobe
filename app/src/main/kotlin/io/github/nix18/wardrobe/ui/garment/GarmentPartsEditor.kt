@@ -3,10 +3,13 @@ package io.github.nix18.wardrobe.ui.garment
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.*
 import io.github.nix18.wardrobe.ui.components.*
+import io.github.nix18.wardrobe.ui.theme.extraColors
 
 data class PartImageSource(val id: String, val path: String, val aspect: Float, val label: String)
 
@@ -81,36 +85,41 @@ internal fun PartEditSheet(original: TryOnPart, sources: List<PartImageSource>, 
     val source = sources.firstOrNull { it.id == part.imageId } ?: sources.firstOrNull().takeIf { part.imageId == null }
     AppBottomSheet(onDismissRequest = onDismiss, title = stringResource(R.string.parts_details)) {
         Column(Modifier.weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(part.name, { part = part.copy(name = it.take(80)) }, label = { Text(stringResource(R.string.parts_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { chooseType = true }) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppTextField(part.name, { part = part.copy(name = it.take(80)) }, label = { Text(stringResource(R.string.parts_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                onClick = { chooseType = true },
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.parts_category), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(catalog.localizedName(part.categoryId))
+                    Text(catalog.localizedName(part.categoryId), fontWeight = FontWeight.Medium)
                     Spacer(Modifier.width(6.dp))
-                    AppIcon(R.drawable.ic_chevron_right, null, size = 18.dp)
+                    AppIcon(R.drawable.ic_chevron_right, null, size = 18.dp, tint = MaterialTheme.colorScheme.outline)
                 }
             }
-            OutlinedTextField(part.description, { part = part.copy(description = it.take(500)) }, label = { Text(stringResource(R.string.parts_style_and_fit)) },
+            AppTextField(part.description, { part = part.copy(description = it.take(500)) }, label = { Text(stringResource(R.string.parts_style_and_fit)) },
                 placeholder = { Text(stringResource(R.string.parts_style_example)) }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
             if (part.type == GarmentType.ACCESSORY || part.type == GarmentType.HAT) {
                 Text(stringResource(R.string.parts_wearing), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BodySide.entries.forEach { side -> TagPill(side.localizedLabel(), part.wearing.side == side, onClick = { part = part.copy(wearing = part.wearing.copy(side = side)) }) }
                 }
-                OutlinedTextField(part.wearing.quantity?.toString().orEmpty(), { value -> part = part.copy(wearing = part.wearing.copy(quantity = value.toIntOrNull()?.takeIf { it in 1..20 })) },
+                AppTextField(part.wearing.quantity?.toString().orEmpty(), { value -> part = part.copy(wearing = part.wearing.copy(quantity = value.toIntOrNull()?.takeIf { it in 1..20 })) },
                     label = { Text(stringResource(R.string.parts_quantity)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(part.wearing.position, { part = part.copy(wearing = part.wearing.copy(position = it)) }, label = { Text(stringResource(R.string.parts_wear_position)) }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(part.wearing.coverage, { part = part.copy(wearing = part.wearing.copy(coverage = it)) }, label = { Text(stringResource(R.string.parts_coverage)) }, modifier = Modifier.fillMaxWidth())
+                AppTextField(part.wearing.position, { part = part.copy(wearing = part.wearing.copy(position = it)) }, label = { Text(stringResource(R.string.parts_wear_position)) }, modifier = Modifier.fillMaxWidth())
+                AppTextField(part.wearing.coverage, { part = part.copy(wearing = part.wearing.copy(coverage = it)) }, label = { Text(stringResource(R.string.parts_coverage)) }, modifier = Modifier.fillMaxWidth())
             }
             TagEditor(part.tags, suggestions = { it.examples }, onAdd = { d, value -> part = part.copy(tags = part.tags.with(d, part.tags[d] + value)) },
                 onRemove = { d, value -> part = part.copy(tags = part.tags.with(d, part.tags[d] - value)) }, dimensions = listOf(TagDimension.COLOR, TagDimension.MATERIAL, TagDimension.DETAILS))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.parts_include_tryon), Modifier.weight(1f))
-                Switch(part.enabled, { part = part.copy(enabled = it) })
+                AppSwitch(part.enabled, { part = part.copy(enabled = it) })
             }
             if (sources.size > 1) {
                 Text(stringResource(R.string.parts_source), style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     sources.forEach { image -> TagPill(image.label, selected = image.id == source?.id, onClick = { part = part.copy(imageId = image.id, bbox = null) }) }
                 }
             }
@@ -124,8 +133,13 @@ internal fun PartEditSheet(original: TryOnPart, sources: List<PartImageSource>, 
             } else Text(stringResource(R.string.parts_add_source), color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(8.dp))
         }
-        Button(onClick = { onSave(part.copy(name = part.name.trim(), description = part.description.trim(), imageId = source?.id)) },
-            enabled = part.name.isNotBlank() && source != null, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) { Text(stringResource(R.string.parts_save)) }
+        Button(
+            onClick = { onSave(part.copy(name = part.name.trim(), description = part.description.trim(), imageId = source?.id)) },
+            enabled = part.name.isNotBlank() && source != null,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.extraColors.brand),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 46.dp),
+        ) { Text(stringResource(R.string.parts_save), fontWeight = FontWeight.SemiBold) }
     }
     if (chooseType) ActionSheet(onDismissRequest = { chooseType = false }, title = stringResource(R.string.parts_select_category), actions = catalog.categories.map { category ->
         SheetAction(category.localizedName(), onClick = { part = part.copy(categoryId = category.id, type = catalog.type(category.id)) }, selected = category.id == part.categoryId)
@@ -136,8 +150,17 @@ internal fun PartEditSheet(original: TryOnPart, sources: List<PartImageSource>, 
 @Composable
 internal fun GarmentPartsOverview(garment: Garment, onEdit: (() -> Unit)? = null, catalog: CategoryCatalog = CategoryCatalog(DefaultTaxonomy.all(0))) {
     val parts = garment.tryOn.identifiedParts
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), MaterialTheme.shapes.large)
+            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(R.drawable.ic_camellia_blossom, null, tint = MaterialTheme.extraColors.brand, size = 14.dp)
+            Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.parts_in_photo) + if (parts.isNotEmpty()) stringResource(R.string.parts_count, parts.size) else "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             if (onEdit != null) TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.parts_review_edit)) }
         }

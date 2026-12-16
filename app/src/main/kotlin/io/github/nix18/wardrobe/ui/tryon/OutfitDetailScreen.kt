@@ -3,7 +3,9 @@ package io.github.nix18.wardrobe.ui.tryon
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -25,13 +27,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,7 +89,9 @@ import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TextTabs
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -256,9 +264,11 @@ fun OutfitDetailScreen(
                 OutfitInfo(state, onOpenPiece)
                 Button(
                     onClick = { onTryAgain(outfit.id) },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 46.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.extraColors.brand),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp),
                 ) {
-                    AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                    AppIcon(R.drawable.ic_camellia_blossom, null, size = 18.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.outfit_try_again))
                 }
@@ -303,25 +313,44 @@ fun OutfitDetailScreen(
 @Composable
 internal fun OutfitInfo(state: OutfitDetailUiState, onOpenPiece: (String, String?) -> Unit) {
     val outfit = state.outfit ?: return
+    val extra = MaterialTheme.extraColors
     val format = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        InfoRow(stringResource(R.string.outfit_model), state.modelName ?: stringResource(R.string.outfit_model_deleted))
-        state.poseName?.let { InfoRow(stringResource(R.string.outfit_pose), it) }
-        if (outfit.backgroundId != null) InfoRow(stringResource(R.string.outfit_background), state.backgroundName ?: stringResource(R.string.outfit_deleted_background))
-        if (outfit.note.isNotBlank()) InfoRow(stringResource(R.string.outfit_note), outfit.note)
-        if (outfit.generatedBy.isNotBlank()) InfoRow(stringResource(R.string.outfit_generated_by), outfit.generatedBy)
-        InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .atelierFrame(
+                    color = extra.starAmber.copy(alpha = 0.34f),
+                    inset = 4.5.dp,
+                    cornerRadius = 14.dp,
+                ),
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                InfoRow(stringResource(R.string.outfit_model), state.modelName ?: stringResource(R.string.outfit_model_deleted))
+                state.poseName?.let { InfoRow(stringResource(R.string.outfit_pose), it) }
+                if (outfit.backgroundId != null) InfoRow(stringResource(R.string.outfit_background), state.backgroundName ?: stringResource(R.string.outfit_deleted_background))
+                if (outfit.note.isNotBlank()) InfoRow(stringResource(R.string.outfit_note), outfit.note)
+                if (outfit.generatedBy.isNotBlank()) InfoRow(stringResource(R.string.outfit_generated_by), outfit.generatedBy)
+                InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))
+            }
+        }
         if (state.garments.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.outfit_garments), style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(0.dp)) {
                 items(state.garments, key = { it.id }) { garment ->
                     Column(Modifier.width(96.dp).clickable { onOpenPiece(garment.garmentId, garment.id.substringAfter("#", "").ifBlank { null }) }) {
                         GarmentPartImage(
                             garment.thumbName, garment.bbox,
                             name = garment.name,
-                            modifier = Modifier.size(96.dp).clip(MaterialTheme.shapes.small),
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
                         )
                         Text(
                             garment.name,

@@ -24,12 +24,12 @@
     <string name="wardrobe_filter_location">Filter by location</string>
     <string name="wardrobe_sort">Sort</string>
     <string name="wardrobe_importing">Importing %1$d / %2$d</string>
-    <string name="wardrobe_pending_analysis">✨ Styling helper is tagging %1$d new pieces in the background…</string>
-    <string name="wardrobe_failed_analysis">Missed %1$d pieces just now — try another look?</string>
+    <string name="wardrobe_pending_analysis">Tagging %1$d new pieces…</string>
+    <string name="wardrobe_failed_analysis">%1$d pieces failed — retry?</string>
     <string name="wardrobe_empty_title">Your wardrobe is empty</string>
-    <string name="wardrobe_empty_message">Snap or pick a photo and your helper will sort out its colors, vibe, and style tags~</string>
-    <string name="wardrobe_empty_message_no_ai">Start tucking in your favorite clothes! Lookbook Scrapbook &amp; OOTD Inspiration Cards work right away; light up an AI helper anytime for auto-tagging.</string>
-    <string name="wardrobe_setup_ai">30-Sec Magic AI Setup ✨</string>
+    <string name="wardrobe_empty_message">Snap or import photos for automatic color &amp; style tags</string>
+    <string name="wardrobe_empty_message_no_ai">Snap or import your favorite clothes to start your lookbook</string>
+    <string name="wardrobe_setup_ai">30-Sec AI Setup</string>
     <string name="wardrobe_filtered_empty_title">No matching garments</string>
     <string name="wardrobe_filtered_empty_message">Try another category or remove a filter.</string>
 </resources>

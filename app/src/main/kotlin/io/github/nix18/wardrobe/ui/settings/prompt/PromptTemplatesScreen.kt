@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.ui.settings.prompt
 
 import io.github.nix18.wardrobe.ui.components.localizedLabel
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -141,6 +142,7 @@ fun PromptTemplatesScreen(
                     onClick = { onEdit(family, task) },
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.extraColors.card,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 ) {
                     Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {

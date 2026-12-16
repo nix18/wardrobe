@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -76,6 +77,7 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TopBarPillButton
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.navigation.BodyProfileEditRoute
 import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
@@ -375,7 +377,11 @@ fun BodyProfileEditScreen(
                 stringResource(if (state.isNew) R.string.body_new_title else R.string.body_edit_title),
                 onBack,
             ) {
-                TextButton(onClick = viewModel::save, enabled = !state.loading) { Text(stringResource(R.string.action_save)) }
+                TopBarPillButton(
+                    text = stringResource(R.string.action_save),
+                    onClick = viewModel::save,
+                    enabled = !state.loading,
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -457,9 +463,10 @@ fun BodyProfileEditScreen(
                         Button(
                             onClick = { withPortraitConsent { if (state.hasAnyImage) confirm = viewModel::generateAll else viewModel.generateAll() } },
                             enabled = state.hasImageProvider && !state.generating,
+                            shape = CircleShape,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         ) {
-                            AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
+                            AppIcon(R.drawable.ic_camellia_blossom, null, size = 17.dp)
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.body_generate_all), maxLines = 1)
                         }
@@ -471,9 +478,10 @@ fun BodyProfileEditScreen(
                                 }
                             },
                             enabled = state.hasImageProvider && !state.generating,
+                            shape = CircleShape,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         ) {
-                            AppIcon(R.drawable.ic_add_photo_alternate, null, size = 18.dp)
+                            AppIcon(R.drawable.ic_add_photo_alternate, null, size = 17.dp)
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.body_generate_from_photo), maxLines = 1)
                         }

@@ -24,12 +24,12 @@
     <string name="wardrobe_filter_location">按位置筛选</string>
     <string name="wardrobe_sort">排序</string>
     <string name="wardrobe_importing">正在导入 %1$d / %2$d</string>
-    <string name="wardrobe_pending_analysis">✨ 穿搭小助手正在后台给 %1$d 件新衣服认款式贴标签…</string>
-    <string name="wardrobe_failed_analysis">有 %1$d 件衣服刚才没看清，要再认一次吗？</string>
-    <string name="wardrobe_empty_title">衣柜还是空的，等第一件心头好入住 ✨</string>
-    <string name="wardrobe_empty_message">拍张照或挑几张相册美图，小助手会自动帮你认出颜色、风格并收进手帐画册～</string>
-    <string name="wardrobe_empty_message_no_ai">先把心爱的衣服收进来吧～翻手帐画册、抽今日穿搭灵感卡免配置直接玩；点亮 AI 小助手还能自动贴标签哦</string>
-    <string name="wardrobe_setup_ai">30 秒点亮 AI 小助手 ✨</string>
+    <string name="wardrobe_pending_analysis">正在后台识别 %1$d 件新衣物…</string>
+    <string name="wardrobe_failed_analysis">%1$d 件衣物未识别成功，要重试吗？</string>
+    <string name="wardrobe_empty_title">衣柜还是空的</string>
+    <string name="wardrobe_empty_message">拍照或从相册导入，自动识别颜色与风格</string>
+    <string name="wardrobe_empty_message_no_ai">拍照或导入美衣，开启你的穿搭手帐</string>
+    <string name="wardrobe_setup_ai">30 秒点亮 AI 小助手</string>
     <string name="wardrobe_filtered_empty_title">这个小格子里暂时空空的</string>
     <string name="wardrobe_filtered_empty_message">换个分类逛逛，或者松开筛选看看全部美衣吧～</string>
 </resources>

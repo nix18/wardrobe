@@ -1,6 +1,8 @@
 package io.github.nix18.wardrobe.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,13 +16,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +37,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,19 +48,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /*
- * 弹窗与底部弹层：
- * - 对话框：圆角卡片，标题加粗居中，说明为灰色居中小字；底部是细线分隔的“取消 | 确定”两个按钮，
- *   确定为主色加粗（删除等危险操作为错误色）。只用于需要确认的操作（删除、覆盖等）。
- * - 底部弹层：大圆角顶部，标题居中、右侧关闭；选择类操作（主题、照片用途、选择模型）用操作列表，
- *   底部隔一条浅灰空隙放“取消”。
+ * 法式山茶花弹窗与底部弹层：
+ * - 对话框：温润棉纸圆角卡片 + 内嵌金色暗线框 + 丝带蝴蝶结/山茶花点缀，底部细线分隔“取消 | 确定”。
+ * - 底部弹层：大圆角顶部 + 柔和拖拽短横条 + 奶油圆扣关闭钮。
  */
 
-/**
- * 确认对话框。[content] 用于输入框等自定义内容（左对齐）；[message] 为居中的说明文字。
- * [dismissText] 为 null 时只显示确定按钮。
- */
 @Composable
 fun AppDialog(
     onDismissRequest: () -> Unit,
@@ -86,18 +88,33 @@ fun AppDialogContent(
     content: (@Composable ColumnScope.() -> Unit)?,
     destructive: Boolean = false,
 ) {
+    val extra = MaterialTheme.extraColors
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = extra.card,
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.widthIn(max = 320.dp),
     ) {
-        Column {
+        Column(
+            Modifier.atelierFrame(
+                color = extra.starAmber.copy(alpha = 0.28f),
+                inset = 4.5.dp,
+                cornerRadius = 17.dp,
+            ),
+        ) {
             Column(
                 Modifier
                     .weight(1f, fill = false)
-                    .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 20.dp),
+                    .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 20.dp),
             ) {
                 if (title != null) {
+                    AppIcon(
+                        if (destructive) R.drawable.ic_camellia_blossom else R.drawable.ic_ribbon_bow,
+                        null,
+                        tint = if (destructive) MaterialTheme.colorScheme.error.copy(alpha = 0.78f) else extra.brand.copy(alpha = 0.8f),
+                        size = 18.dp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp),
+                    )
                     Text(
                         title,
                         fontSize = 17.sp,
@@ -115,11 +132,11 @@ fun AppDialogContent(
                         lineHeight = 21.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = if (title != null) 10.dp else 0.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = if (title != null) 8.dp else 0.dp),
                     )
                 }
                 if (content != null) {
-                    Spacer(Modifier.height(if (title != null || message != null) 16.dp else 0.dp))
+                    Spacer(Modifier.height(if (title != null || message != null) 14.dp else 0.dp))
                     content()
                 }
             }
@@ -137,7 +154,6 @@ fun AppDialogContent(
     }
 }
 
-/** 对话框底部细线分隔的按钮行：取消（常规）| 确定（主色加粗，危险操作为错误色） */
 @Composable
 fun DialogButtons(
     confirmText: String?,
@@ -150,13 +166,13 @@ fun DialogButtons(
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().height(50.dp)) {
         if (dismissText != null) {
-            DialogButton(dismissText, MaterialTheme.colorScheme.onSurface, FontWeight.Normal, true, onDismiss, Modifier.weight(1f))
+            DialogButton(dismissText, MaterialTheme.colorScheme.onSurfaceVariant, FontWeight.Normal, true, onDismiss, Modifier.weight(1f))
         }
         if (dismissText != null && confirmText != null) {
             VerticalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (confirmText != null) {
-            val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.extraColors.brand
             DialogButton(confirmText, color, FontWeight.SemiBold, confirmEnabled, onConfirm, Modifier.weight(1f))
         }
     }
@@ -177,19 +193,15 @@ private fun DialogButton(
     ) {
         Text(
             text,
-            fontSize = 16.sp,
+            fontSize = 15.5.sp,
             fontWeight = weight,
             color = if (enabled) color else MaterialTheme.colorScheme.outline,
         )
     }
 }
 
-/** 底部弹层的顶部圆角（与主题的 extraLarge 一致） */
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-/**
- * 底部弹层：大圆角顶部，无拖动条；有标题时顶部一行标题居中、右侧关闭按钮。
- */
 @Composable
 fun AppBottomSheet(
     onDismissRequest: () -> Unit,
@@ -208,31 +220,74 @@ fun AppBottomSheet(
             if (title != null) {
                 SheetTitle(title, onDismissRequest)
             } else {
-                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                }
             }
             content()
         }
     }
 }
 
-/** 弹层标题行：标题居中，右侧关闭 */
+/** 弹层标题行：顶部细巧珍珠指示条 + 山茶花点缀标题 + 奶油圆扣关闭 */
 @Composable
 fun SheetTitle(title: String, onClose: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(54.dp)) {
-        Text(
-            title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.Center).semantics { heading() },
-        )
-        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
-            AppIcon(R.drawable.ic_close, stringResource(R.string.action_close), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+    val extra = MaterialTheme.extraColors
+    Column {
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(width = 34.dp, height = 3.5.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(50.dp)) {
+            Row(
+                Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(
+                    R.drawable.ic_camellia_blossom,
+                    null,
+                    tint = extra.brand.copy(alpha = 0.78f),
+                    size = 14.dp,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) {
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        R.drawable.ic_close,
+                        stringResource(R.string.action_close),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        size = 17.dp,
+                    )
+                }
+            }
         }
     }
 }
 
-/** 操作列表的一项 */
 class SheetAction(
     val label: String,
     val onClick: () -> Unit,
@@ -241,10 +296,6 @@ class SheetAction(
     val destructive: Boolean = false,
 )
 
-/**
- * 操作列表弹层：每项文字居中、细线分隔，选中项为主色、危险操作为错误色；
- * 底部隔一条浅灰空隙放“取消”。点任一项后自动关闭。
- */
 @Composable
 fun ActionSheet(
     onDismissRequest: () -> Unit,
@@ -264,52 +315,75 @@ fun ActionSheet(
 
 @Composable
 fun ActionSheetContent(actions: List<SheetAction>, title: String?, onDismissRequest: () -> Unit) {
+    val extra = MaterialTheme.extraColors
     Column(Modifier.navigationBarsPadding()) {
-        if (title != null) {
-            Text(
-                title,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(width = 34.dp, height = 3.5.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
             )
+        }
+        if (title != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(R.drawable.ic_camellia_blossom, null, tint = extra.brand.copy(alpha = 0.7f), size = 13.dp)
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    title,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        actions.forEachIndexed { index, action ->
-            if (index > 0) HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-                    .clickable(role = Role.Button) { action.onClick(); onDismissRequest() }
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    action.label,
-                    fontSize = 16.sp,
-                    fontWeight = if (action.selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = when {
-                        action.destructive -> MaterialTheme.colorScheme.error
-                        action.selected -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    textAlign = TextAlign.Center,
-                )
-                if (action.description != null) {
-                    Text(
-                        action.description,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+            actions.forEachIndexed { index, action ->
+                if (index > 0) HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .background(if (action.selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f) else Color.Transparent)
+                        .clickable(role = Role.Button) { action.onClick(); onDismissRequest() }
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (action.selected) {
+                            AppIcon(R.drawable.ic_camellia_blossom, null, tint = extra.brand, size = 14.dp)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            action.label,
+                            fontSize = 16.sp,
+                            fontWeight = if (action.selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = when {
+                                action.destructive -> MaterialTheme.colorScheme.error
+                                action.selected -> extra.brand
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    if (action.description != null) {
+                        Text(
+                            action.description,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
             }
-        }
         }
         Spacer(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
         Box(
@@ -319,13 +393,13 @@ fun ActionSheetContent(actions: List<SheetAction>, title: String?, onDismissRequ
                 .clickable(role = Role.Button, onClick = onDismissRequest),
             contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.action_cancel), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.action_cancel), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 /**
- * 列表页底部的主操作（替代悬浮按钮）：整行主色胶囊按钮。
+ * 二/三级列表页底部主操作：法式山茶花丝线内框胶囊主按钮。
  */
 @Composable
 fun BottomActionBar(
@@ -335,18 +409,37 @@ fun BottomActionBar(
     icon: Int? = R.drawable.ic_add,
     enabled: Boolean = true,
 ) {
+    val extra = MaterialTheme.extraColors
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier) {
-        Box(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Button(
-                onClick = onClick,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-            ) {
-                if (icon != null) {
-                    AppIcon(icon, null, size = 18.dp)
-                    Spacer(Modifier.width(6.dp))
+        Column(Modifier.navigationBarsPadding()) {
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Button(
+                    onClick = onClick,
+                    enabled = enabled,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .then(
+                            if (enabled) {
+                                Modifier.atelierFrame(
+                                    color = Color.White.copy(alpha = 0.30f),
+                                    inset = 3.5.dp,
+                                    cornerRadius = 21.dp,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    if (icon != null) {
+                        AppIcon(icon, null, size = 18.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
