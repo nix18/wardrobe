@@ -140,16 +140,20 @@ fun InteractiveRongrong(
             )
         }
 
+        val catLayerModifier = if (affectionateTilt != 0f || bounceScale != 1f) {
+            Modifier.graphicsLayer {
+                rotationZ = affectionateTilt
+                scaleX = bounceScale
+                scaleY = bounceScale
+            }
+        } else {
+            Modifier
+        }
         RongrongCatAvatar(
             mood = effectiveMood,
             purring = purring,
             size = spriteSize,
-            modifier = Modifier
-                .graphicsLayer {
-                    rotationZ = affectionateTilt
-                    scaleX = bounceScale
-                    scaleY = bounceScale
-                }
+            modifier = catLayerModifier
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -219,15 +223,18 @@ fun RongrongCatAvatar(
     val breath = if (purring) 0.35f else 0f
 
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(
+        val canvasMod = if (breath != 0f) {
             Modifier
                 .matchParentSize()
                 .graphicsLayer {
                     scaleY = 1f + 0.025f * breath
                     scaleX = 1f - 0.018f * breath
                     transformOrigin = TransformOrigin(0.5f, 0.88f)
-                },
-        ) {
+                }
+        } else {
+            Modifier.matchParentSize()
+        }
+        Canvas(canvasMod) {
             val u = this.size.width / 64f
             val furCream = Color(0xFFFFF7ED)
             val furApricot = Color(0xFFF3D5B5)

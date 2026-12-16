@@ -71,25 +71,84 @@ fun AtelierBackdrop(
                 startY = h * 0.78f,
                 endY = h.coerceAtLeast(1f),
             )
+            // 预先在缓存阶段构建水彩画刷与窗影路径，避免每次绘制重复创建 NativeShader
+            val blushCenter = Offset(w * 0.16f, h * 0.24f)
+            val blushRadius = (w * 0.48f).coerceAtLeast(1f)
+            val blushBrush = Brush.radialGradient(
+                colors = listOf(blushWash.copy(alpha = 0.82f), blushWash.copy(alpha = 0.25f), Color.Transparent),
+                center = blushCenter,
+                radius = blushRadius,
+            )
+            val sageCenter = Offset(w * 0.84f, h * 0.42f)
+            val sageRadius = (w * 0.42f).coerceAtLeast(1f)
+            val sageBrush = Brush.radialGradient(
+                colors = listOf(sageWash.copy(alpha = 0.72f), Color.Transparent),
+                center = sageCenter,
+                radius = sageRadius,
+            )
+            val sunCenter = Offset(w * 0.76f, h * 0.12f)
+            val sunRadius = (w * 0.36f).coerceAtLeast(1f)
+            val sunBrush = Brush.radialGradient(
+                colors = listOf(sunGold.copy(alpha = 0.78f), Color.Transparent),
+                center = sunCenter,
+                radius = sunRadius,
+            )
+            val sunbeamBrush = Brush.verticalGradient(
+                colors = listOf(sunbeam.copy(alpha = 0.42f), sunbeam.copy(alpha = 0.0f)),
+                startY = 0f,
+                endY = (h * 0.92f).coerceAtLeast(1f),
+            )
+            val sunbeamsPath = Path().apply {
+                listOf(0.46f to 0.13f, 0.65f to 0.09f).forEach { (startRatio, widthRatio) ->
+                    val x0 = w * startRatio
+                    val bw = w * widthRatio
+                    moveTo(x0, 0f)
+                    lineTo(x0 + bw, 0f)
+                    lineTo(x0 + bw - w * 0.18f, h * 0.92f)
+                    lineTo(x0 - w * 0.18f, h * 0.92f)
+                    close()
+                }
+            }
+            val arcStroke = Stroke(width = 1.dp.toPx())
+            val lampCenter = Offset(w * 0.82f, h * 0.12f)
+            val lampRadius = (w * 0.52f).coerceAtLeast(1f)
+            val lampBrush = Brush.radialGradient(
+                colors = listOf(brassAccent.copy(alpha = 0.22f), petalColor.copy(alpha = 0.08f), Color.Transparent),
+                center = lampCenter,
+                radius = lampRadius,
+            )
+            val bokehSpecs = EveningBokeh.map { orb ->
+                val breath = 0.5f + 0.5f * sin((PI + orb.phase)).toFloat()
+                val alpha = 0.07f + 0.11f * breath
+                val base = if (orb.isRose) petalColor else brassAccent
+                val c = Offset(w * orb.nx, h * orb.ny)
+                val r = (orb.radiusDp.dp.toPx() * (0.92f + 0.14f * breath)).coerceAtLeast(1f)
+                Triple(c, r, Brush.radialGradient(listOf(base.copy(alpha = alpha), Color.Transparent), center = c, radius = r))
+            }
+
             onDrawBehind {
                 if (w <= 0f || h <= 0f) return@onDrawBehind
                 drawRect(brush = baseBrush)
                 if (isDark) {
-                    drawBoudoirLampEvening(
-                        amberColor = brassAccent,
-                        roseColor = petalColor,
-                        pulsePhase = 0.5f,
-                    )
+                    drawCircle(brush = lampBrush, radius = lampRadius, center = lampCenter)
+                    bokehSpecs.forEach { (c, r, b) -> drawCircle(brush = b, radius = r, center = c) }
                 } else {
-                    drawDaytimeWatercolorAtelier(
-                        blushWash = blushWash,
-                        sageWash = sageWash,
-                        sunGold = sunGold,
-                        sunbeam = sunbeam,
-                        brassAccent = brassAccent,
-                        petalColor = petalColor,
-                        breezeT = 0.5f,
+                    drawCircle(brush = blushBrush, radius = blushRadius, center = blushCenter)
+                    drawCircle(brush = sageBrush, radius = sageRadius, center = sageCenter)
+                    drawCircle(brush = sunBrush, radius = sunRadius, center = sunCenter)
+                    drawPath(path = sunbeamsPath, brush = sunbeamBrush)
+                    drawArc(
+                        color = brassAccent.copy(alpha = 0.18f),
+                        startAngle = 195f,
+                        sweepAngle = 150f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.56f, h * 0.08f),
+                        size = Size(w * 0.40f, h * 1.15f),
+                        style = arcStroke,
                     )
+                    drawWatercolorPetal(Offset(w * 0.28f, h * 0.22f), 5.5.dp.toPx(), 3.2.dp.toPx(), -17f, petalColor.copy(alpha = 0.22f))
+                    drawWatercolorPetal(Offset(w * 0.68f, h * 0.30f), 6.2.dp.toPx(), 3.4.dp.toPx(), 28f, Color(0xFF5B7D6A).copy(alpha = 0.20f))
+                    drawWatercolorPetal(Offset(w * 0.89f, h * 0.19f), 4.6.dp.toPx(), 2.8.dp.toPx(), 19f, petalColor.copy(alpha = 0.20f))
                 }
                 drawRect(brush = featherBrush)
             }
@@ -97,101 +156,6 @@ fun AtelierBackdrop(
     ) {
         content()
     }
-}
-
-private fun DrawScope.drawDaytimeWatercolorAtelier(
-    blushWash: Color,
-    sageWash: Color,
-    sunGold: Color,
-    sunbeam: Color,
-    brassAccent: Color,
-    petalColor: Color,
-    breezeT: Float,
-) {
-    val w = size.width
-    val h = size.height
-    val drift = (breezeT - 0.5f) * 10.dp.toPx()
-
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(blushWash.copy(alpha = 0.82f), blushWash.copy(alpha = 0.25f), Color.Transparent),
-            center = Offset(w * 0.16f + drift * 0.5f, h * 0.24f),
-            radius = w * 0.48f,
-        ),
-        radius = w * 0.48f,
-        center = Offset(w * 0.16f + drift * 0.5f, h * 0.24f),
-    )
-
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(sageWash.copy(alpha = 0.72f), Color.Transparent),
-            center = Offset(w * 0.84f - drift * 0.4f, h * 0.42f),
-            radius = w * 0.42f,
-        ),
-        radius = w * 0.42f,
-        center = Offset(w * 0.84f - drift * 0.4f, h * 0.42f),
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(sunGold.copy(alpha = 0.78f), Color.Transparent),
-            center = Offset(w * 0.76f, h * 0.12f),
-            radius = w * 0.36f,
-        ),
-        radius = w * 0.36f,
-        center = Offset(w * 0.76f, h * 0.12f),
-    )
-
-    listOf(0.46f to 0.13f, 0.65f to 0.09f).forEach { (startRatio, widthRatio) ->
-        val x0 = w * startRatio + drift * 0.6f
-        val bw = w * widthRatio
-        val beam = Path().apply {
-            moveTo(x0, 0f)
-            lineTo(x0 + bw, 0f)
-            lineTo(x0 + bw - w * 0.18f, h * 0.92f)
-            lineTo(x0 - w * 0.18f, h * 0.92f)
-            close()
-        }
-        drawPath(
-            path = beam,
-            brush = Brush.verticalGradient(
-                colors = listOf(sunbeam.copy(alpha = 0.42f), sunbeam.copy(alpha = 0.0f)),
-                startY = 0f,
-                endY = h * 0.92f,
-            ),
-        )
-    }
-
-    drawArc(
-        color = brassAccent.copy(alpha = 0.18f),
-        startAngle = 195f,
-        sweepAngle = 150f,
-        useCenter = false,
-        topLeft = Offset(w * 0.56f, h * 0.08f),
-        size = Size(w * 0.40f, h * 1.15f),
-        style = Stroke(width = 1.dp.toPx()),
-    )
-
-    drawWatercolorPetal(
-        center = Offset(w * 0.28f + drift, h * 0.22f),
-        rx = 5.5.dp.toPx(),
-        ry = 3.2.dp.toPx(),
-        angleDeg = -22f + breezeT * 10f,
-        color = petalColor.copy(alpha = 0.22f),
-    )
-    drawWatercolorPetal(
-        center = Offset(w * 0.68f - drift * 0.7f, h * 0.30f),
-        rx = 6.2.dp.toPx(),
-        ry = 3.4.dp.toPx(),
-        angleDeg = 34f - breezeT * 12f,
-        color = Color(0xFF5B7D6A).copy(alpha = 0.20f),
-    )
-    drawWatercolorPetal(
-        center = Offset(w * 0.89f + drift * 0.4f, h * 0.19f),
-        rx = 4.6.dp.toPx(),
-        ry = 2.8.dp.toPx(),
-        angleDeg = 15f + breezeT * 8f,
-        color = petalColor.copy(alpha = 0.20f),
-    )
 }
 
 private fun DrawScope.drawWatercolorPetal(
@@ -206,43 +170,6 @@ private fun DrawScope.drawWatercolorPetal(
             color = color,
             topLeft = Offset(center.x - rx, center.y - ry),
             size = Size(rx * 2f, ry * 2f),
-        )
-    }
-}
-
-private fun DrawScope.drawBoudoirLampEvening(
-    amberColor: Color,
-    roseColor: Color,
-    pulsePhase: Float,
-) {
-    val w = size.width
-    val h = size.height
-
-    val lampOrigin = Offset(w * 0.82f, h * 0.12f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(amberColor.copy(alpha = 0.22f), roseColor.copy(alpha = 0.08f), Color.Transparent),
-            center = lampOrigin,
-            radius = w * 0.52f,
-        ),
-        radius = w * 0.52f,
-        center = lampOrigin,
-    )
-
-    EveningBokeh.forEach { orb ->
-        val breath = 0.5f + 0.5f * sin((pulsePhase * 2.0 * PI + orb.phase)).toFloat()
-        val alpha = 0.07f + 0.11f * breath
-        val base = if (orb.isRose) roseColor else amberColor
-        val center = Offset(w * orb.nx, h * orb.ny)
-        val r = orb.radiusDp.dp.toPx() * (0.92f + 0.14f * breath)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(base.copy(alpha = alpha), Color.Transparent),
-                center = center,
-                radius = r,
-            ),
-            radius = r,
-            center = center,
         )
     }
 }

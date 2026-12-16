@@ -4,8 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,15 +64,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
-import io.github.nix18.wardrobe.core.model.GarmentSummary
-import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
-import io.github.nix18.wardrobe.ui.components.LocalImage
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -89,7 +89,6 @@ enum class OutfitDeckMode {
  */
 @Composable
 fun TodayInspirationBanner(
-    garments: List<GarmentSummary>,
     onOpenDeck: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -114,8 +113,8 @@ fun TodayInspirationBanner(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ill_ootd_moodboard),
+            AsyncImage(
+                model = R.drawable.ill_ootd_moodboard,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -164,29 +163,27 @@ fun TodayInspirationBanner(
 }
 
 private data class DealtOutfitSpread(
-    val topOrDress: GarmentSummary?,
+    val topOrDress: StylistDeckPiece?,
     val isOnePieceDress: Boolean,
-    val bottom: GarmentSummary?,
-    val extraPiece: GarmentSummary?,
+    val bottom: StylistDeckPiece?,
+    val extraPiece: StylistDeckPiece?,
 ) {
-    fun checkedIds(includeTop: Boolean, includeBottom: Boolean, includeExtra: Boolean): List<String> =
+    fun checkedWorn(includeTop: Boolean, includeBottom: Boolean, includeExtra: Boolean): List<WornGarment> =
         listOfNotNull(
-            topOrDress?.takeIf { includeTop }?.id,
-            bottom?.takeIf { includeBottom && !isOnePieceDress }?.id,
-            extraPiece?.takeIf { includeExtra }?.id,
-        ).distinct()
+            topOrDress?.takeIf { includeTop }?.worn,
+            bottom?.takeIf { includeBottom && !isOnePieceDress }?.worn,
+            extraPiece?.takeIf { includeExtra }?.worn,
+        ).distinctBy { it.key }
 }
 
 /**
  * 原创「AI 穿搭灵感手帐桌（AI Outfit Stylist + 3D Lookbook Card Flip）」底部弹层：
- * 1. 「✨ AI 灵感搭配」：AI 结合衣柜真实单品的颜色、材质、季节与场合，推荐 2～3 套有穿搭理由的灵感方案；
- *    用户可在任意方案中自由勾选/取消单件衣服（或锁定必穿主角），再一键将选中的衣服组合送进 AI 试穿；
- * 2. 「🎴 随心翻牌」：离线零等待的三卡 3D 翻牌拼贴桌，支持和纸胶带固定单品与单卡勾选试穿。
+ * - [pieces] 与试穿页严格同源（由 `TryOnResolver.resolveParts` 生成），保留多件穿搭照中各单品的独立 [WornGarment] 与 [StylistDeckPiece.bbox]，
+ *   并排除所有已禁用或非试穿单品。
  */
 @Composable
 fun OutfitDeckSheet(
-    garments: List<GarmentSummary>,
-    allGarments: List<GarmentSummary> = garments,
+    pieces: List<StylistDeckPiece>,
     taxonomy: TaxonomySnapshot,
     aiConfigured: Boolean = false,
     stylistState: AiStylistUiState = AiStylistUiState(),
@@ -198,11 +195,10 @@ fun OutfitDeckSheet(
     onTogglePinGarment: (String) -> Unit = {},
     onOpenAiSettings: () -> Unit = {},
     onDismiss: () -> Unit,
-    onOpenGarment: (String) -> Unit,
-    onSendToTryOn: (List<String>) -> Unit,
+    onOpenPiece: (garmentId: String, partId: String?) -> Unit,
+    onSendToTryOn: (List<WornGarment>) -> Unit,
 ) {
-    val catalogSource = if (allGarments.isNotEmpty()) allGarments else garments
-    val garmentById = remember(catalogSource) { catalogSource.associateBy { it.id } }
+    val pieceByKey = remember(pieces) { pieces.associateBy { it.key } }
     var mode by rememberSaveable { mutableStateOf(OutfitDeckMode.AI_STYLIST) }
 
     AppBottomSheet(
@@ -225,7 +221,7 @@ fun OutfitDeckSheet(
                 OutfitDeckMode.AI_STYLIST -> AiStylistDeckBody(
                     aiConfigured = aiConfigured,
                     stylistState = stylistState,
-                    garmentById = garmentById,
+                    pieceByKey = pieceByKey,
                     taxonomy = taxonomy,
                     onWishChange = onStylistWishChange,
                     onGenerate = onGenerateAiOutfits,
@@ -235,13 +231,12 @@ fun OutfitDeckSheet(
                     onTogglePin = onTogglePinGarment,
                     onOpenAiSettings = onOpenAiSettings,
                     onSwitchToFlip = { mode = OutfitDeckMode.CARD_FLIP },
-                    onOpenGarment = onOpenGarment,
+                    onOpenPiece = onOpenPiece,
                     onSendToTryOn = onSendToTryOn,
                 )
                 OutfitDeckMode.CARD_FLIP -> CardFlipDeckBody(
-                    garments = catalogSource,
-                    taxonomy = taxonomy,
-                    onOpenGarment = onOpenGarment,
+                    pieces = pieces,
+                    onOpenPiece = onOpenPiece,
                     onSendToTryOn = onSendToTryOn,
                 )
             }
@@ -301,7 +296,7 @@ private fun DeckModeTabs(
 private fun AiStylistDeckBody(
     aiConfigured: Boolean,
     stylistState: AiStylistUiState,
-    garmentById: Map<String, GarmentSummary>,
+    pieceByKey: Map<String, StylistDeckPiece>,
     taxonomy: TaxonomySnapshot,
     onWishChange: (String) -> Unit,
     onGenerate: (String?) -> Unit,
@@ -311,8 +306,8 @@ private fun AiStylistDeckBody(
     onTogglePin: (String) -> Unit,
     onOpenAiSettings: () -> Unit,
     onSwitchToFlip: () -> Unit,
-    onOpenGarment: (String) -> Unit,
-    onSendToTryOn: (List<String>) -> Unit,
+    onOpenPiece: (garmentId: String, partId: String?) -> Unit,
+    onSendToTryOn: (List<WornGarment>) -> Unit,
 ) {
     val extra = MaterialTheme.extraColors
     val haptic = LocalHapticFeedback.current
@@ -336,8 +331,8 @@ private fun AiStylistDeckBody(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(R.drawable.ill_ootd_moodboard),
+                    AsyncImage(
+                        model = R.drawable.ill_ootd_moodboard,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -376,7 +371,6 @@ private fun AiStylistDeckBody(
         return
     }
 
-    // 1. 灵感场景快捷签
     val scenes = listOf(
         "🌸" to stringResource(R.string.v2_stylist_scene_date),
         "💼" to stringResource(R.string.v2_stylist_scene_work),
@@ -403,7 +397,6 @@ private fun AiStylistDeckBody(
         }
     }
 
-    // 2. 自定义场合 / 天气 / 穿搭心愿输入
     AppTextField(
         value = stylistState.wish,
         onValueChange = onWishChange,
@@ -413,9 +406,8 @@ private fun AiStylistDeckBody(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    // 已锁定的必穿主角单品提示条
-    val pinnedGarments = stylistState.pinnedIds.mapNotNull { garmentById[it] }
-    if (pinnedGarments.isNotEmpty()) {
+    val pinnedPieces = stylistState.pinnedIds.mapNotNull { pieceByKey[it] }
+    if (pinnedPieces.isNotEmpty()) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -427,17 +419,16 @@ private fun AiStylistDeckBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
-            pinnedGarments.forEach { g ->
+            pinnedPieces.forEach { p ->
                 TagPill(
-                    text = "${g.name} ×",
+                    text = "${p.name} ×",
                     selected = true,
-                    onClick = { onTogglePin(g.id) },
+                    onClick = { onTogglePin(p.key) },
                 )
             }
         }
     }
 
-    // 3. 生成状态 / 错误提示 / 初始生成按钮
     when {
         stylistState.generating -> {
             Surface(
@@ -521,7 +512,6 @@ private fun AiStylistDeckBody(
         }
     }
 
-    // 4. 展示 AI 推荐套系 + 用户自由勾选组合中的单品一键去 AI 试穿
     val activeProposal = stylistState.activeProposal
     if (activeProposal != null && !stylistState.generating) {
         Row(
@@ -552,8 +542,9 @@ private fun AiStylistDeckBody(
             }
         }
 
-        val resolvedItems = activeProposal.garmentIds.mapNotNull { garmentById[it] }
+        val resolvedItems = activeProposal.garmentIds.mapNotNull { pieceByKey[it] }
         val checkedSet = stylistState.activeCheckedIds.toSet()
+        val selectedWornList = resolvedItems.filter { it.key in checkedSet }.map { it.worn }
 
         Surface(
             modifier = Modifier
@@ -573,7 +564,6 @@ private fun AiStylistDeckBody(
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // 方案标题与风格氛围签
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -600,7 +590,6 @@ private fun AiStylistDeckBody(
                     }
                 }
 
-                // AI 穿搭师解说（色彩呼应与比例建议）
                 if (activeProposal.reason.isNotBlank()) {
                     Text(
                         text = activeProposal.reason,
@@ -609,7 +598,6 @@ private fun AiStylistDeckBody(
                     )
                 }
 
-                // 自由勾选提示行
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -617,14 +605,14 @@ private fun AiStylistDeckBody(
                     Text(
                         text = stringResource(
                             R.string.v2_stylist_pick_hint,
-                            checkedSet.size,
+                            selectedWornList.size,
                             resolvedItems.size,
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = extra.brand,
                         modifier = Modifier.weight(1f),
                     )
-                    if (checkedSet.size < resolvedItems.size) {
+                    if (selectedWornList.size < resolvedItems.size) {
                         Text(
                             text = stringResource(R.string.v2_stylist_select_all),
                             fontSize = 11.5.sp,
@@ -638,7 +626,6 @@ private fun AiStylistDeckBody(
                     }
                 }
 
-                // 可勾选试穿组合的衣服卡片列
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -646,38 +633,36 @@ private fun AiStylistDeckBody(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     resolvedItems.forEach { item ->
-                        val checked = item.id in checkedSet
-                        val pinned = item.id in stylistState.pinnedIds
+                        val checked = item.key in checkedSet
+                        val pinned = item.key in stylistState.pinnedIds
                         val catName = taxonomy.localizedNames(item.categoryIds).firstOrNull().orEmpty()
                         AiStylistGarmentCard(
-                            garment = item,
+                            piece = item,
                             categoryLabel = catName,
                             checked = checked,
                             pinned = pinned,
                             onToggleCheck = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleGarment(item.id)
+                                onToggleGarment(item.key)
                             },
                             onTogglePin = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTogglePin(item.id)
+                                onTogglePin(item.key)
                             },
-                            onOpenDetail = { onOpenGarment(item.id) },
+                            onOpenDetail = { onOpenPiece(item.garmentId, item.partId) },
                         )
                     }
                 }
             }
         }
 
-        // 一键将勾选好的灵感衣服组合送入 AI 试穿
         Button(
             onClick = {
-                val chosen = stylistState.activeCheckedIds
-                if (chosen.isNotEmpty()) {
-                    onSendToTryOn(chosen)
+                if (selectedWornList.isNotEmpty()) {
+                    onSendToTryOn(selectedWornList)
                 }
             },
-            enabled = stylistState.activeCheckedIds.isNotEmpty(),
+            enabled = selectedWornList.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
             modifier = Modifier
                 .fillMaxWidth()
@@ -686,7 +671,7 @@ private fun AiStylistDeckBody(
             AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
             Spacer(Modifier.width(6.dp))
             Text(
-                text = stringResource(R.string.v2_stylist_tryon_cta, stylistState.activeCheckedIds.size),
+                text = stringResource(R.string.v2_stylist_tryon_cta, selectedWornList.size),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -697,7 +682,7 @@ private fun AiStylistDeckBody(
 
 @Composable
 private fun AiStylistGarmentCard(
-    garment: GarmentSummary,
+    piece: StylistDeckPiece,
     categoryLabel: String,
     checked: Boolean,
     pinned: Boolean,
@@ -725,15 +710,15 @@ private fun AiStylistGarmentCard(
                 .aspectRatio(0.78f)
                 .clip(RoundedCornerShape(10.dp)),
         ) {
-            LocalImage(
-                relativePath = garment.thumbName,
-                contentDescription = garment.name,
+            GarmentPartImage(
+                path = piece.thumbName,
+                bbox = piece.bbox,
+                name = piece.name,
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (checked) 1f else 0.48f),
             )
 
-            // 左上角查看衣物详情小按钮
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
@@ -754,7 +739,6 @@ private fun AiStylistGarmentCard(
                 }
             }
 
-            // 右上角试穿勾选状态徽章
             Surface(
                 shape = CircleShape,
                 color = if (checked) extra.brand else MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
@@ -779,7 +763,7 @@ private fun AiStylistGarmentCard(
 
         Spacer(Modifier.height(5.dp))
         Text(
-            text = garment.name,
+            text = piece.name,
             fontSize = 11.5.sp,
             lineHeight = 14.sp,
             fontWeight = FontWeight.Medium,
@@ -799,7 +783,6 @@ private fun AiStylistGarmentCard(
         }
 
         Spacer(Modifier.height(4.dp))
-        // 设为必穿主角（换一批灵感时围绕这件衣服重新搭配）
         Surface(
             shape = CircleShape,
             color = if (pinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
@@ -826,10 +809,9 @@ private fun AiStylistGarmentCard(
 
 @Composable
 private fun CardFlipDeckBody(
-    garments: List<GarmentSummary>,
-    taxonomy: TaxonomySnapshot,
-    onOpenGarment: (String) -> Unit,
-    onSendToTryOn: (List<String>) -> Unit,
+    pieces: List<StylistDeckPiece>,
+    onOpenPiece: (garmentId: String, partId: String?) -> Unit,
+    onSendToTryOn: (List<WornGarment>) -> Unit,
 ) {
     val extra = MaterialTheme.extraColors
     val haptic = LocalHapticFeedback.current
@@ -844,45 +826,26 @@ private fun CardFlipDeckBody(
     var includeExtra by remember { mutableStateOf(true) }
     var dealRound by remember { mutableIntStateOf(0) }
 
-    val buckets = remember(garments, taxonomy) {
-        val topsAndDresses = mutableListOf<Pair<GarmentSummary, Boolean>>()
-        val bottoms = mutableListOf<GarmentSummary>()
-        val extras = mutableListOf<GarmentSummary>()
+    // 严格只从经 TryOnResolver.resolveParts 过滤后的启用可试穿单品分桶，绝不混入已禁用单品或类别回退
+    val buckets = remember(pieces) {
+        val topsAndDresses = mutableListOf<Pair<StylistDeckPiece, Boolean>>()
+        val bottoms = mutableListOf<StylistDeckPiece>()
+        val extras = mutableListOf<StylistDeckPiece>()
 
-        for (g in garments) {
-            val partTypes = g.parts.map { it.type }.filter { it != GarmentType.NONE && it != GarmentType.AUTO }
-            val catTypes = taxonomy.garmentTypesOf(g.categoryIds)
-            val resolvedTypes = (partTypes + catTypes).distinct()
-
-            if (resolvedTypes.isEmpty()) {
-                topsAndDresses += g to false
-                continue
+        for (p in pieces) {
+            when (p.slot) {
+                TryOnSlot.DRESS -> topsAndDresses += p to true
+                TryOnSlot.TOP -> topsAndDresses += p to false
+                TryOnSlot.BOTTOM -> bottoms += p
+                TryOnSlot.OUTER, TryOnSlot.SHOES, TryOnSlot.HAT, TryOnSlot.ACCESSORY -> extras += p
+                TryOnSlot.NONE -> Unit
             }
-            var placed = false
-            for (t in resolvedTypes) {
-                when (t.slot) {
-                    TryOnSlot.DRESS -> {
-                        topsAndDresses += g to true
-                        placed = true
-                    }
-                    TryOnSlot.TOP -> {
-                        topsAndDresses += g to false
-                        placed = true
-                    }
-                    TryOnSlot.BOTTOM -> {
-                        bottoms += g
-                        placed = true
-                    }
-                    TryOnSlot.OUTER, TryOnSlot.SHOES, TryOnSlot.HAT, TryOnSlot.ACCESSORY -> {
-                        extras += g
-                        placed = true
-                    }
-                    TryOnSlot.NONE -> Unit
-                }
-            }
-            if (!placed) topsAndDresses += g to false
         }
-        Triple(topsAndDresses.distinctBy { it.first.id }, bottoms.distinctBy { it.id }, extras.distinctBy { it.id })
+        Triple(
+            topsAndDresses.distinctBy { it.first.key },
+            bottoms.distinctBy { it.key },
+            extras.distinctBy { it.key },
+        )
     }
 
     var current by remember(buckets) {
@@ -969,7 +932,7 @@ private fun CardFlipDeckBody(
         ) {
             FlippingLookbookCard(
                 slotLabel = stringResource(R.string.v2_deck_card_top),
-                garment = current.topOrDress,
+                piece = current.topOrDress,
                 taped = tapeTop,
                 includedInTryOn = includeTop && current.topOrDress != null,
                 tapeColor = WashiPalette[0],
@@ -988,12 +951,12 @@ private fun CardFlipDeckBody(
                         includeTop = !includeTop
                     }
                 },
-                onOpen = { current.topOrDress?.let { onOpenGarment(it.id) } },
+                onOpen = { current.topOrDress?.let { onOpenPiece(it.garmentId, it.partId) } },
                 modifier = Modifier.weight(1f),
             )
             FlippingLookbookCard(
                 slotLabel = stringResource(R.string.v2_deck_card_bottom),
-                garment = if (current.isOnePieceDress) null else current.bottom,
+                piece = if (current.isOnePieceDress) null else current.bottom,
                 taped = tapeBottom && !current.isOnePieceDress,
                 includedInTryOn = includeBottom && !current.isOnePieceDress && current.bottom != null,
                 tapeColor = WashiPalette[1],
@@ -1018,13 +981,13 @@ private fun CardFlipDeckBody(
                     }
                 },
                 onOpen = {
-                    if (!current.isOnePieceDress) current.bottom?.let { onOpenGarment(it.id) }
+                    if (!current.isOnePieceDress) current.bottom?.let { onOpenPiece(it.garmentId, it.partId) }
                 },
                 modifier = Modifier.weight(1f),
             )
             FlippingLookbookCard(
                 slotLabel = stringResource(R.string.v2_deck_card_extra),
-                garment = current.extraPiece,
+                piece = current.extraPiece,
                 taped = tapeExtra,
                 includedInTryOn = includeExtra && current.extraPiece != null,
                 tapeColor = WashiPalette[2],
@@ -1043,7 +1006,7 @@ private fun CardFlipDeckBody(
                         includeExtra = !includeExtra
                     }
                 },
-                onOpen = { current.extraPiece?.let { onOpenGarment(it.id) } },
+                onOpen = { current.extraPiece?.let { onOpenPiece(it.garmentId, it.partId) } },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -1063,7 +1026,7 @@ private fun CardFlipDeckBody(
         )
     }
 
-    val chosenFlipIds = current.checkedIds(includeTop, includeBottom, includeExtra)
+    val chosenFlipWorn = current.checkedWorn(includeTop, includeBottom, includeExtra)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1078,11 +1041,11 @@ private fun CardFlipDeckBody(
         }
         Button(
             onClick = {
-                if (chosenFlipIds.isNotEmpty()) {
-                    onSendToTryOn(chosenFlipIds)
+                if (chosenFlipWorn.isNotEmpty()) {
+                    onSendToTryOn(chosenFlipWorn)
                 }
             },
-            enabled = chosenFlipIds.isNotEmpty(),
+            enabled = chosenFlipWorn.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
             modifier = Modifier
                 .weight(1.15f)
@@ -1101,7 +1064,7 @@ private fun CardFlipDeckBody(
 @Composable
 private fun FlippingLookbookCard(
     slotLabel: String,
-    garment: GarmentSummary?,
+    piece: StylistDeckPiece?,
     taped: Boolean,
     includedInTryOn: Boolean,
     tapeColor: Color,
@@ -1150,22 +1113,22 @@ private fun FlippingLookbookCard(
             )
             Spacer(Modifier.height(5.dp))
 
-            if (garment != null) {
+            if (piece != null) {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(0.80f)
                         .clip(RoundedCornerShape(9.dp)),
                 ) {
-                    LocalImage(
-                        relativePath = garment.thumbName,
-                        contentDescription = garment.name,
+                    GarmentPartImage(
+                        path = piece.thumbName,
+                        bbox = piece.bbox,
+                        name = piece.name,
                         modifier = Modifier
                             .fillMaxSize()
                             .alpha(if (includedInTryOn) 1f else 0.45f)
                             .clickable(onClick = onOpen),
                     )
-                    // 右上角勾选带去 AI 试穿开关
                     Surface(
                         shape = CircleShape,
                         color = if (includedInTryOn) extra.brand else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
@@ -1191,7 +1154,7 @@ private fun FlippingLookbookCard(
                 }
                 Spacer(Modifier.height(5.dp))
                 Text(
-                    text = garment.name,
+                    text = piece.name,
                     fontSize = 11.5.sp,
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -1237,7 +1200,7 @@ private fun FlippingLookbookCard(
                 color = if (taped) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(enabled = garment != null && !isDressCompanion, onClick = onToggleTape),
+                    .clickable(enabled = piece != null && !isDressCompanion, onClick = onToggleTape),
             ) {
                 Text(
                     text = if (taped) {
@@ -1256,7 +1219,7 @@ private fun FlippingLookbookCard(
         }
 
         Box(
-            Modifier.clickable(enabled = garment != null && !isDressCompanion, onClick = onToggleTape),
+            Modifier.clickable(enabled = piece != null && !isDressCompanion, onClick = onToggleTape),
         ) {
             WashiTapeStrip(
                 color = if (taped) extra.brand.copy(alpha = 0.88f) else tapeColor.copy(alpha = 0.42f),
@@ -1269,7 +1232,7 @@ private fun FlippingLookbookCard(
 }
 
 private fun dealSpread(
-    buckets: Triple<List<Pair<GarmentSummary, Boolean>>, List<GarmentSummary>, List<GarmentSummary>>,
+    buckets: Triple<List<Pair<StylistDeckPiece, Boolean>>, List<StylistDeckPiece>, List<StylistDeckPiece>>,
     previous: DealtOutfitSpread?,
     tapeTop: Boolean,
     tapeBottom: Boolean,
@@ -1286,25 +1249,25 @@ private fun dealSpread(
         return if (candidates.isNotEmpty()) candidates[rng.nextInt(candidates.size)] else list.first()
     }
 
-    val chosenTopPair = if (tapeTop && previous?.topOrDress != null) {
+    val chosenTopPair = if (tapeTop && previous?.topOrDress != null && topsAndDresses.any { it.first.key == previous.topOrDress.key }) {
         previous.topOrDress to previous.isOnePieceDress
     } else {
         pickDifferent(
             topsAndDresses,
             previous?.topOrDress?.let { it to previous.isOnePieceDress },
-        ) { it.first.id }
+        ) { it.first.key }
     }
 
     val isDress = chosenTopPair?.second == true
     val chosenBottom = when {
         isDress -> null
-        tapeBottom && previous?.bottom != null -> previous.bottom
-        else -> pickDifferent(bottoms, previous?.bottom) { it.id }
+        tapeBottom && previous?.bottom != null && bottoms.any { it.key == previous.bottom.key } -> previous.bottom
+        else -> pickDifferent(bottoms, previous?.bottom) { it.key }
     }
-    val chosenExtra = if (tapeExtra && previous?.extraPiece != null) {
+    val chosenExtra = if (tapeExtra && previous?.extraPiece != null && extras.any { it.key == previous.extraPiece.key }) {
         previous.extraPiece
     } else {
-        pickDifferent(extras, previous?.extraPiece) { it.id }
+        pickDifferent(extras, previous?.extraPiece) { it.key }
     }
 
     return DealtOutfitSpread(

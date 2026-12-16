@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -40,6 +42,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.ProviderPresets
 import io.github.nix18.wardrobe.core.ai.WizardBundle
+import io.github.nix18.wardrobe.core.ai.WizardBundles
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.data.ai.AiService
@@ -59,6 +62,7 @@ import io.github.nix18.wardrobe.ui.theme.extraColors
 import io.github.nix18.wardrobe.work.WorkScheduler
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -76,6 +80,7 @@ data class AiProvidersUiState(
 
 @HiltViewModel
 class AiProvidersViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val repository: AiProviderRepository,
     private val settings: SettingsRepository,
     private val ai: AiService,
@@ -87,8 +92,11 @@ class AiProvidersViewModel @Inject constructor(
         AiProvidersUiState(false, list, s.defaultProviderId ?: list.firstOrNull { !it.apiFormat.generatesImages }?.id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiProvidersUiState())
 
+    val activeBundleId: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_ACTIVE_BUNDLE_ID, null)
+
     private val _activation = MutableStateFlow<BundleActivationState>(BundleActivationState.Idle)
     val activation: StateFlow<BundleActivationState> = _activation.asStateFlow()
+    private var activationJob: Job? = null
 
     fun setDefault(id: String) {
         viewModelScope.launch { settings.setDefaultProvider(id) }
@@ -98,7 +106,17 @@ class AiProvidersViewModel @Inject constructor(
         viewModelScope.launch { repository.delete(id) }
     }
 
-    fun resetActivation() {
+    fun openBundle(bundle: WizardBundle) {
+        activationJob?.cancel()
+        activationJob = null
+        _activation.value = BundleActivationState.Idle
+        savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = bundle.id
+    }
+
+    fun dismissBundle() {
+        activationJob?.cancel()
+        activationJob = null
+        savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = null
         _activation.value = BundleActivationState.Idle
     }
 
@@ -110,7 +128,9 @@ class AiProvidersViewModel @Inject constructor(
      */
     fun activateBundle(bundle: WizardBundle, cleanKey: String, isChinese: Boolean) {
         if (cleanKey.isBlank() || _activation.value == BundleActivationState.Verifying) return
-        viewModelScope.launch {
+        savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = bundle.id
+        activationJob?.cancel()
+        activationJob = viewModelScope.launch {
             _activation.value = BundleActivationState.Verifying
             try {
                 val existingAll = repository.getAll()
@@ -186,6 +206,8 @@ class AiProvidersViewModel @Inject constructor(
     }
 
     fun finishCelebration(tagExisting: Boolean) {
+        activationJob = null
+        savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = null
         _activation.value = BundleActivationState.Idle
         if (tagExisting) {
             viewModelScope.launch {
@@ -194,6 +216,10 @@ class AiProvidersViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val KEY_ACTIVE_BUNDLE_ID = "active_wizard_bundle_id"
     }
 }
 
@@ -205,12 +231,13 @@ fun AiProvidersScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val activation by viewModel.activation.collectAsStateWithLifecycle()
+    val activeBundleId by viewModel.activeBundleId.collectAsStateWithLifecycle()
+    val activeBundle = remember(activeBundleId) { activeBundleId?.let(WizardBundles::byId) }
     val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale?.language == "zh"
 
     var deleting by remember { mutableStateOf<AiProviderConfig?>(null) }
-    var activeBundle by remember { mutableStateOf<WizardBundle?>(null) }
-    var showCatalogSheet by remember { mutableStateOf(false) }
+    var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -236,10 +263,7 @@ fun AiProvidersScreen(
                 item(key = "concierge_empty") {
                     AiConciergeCatalog(
                         showEmptyAnchor = true,
-                        onPickBundle = {
-                            viewModel.resetActivation()
-                            activeBundle = it
-                        },
+                        onPickBundle = viewModel::openBundle,
                         onManualSetup = { onEdit(null) },
                     )
                 }
@@ -303,8 +327,7 @@ fun AiProvidersScreen(
                         showEmptyAnchor = false,
                         onPickBundle = {
                             showCatalogSheet = false
-                            viewModel.resetActivation()
-                            activeBundle = it
+                            viewModel.openBundle(it)
                         },
                         onManualSetup = {
                             showCatalogSheet = false
@@ -321,15 +344,9 @@ fun AiProvidersScreen(
         BundleKeyActivationSheet(
             bundle = currentBundle,
             activationState = activation,
-            onSwitchBundle = {
-                viewModel.resetActivation()
-                activeBundle = it
-            },
+            onSwitchBundle = viewModel::openBundle,
             onActivate = { b, key -> viewModel.activateBundle(b, key, isChinese) },
-            onDismiss = {
-                activeBundle = null
-                viewModel.resetActivation()
-            },
+            onDismiss = viewModel::dismissBundle,
         )
     }
 
@@ -337,7 +354,6 @@ fun AiProvidersScreen(
         SparkleCelebrationDialog(
             celebration = celebrated,
             onDismiss = { tagExisting ->
-                activeBundle = null
                 viewModel.finishCelebration(tagExisting)
             },
         )
