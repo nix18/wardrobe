@@ -8,8 +8,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.core.model.GarmentSummary
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
+import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
@@ -24,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,7 +50,7 @@ data class WardrobeFilters(
 data class WardrobeUiState(
     val loading: Boolean = true,
     val garments: List<GarmentSummary> = emptyList(),
-    val allGarments: List<GarmentSummary> = emptyList(),
+    val deckPieces: List<StylistDeckPiece>? = null,
     val totalCount: Int = 0,
     val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()),
     val filters: WardrobeFilters = WardrobeFilters(),
@@ -96,7 +100,7 @@ class WardrobeViewModel @Inject constructor(
     val failedAnalysis: StateFlow<Int> = garments.failedAnalysisCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val state: StateFlow<WardrobeUiState> = combine(
+    private val baseState = combine(
         garments.summaries,
         taxonomy.snapshot,
         filters,
@@ -117,13 +121,20 @@ class WardrobeViewModel @Inject constructor(
         WardrobeUiState(
             loading = false,
             garments = sorted,
-            allGarments = all,
             totalCount = all.size,
             taxonomy = snapshot,
             filters = f,
             pendingAnalysis = pending,
             aiConfigured = providerList.any { !it.apiFormat.generatesImages },
         )
+    }
+
+    private val deckPiecesOrNull = stylistCoordinator.deckPieces
+        .map<List<StylistDeckPiece>, List<StylistDeckPiece>?> { it }
+        .onStart { emit(null) }
+
+    val state: StateFlow<WardrobeUiState> = combine(baseState, deckPiecesOrNull) { s, pieces ->
+        s.copy(deckPieces = pieces)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WardrobeUiState())
 
     fun selectCategory(id: String?) = filters.update { it.copy(categoryId = id) }
@@ -147,9 +158,9 @@ class WardrobeViewModel @Inject constructor(
         _messages.value = null
     }
 
-    /** 把灵感搭配或随心翻牌选出的单品组合送进 AI 试穿预选 */
-    fun prefillTryOn(ids: List<String>) {
-        tryOnRequests.prefillGarments(ids)
+    /** 把灵感搭配或随心翻牌选出的单品组合（保留逐件 WornGarment 身份）送进 AI 试穿预选 */
+    fun prefillTryOn(items: List<WornGarment>) {
+        tryOnRequests.prefillGarments(items)
     }
 
     /** AI 穿搭灵感师共享状态与交互 */

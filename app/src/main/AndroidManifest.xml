@@ -76,7 +76,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- WorkManager 由 Hilt 提供 Worker 工厂，关闭默认初始化 -->
+        <!-- WorkManager 由 Hilt 提供 Worker 工厂，关闭默认初始化；系统字体已内置彩色 Emoji，关闭 GMS EmojiCompat 远程字体查询以避免冷启动跨进程阻塞 -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -84,6 +84,10 @@
             tools:node="merge">
             <meta-data
                 android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>

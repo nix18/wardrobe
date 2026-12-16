@@ -89,6 +89,7 @@ fun AppNavHost(
             TopLevelPage(TopLevelDestination.WARDROBE, bottomBar) {
                 WardrobeScreen(
                     onOpenGarment = openGarment,
+                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                     onAddWithImages = { uris -> navController.navigate(GarmentEditRoute(imageUris = uris)) },
                     onOpenSearch = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
                     onOpenAiSettings = openAiSettings,
@@ -121,6 +122,7 @@ fun AppNavHost(
                     onOpenAiSettings = openAiSettings,
                     onOpenTasks = { openTasks(TaskCenterTab.IMAGES) },
                     onOpenGarment = openGarment,
+                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                 )
             }
         }

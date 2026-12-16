@@ -115,7 +115,6 @@ fun EmptyState(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = extra.card,
-                shadowElevation = 3.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Image(

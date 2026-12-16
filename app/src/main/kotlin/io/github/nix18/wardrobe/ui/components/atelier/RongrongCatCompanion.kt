@@ -2,13 +2,8 @@ package io.github.nix18.wardrobe.ui.components.atelier
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -58,8 +53,6 @@ import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -147,16 +140,20 @@ fun InteractiveRongrong(
             )
         }
 
+        val catLayerModifier = if (affectionateTilt != 0f || bounceScale != 1f) {
+            Modifier.graphicsLayer {
+                rotationZ = affectionateTilt
+                scaleX = bounceScale
+                scaleY = bounceScale
+            }
+        } else {
+            Modifier
+        }
         RongrongCatAvatar(
             mood = effectiveMood,
             purring = purring,
             size = spriteSize,
-            modifier = Modifier
-                .graphicsLayer {
-                    rotationZ = affectionateTilt
-                    scaleX = bounceScale
-                    scaleY = bounceScale
-                }
+            modifier = catLayerModifier
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -212,45 +209,28 @@ fun RongrongCatAvatar(
     val extra = MaterialTheme.extraColors
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.35f
 
-    val transition = rememberInfiniteTransition(label = "rongrong-cat")
-    val swayPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "rongrong-sway",
-    )
-
     val eyeOpen = remember { Animatable(1f) }
-    SafePeriodicMotionEffect(key = Unit) {
+    SafePeriodicMotionEffect(key = purring) {
+        if (purring) return@SafePeriodicMotionEffect
         val rng = Random(19)
         while (true) {
-            delay(3300L + rng.nextLong(2100L))
+            delay(4200L + rng.nextLong(2200L))
             eyeOpen.animateTo(0.10f, tween(90))
             eyeOpen.animateTo(1f, tween(130))
         }
     }
 
-    val breath = sin(swayPhase * 2.0 * PI).toFloat()
+    val breath = if (purring) 0.35f else 0f
 
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    scaleY = 1f + 0.025f * breath
-                    scaleX = 1f - 0.018f * breath
-                    transformOrigin = TransformOrigin(0.5f, 0.88f)
-                },
-        ) {
+        Canvas(Modifier.matchParentSize()) {
             val u = this.size.width / 64f
             val furCream = Color(0xFFFFF7ED)
             val furApricot = Color(0xFFF3D5B5)
+            val furSoftApricot = Color(0xFFFAE6CF)
             val furOutline = if (isDark) Color(0xFFD6B499) else Color(0xFF9C765C)
             val earPink = Color(0xFFF4B8C0)
-            val cushionColor = if (isDark) Color(0xFF344C3F) else Color(0xFFC7DECFC4).let { Color(0xFFCDE0D3) }
+            val cushionColor = if (isDark) Color(0xFF344C3F) else Color(0xFFCDE0D3)
             val cushionTrim = extra.starAmber
             val eyeDark = Color(0xFF3E2A24)
 
@@ -274,7 +254,7 @@ fun RongrongCatAvatar(
                 style = Stroke(width = 1.1f * u),
             )
 
-            // 2. 右侧蓬松轻轻摇摆的奶油小猫尾
+            // 2. 右侧蓬松轻轻摇摆的奶油小猫尾（纯色填充，零 NativeShader 开销）
             val tailWag = breath * 3.2f * u
             val tailPath = Path().apply {
                 moveTo(45f * u, 47f * u)
@@ -282,14 +262,19 @@ fun RongrongCatAvatar(
                 cubicTo(47f * u, 27.5f * u, 45f * u, 35f * u, 43f * u, 43f * u)
                 close()
             }
-            drawPath(tailPath, brush = Brush.linearGradient(listOf(furCream, furApricot)))
+            drawPath(tailPath, color = furSoftApricot)
             drawPath(tailPath, color = furOutline, style = Stroke(width = 1.3f * u))
 
             // 3. 圆滚滚的糯米团子身体
             drawOval(
-                brush = Brush.verticalGradient(listOf(furCream, furApricot), startY = 34f * u, endY = 54f * u),
+                color = furSoftApricot,
                 topLeft = Offset(16f * u, 35f * u),
                 size = Size(32f * u, 18.5f * u),
+            )
+            drawOval(
+                color = furCream,
+                topLeft = Offset(19f * u, 36f * u),
+                size = Size(26f * u, 14f * u),
             )
             drawOval(
                 color = furOutline,
@@ -333,13 +318,14 @@ fun RongrongCatAvatar(
 
             // 5. 蓬松圆润小猫脑袋 + 额头浅杏色虎斑纹
             drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(furCream, furCream, furApricot),
-                    center = Offset(31f * u, 25f * u),
-                    radius = 20f * u,
-                ),
+                color = furSoftApricot,
                 topLeft = Offset(14.5f * u, 14.5f * u),
                 size = Size(35f * u, 27f * u),
+            )
+            drawOval(
+                color = furCream,
+                topLeft = Offset(16.5f * u, 16f * u),
+                size = Size(31f * u, 23f * u),
             )
             // 额头三条温柔浅杏纹
             listOf(29f, 32f, 35f).forEachIndexed { idx, tx ->

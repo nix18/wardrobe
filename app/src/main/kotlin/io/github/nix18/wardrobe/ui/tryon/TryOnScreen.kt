@@ -77,13 +77,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
-import io.github.nix18.wardrobe.core.model.AnalysisStatus
-import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.tryon.StepState
@@ -115,6 +115,7 @@ fun TryOnScreen(
     onOpenAiSettings: () -> Unit,
     onOpenTasks: () -> Unit,
     onOpenGarment: (String) -> Unit = {},
+    onOpenPiece: (String, String?) -> Unit = { id, _ -> onOpenGarment(id) },
     viewModel: TryOnViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -176,7 +177,7 @@ fun TryOnScreen(
             onOpenWardrobe = onOpenWardrobe,
             onOpenAiSettings = onOpenAiSettings,
             onOpenTasks = onOpenTasks,
-            onOpenGarment = onOpenGarment,
+            onOpenPiece = onOpenPiece,
             onSelectModel = viewModel::selectModel,
             onSlot = viewModel::selectSlot,
             onToggle = viewModel::toggle,
@@ -216,7 +217,7 @@ internal class TryOnActions(
     val onOpenWardrobe: () -> Unit = {},
     val onOpenAiSettings: () -> Unit = {},
     val onOpenTasks: () -> Unit = {},
-    val onOpenGarment: (String) -> Unit = {},
+    val onOpenPiece: (String, String?) -> Unit = { _, _ -> },
     val onSelectModel: (String) -> Unit = {},
     val onSlot: (TryOnSlot) -> Unit = {},
     val onToggle: (WearableGarment) -> Unit = {},
@@ -229,7 +230,7 @@ internal class TryOnActions(
     val onToggleStylistGarment: (String) -> Unit = {},
     val onSelectAllStylistGarments: () -> Unit = {},
     val onTogglePinStylistGarment: (String) -> Unit = {},
-    val onApplyInspiredGarments: (List<String>) -> Unit = {},
+    val onApplyInspiredGarments: (List<WornGarment>) -> Unit = {},
     val onSelectPose: (String?) -> Unit = {},
     val onBackground: () -> Unit = {},
     val onPreviewPose: (PoseGuide) -> Unit = {},
@@ -376,7 +377,7 @@ internal fun TryOnContent(
             }
 
             item(key = "garments") {
-                val canOpenStylist = state.closetSummaries.size >= 2 || state.garments.size >= 2
+                val canOpenStylist = state.deckPieces.size >= 2 || state.garments.size >= 2
                 SectionCard(
                     title = stringResource(R.string.tryon_garments) +
                         if (state.worn.isNotEmpty()) " · " + stringResource(R.string.tryon_wearing, state.worn.size) else "",
@@ -560,27 +561,25 @@ internal fun TryOnContent(
     }
 
     if (showStylistDeck) {
-        val deckGarments = if (state.closetSummaries.isNotEmpty()) {
-            state.closetSummaries
+        val deckPieces = if (state.deckPieces.isNotEmpty()) {
+            state.deckPieces
         } else {
-            state.garments.distinctBy { it.garmentId }.map { w ->
-                GarmentSummary(
-                    id = w.garmentId,
+            state.garments.filter { it.slot != TryOnSlot.NONE }.map { w ->
+                StylistDeckPiece(
+                    key = w.id,
+                    worn = w.worn,
+                    garmentId = w.garmentId,
+                    partId = w.partId,
                     name = w.name,
-                    categoryIds = emptyList(),
-                    locationId = null,
                     thumbName = w.thumbName,
-                    favorite = false,
-                    primaryColor = null,
-                    aiStatus = AnalysisStatus.DONE,
-                    createdAt = 0L,
-                    updatedAt = 0L,
+                    bbox = w.bbox,
+                    slot = w.slot,
+                    categoryIds = emptyList(),
                 )
             }
         }
         OutfitDeckSheet(
-            garments = deckGarments,
-            allGarments = deckGarments,
+            pieces = deckPieces,
             taxonomy = state.taxonomy,
             aiConfigured = state.hasChatProvider,
             stylistState = stylistState,
@@ -595,13 +594,13 @@ internal fun TryOnContent(
                 actions.onOpenAiSettings()
             },
             onDismiss = { showStylistDeck = false },
-            onOpenGarment = { id ->
+            onOpenPiece = { id, partId ->
                 showStylistDeck = false
-                actions.onOpenGarment(id)
+                actions.onOpenPiece(id, partId)
             },
-            onSendToTryOn = { ids ->
+            onSendToTryOn = { items ->
                 showStylistDeck = false
-                actions.onApplyInspiredGarments(ids)
+                actions.onApplyInspiredGarments(items)
             },
         )
     }

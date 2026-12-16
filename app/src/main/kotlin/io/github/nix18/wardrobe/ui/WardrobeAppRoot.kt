@@ -167,10 +167,11 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
         SystemBarIcons(darkStatusBar = lightTheme, darkNavigationBar = lightTheme)
 
+        val drawerVisible = drawerState.isOpen || drawerState.isAnimationRunning || drawerState.targetValue == DrawerValue.Open
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = drawerState.isOpen,
-            drawerContent = { AppDrawer(taskCount = taskCount, onEntry = onDrawerItem) },
+            drawerContent = { AppDrawer(taskCount = taskCount, onEntry = onDrawerItem, visible = drawerVisible) },
         ) {
             // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
             AppNavHost(
@@ -258,7 +259,6 @@ internal fun BottomBar(
         Surface(
             shape = RoundedCornerShape(30.dp),
             color = extra.navBar,
-            shadowElevation = 4.dp,
             border = BorderStroke(0.9.dp, extra.navDivider),
             modifier = Modifier.fillMaxWidth(),
         ) {

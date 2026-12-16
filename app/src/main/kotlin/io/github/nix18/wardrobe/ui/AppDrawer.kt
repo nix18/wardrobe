@@ -57,13 +57,20 @@ enum class DrawerEntry(@DrawableRes val icon: Int, @StringRes val label: Int) {
 }
 
 @Composable
-internal fun AppDrawer(taskCount: Int, onEntry: (DrawerEntry) -> Unit, modifier: Modifier = Modifier) {
+internal fun AppDrawer(
+    taskCount: Int,
+    onEntry: (DrawerEntry) -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+) {
     ModalDrawerSheet(
         modifier = modifier.width(304.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
         windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
-        DrawerContent(taskCount, onEntry)
+        if (visible) {
+            DrawerContent(taskCount, onEntry)
+        }
     }
 }
 
