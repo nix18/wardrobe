@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.BundleCapability
+import io.github.nix18.wardrobe.core.ai.BundleCategory
 import io.github.nix18.wardrobe.core.ai.SmartKeyExtractor
 import io.github.nix18.wardrobe.core.ai.WizardBundle
 import io.github.nix18.wardrobe.core.ai.WizardBundles
@@ -76,11 +78,16 @@ import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.NoticeCard
+import io.github.nix18.wardrobe.ui.components.atelier.BreezeContentSwitch
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
 import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.drawSparkleMotif
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
+import io.github.nix18.wardrobe.ui.components.atelier.tactileSelectable
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlin.math.PI
 import kotlin.math.sin
@@ -114,6 +121,12 @@ internal fun bundleTitle(id: String): String = when (id) {
     "qwen_all" -> stringResource(R.string.v2_bundle_qwen_title)
     "gemini_all" -> stringResource(R.string.v2_bundle_gemini_title)
     "zhipu_free" -> stringResource(R.string.v2_bundle_zhipu_title)
+    "siliconflow_starter" -> stringResource(R.string.v2_bundle_silicon_title)
+    "doubao_coding_plan" -> stringResource(R.string.v2_bundle_doubao_plan_title)
+    "qwen_coding_plan" -> stringResource(R.string.v2_bundle_qwen_plan_title)
+    "zhipu_coding_plan" -> stringResource(R.string.v2_bundle_zhipu_plan_title)
+    "minimax_token_plan" -> stringResource(R.string.v2_bundle_minimax_plan_title)
+    "tencent_token_plan" -> stringResource(R.string.v2_bundle_tencent_plan_title)
     else -> stringResource(R.string.v2_bundle_silicon_title)
 }
 
@@ -123,6 +136,12 @@ private fun bundleBadge(id: String): String = when (id) {
     "qwen_all" -> stringResource(R.string.v2_bundle_qwen_badge)
     "gemini_all" -> stringResource(R.string.v2_bundle_gemini_badge)
     "zhipu_free" -> stringResource(R.string.v2_bundle_zhipu_badge)
+    "siliconflow_starter" -> stringResource(R.string.v2_bundle_silicon_badge)
+    "doubao_coding_plan" -> stringResource(R.string.v2_bundle_doubao_plan_badge)
+    "qwen_coding_plan" -> stringResource(R.string.v2_bundle_qwen_plan_badge)
+    "zhipu_coding_plan" -> stringResource(R.string.v2_bundle_zhipu_plan_badge)
+    "minimax_token_plan" -> stringResource(R.string.v2_bundle_minimax_plan_badge)
+    "tencent_token_plan" -> stringResource(R.string.v2_bundle_tencent_plan_badge)
     else -> stringResource(R.string.v2_bundle_silicon_badge)
 }
 
@@ -132,12 +151,19 @@ private fun bundleCost(id: String): String = when (id) {
     "qwen_all" -> stringResource(R.string.v2_bundle_qwen_cost)
     "gemini_all" -> stringResource(R.string.v2_bundle_gemini_cost)
     "zhipu_free" -> stringResource(R.string.v2_bundle_zhipu_cost)
+    "siliconflow_starter" -> stringResource(R.string.v2_bundle_silicon_cost)
+    "doubao_coding_plan" -> stringResource(R.string.v2_bundle_doubao_plan_cost)
+    "qwen_coding_plan" -> stringResource(R.string.v2_bundle_qwen_plan_cost)
+    "zhipu_coding_plan" -> stringResource(R.string.v2_bundle_zhipu_plan_cost)
+    "minimax_token_plan" -> stringResource(R.string.v2_bundle_minimax_plan_cost)
+    "tencent_token_plan" -> stringResource(R.string.v2_bundle_tencent_plan_cost)
     else -> stringResource(R.string.v2_bundle_silicon_cost)
 }
 
 /**
- * 面向非技术用户的山茶花水彩风 AI 套装卡片墙：
- * 用图标能力胶囊替代冗长段落描述，点开即见可视化控制台点击样例图。
+ * 面向非技术用户的 AI 套装卡片墙：
+ * - 分为「按量 / 免费入门」与「Agent / Token Plan」双分组推入切换；
+ * - 每张卡片展示清晰参考价格、免费额度与能力胶囊，点开即见动态光标控制台演示与分步直达按钮。
  * @param showEmptyAnchor 为 true 时在头部展示 [R.string.provider_empty_title]（“还没有 AI 服务”），
  *   100% 兼容自动化冒烟测试断言。
  */
@@ -150,6 +176,8 @@ fun AiConciergeCatalog(
     modifier: Modifier = Modifier,
 ) {
     val extra = MaterialTheme.extraColors
+    var selectedCategory by rememberSaveable { mutableStateOf(BundleCategory.STANDARD) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -201,85 +229,198 @@ fun AiConciergeCatalog(
             }
         }
 
-        WizardBundles.all.forEachIndexed { idx, bundle ->
-            val isAllInOne = bundle.capability == BundleCapability.ALL_IN_ONE
-            val badgeBg = if (isAllInOne) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
-            val badgeFg = if (isAllInOne) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable(role = Role.Button) { onPickBundle(bundle) },
-                shape = RoundedCornerShape(20.dp),
-                color = extra.card,
-                border = if (idx == 0) {
-                    BorderStroke(1.3.dp, extra.brand.copy(alpha = 0.55f))
-                } else {
-                    BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
-                },
+        // 双模式胶囊分段切换：按量 / 免费入门 ↔ Agent / Token Plan
+        Surface(
+            shape = CircleShape,
+            color = extra.card,
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(badgeBg.copy(alpha = 0.78f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AppIcon(
-                                if (isAllInOne) R.drawable.ic_camellia_blossom else R.drawable.ic_key_vintage,
-                                null,
-                                tint = badgeFg,
-                                size = 16.dp,
-                            )
-                        }
-                        Spacer(Modifier.width(9.dp))
+                listOf(
+                    BundleCategory.STANDARD to R.string.v2_wizard_tab_standard,
+                    BundleCategory.TOKEN_PLAN to R.string.v2_wizard_tab_token_plan,
+                ).forEach { (cat, labelRes) ->
+                    val selected = selectedCategory == cat
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) extra.brand else Color.Transparent,
+                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .tactileSelectable(
+                                selected = selected,
+                                preset = TactilePreset.PetalPill,
+                                role = Role.Tab,
+                                clipShape = CircleShape,
+                                onClick = { selectedCategory = cat },
+                            ),
+                    ) {
                         Text(
-                            text = bundleTitle(bundle.id),
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Surface(shape = CircleShape, color = badgeBg, contentColor = badgeFg) {
-                            Text(
-                                text = bundleBadge(bundle.id),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        AppIcon(
-                            R.drawable.ic_chevron_right,
-                            null,
-                            tint = MaterialTheme.colorScheme.outline,
-                            size = 18.dp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         )
                     }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        CapabilityChip(R.drawable.ic_photo_camera, stringResource(R.string.v2_cap_tagging))
-                        CapabilityChip(R.drawable.ic_sparkle, stringResource(R.string.v2_cap_stylist))
-                        if (isAllInOne) {
-                            CapabilityChip(R.drawable.ic_mannequin, stringResource(R.string.v2_cap_tryon), highlighted = true)
-                        }
-                    }
-
-                    Text(
-                        text = bundleCost(bundle.id),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
+
+        BreezeContentSwitch(
+            targetState = selectedCategory,
+            directionOf = { from, to -> if (to.ordinal >= from.ordinal) 1 else -1 },
+            animateSize = true,
+            modifier = Modifier.fillMaxWidth(),
+        ) { category ->
+            val items = if (category == BundleCategory.STANDARD) WizardBundles.standard else WizardBundles.tokenPlans
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (category == BundleCategory.TOKEN_PLAN) {
+                    Surface(
+                        shape = RoundedCornerShape(15.dp),
+                        color = extra.starAmberSoft.copy(alpha = 0.55f),
+                        border = BorderStroke(0.8.dp, extra.starAmber.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            AppIcon(R.drawable.ic_sparkle, null, tint = extra.brand, size = 15.dp)
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = stringResource(R.string.v2_wizard_token_plan_intro),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                items.forEachIndexed { idx, bundle ->
+                    val isAllInOne = bundle.capability == BundleCapability.ALL_IN_ONE
+                    val isTokenPlan = bundle.category == BundleCategory.TOKEN_PLAN
+                    val badgeBg = when {
+                        isAllInOne -> MaterialTheme.colorScheme.primaryContainer
+                        isTokenPlan -> extra.starAmberSoft
+                        else -> MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                    val badgeFg = when {
+                        isAllInOne -> MaterialTheme.colorScheme.onPrimaryContainer
+                        isTokenPlan -> extra.brand
+                        else -> MaterialTheme.colorScheme.onTertiaryContainer
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tactileClickable(
+                                preset = TactilePreset.SoftCard,
+                                role = Role.Button,
+                                clipShape = RoundedCornerShape(20.dp),
+                                onClick = { onPickBundle(bundle) },
+                            ),
+                        shape = RoundedCornerShape(20.dp),
+                        color = extra.card,
+                        border = if (idx == 0) {
+                            BorderStroke(1.3.dp, extra.brand.copy(alpha = 0.55f))
+                        } else {
+                            BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+                        },
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(badgeBg.copy(alpha = 0.82f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AppIcon(
+                                        if (isAllInOne) R.drawable.ic_camellia_blossom else R.drawable.ic_key_vintage,
+                                        null,
+                                        tint = badgeFg,
+                                        size = 16.dp,
+                                    )
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Text(
+                                    text = bundleTitle(bundle.id),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Surface(shape = CircleShape, color = badgeBg, contentColor = badgeFg) {
+                                    Text(
+                                        text = bundleBadge(bundle.id),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(4.dp))
+                                AppIcon(
+                                    R.drawable.ic_chevron_right,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.outline,
+                                    size = 18.dp,
+                                )
+                            }
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                CapabilityChip(R.drawable.ic_photo_camera, stringResource(R.string.v2_cap_tagging))
+                                CapabilityChip(R.drawable.ic_sparkle, stringResource(R.string.v2_cap_stylist))
+                                if (isAllInOne) {
+                                    CapabilityChip(R.drawable.ic_mannequin, stringResource(R.string.v2_cap_tryon), highlighted = true)
+                                } else if (isTokenPlan) {
+                                    CapabilityChip(R.drawable.ic_key_vintage, stringResource(R.string.v2_cap_token_plan), highlighted = true)
+                                }
+                            }
+
+                            // 透明资费与免费额度条
+                            Surface(
+                                shape = RoundedCornerShape(11.dp),
+                                color = extra.starAmberSoft.copy(alpha = 0.42f),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = bundleCost(bundle.id),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.v2_wizard_price_disclaimer),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+        )
 
         TextButton(
             onClick = onManualSetup,
@@ -326,14 +467,16 @@ private fun CapabilityChip(
 fun BundleKeyActivationSheet(
     bundle: WizardBundle,
     activationState: BundleActivationState,
-    onSwitchBundle: (WizardBundle) -> Unit,
+    initialKey: String = "",
+    onSwitchBundle: (WizardBundle, String) -> Unit,
     onActivate: (WizardBundle, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val extra = MaterialTheme.extraColors
-    var rawKey by rememberSaveable(bundle.id) { mutableStateOf("") }
-    var keyVisible by rememberSaveable { mutableStateOf(false) }
+    // 仅驻留内存，绝不通过 rememberSaveable 将明文 API Key 序列化进 Android onSaveInstanceState Bundle
+    var rawKey by remember(bundle.id, initialKey) { mutableStateOf(initialKey) }
+    var keyVisible by remember { mutableStateOf(false) }
 
     val parsed = remember(rawKey, bundle) { SmartKeyExtractor.parse(rawKey, bundle) }
     val verifying = activationState == BundleActivationState.Verifying
@@ -349,7 +492,40 @@ fun BundleKeyActivationSheet(
                 .padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp),
         ) {
-            // 1. 傻瓜式可视化控制台样例图指引
+            // 0. 透明资费与适用范围卡片
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = extra.card,
+                border = BorderStroke(0.8.dp, extra.starAmber.copy(alpha = 0.50f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(R.drawable.ic_sparkle, null, tint = extra.brand, size = 14.dp)
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.v2_wizard_price_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Text(
+                        text = bundleCost(bundle.id),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (bundle.category == BundleCategory.TOKEN_PLAN) {
+                        Text(
+                            text = stringResource(R.string.v2_wizard_token_scope_note),
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
+                            color = extra.brand,
+                        )
+                    }
+                }
+            }
+
+            // 1. 傻瓜式动态矢量演示 + 分步控制台指引
             ProviderVisualStepGuide(
                 bundle = bundle,
                 onOpenUrl = { url -> openExternalUrl(context, url) },
@@ -375,7 +551,13 @@ fun BundleKeyActivationSheet(
                     AppTextField(
                         value = rawKey,
                         onValueChange = { rawKey = it },
-                        placeholder = { Text(bundleKeyPlaceholder(bundle.id)) },
+                        placeholder = {
+                            Text(
+                                text = bundleKeyPlaceholder(bundle.id),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                         singleLine = true,
                         enabled = !verifying,
                         visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -386,8 +568,12 @@ fun BundleKeyActivationSheet(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable(enabled = !verifying) {
+                                        .tactileClickable(
+                                            preset = TactilePreset.PetalPill,
+                                            enabled = !verifying,
+                                            role = Role.Button,
+                                            clipShape = CircleShape,
+                                        ) {
                                             readClipboardText(context)?.let { clip ->
                                                 rawKey = SmartKeyExtractor.parse(clip, bundle).extractedKey.ifBlank { clip.trim() }
                                             }
@@ -424,9 +610,11 @@ fun BundleKeyActivationSheet(
                         icon = R.drawable.ic_camellia_blossom,
                         action = {
                             TextButton(
+                                enabled = !verifying,
                                 onClick = {
-                                    onSwitchBundle(suggested)
-                                    onActivate(suggested, parsed.extractedKey)
+                                    val carried = parsed.extractedKey.ifBlank { rawKey.trim() }
+                                    onSwitchBundle(suggested, carried)
+                                    onActivate(suggested, carried)
                                 },
                             ) {
                                 Text(stringResource(R.string.v2_wizard_cross_switch))
@@ -459,14 +647,17 @@ fun BundleKeyActivationSheet(
             }
 
             // 5. 一键点亮主按钮
+            val activateInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = { onActivate(bundle, parsed.extractedKey.ifBlank { rawKey.trim() }) },
                 enabled = rawKey.isNotBlank() && !verifying,
+                interactionSource = activateInteraction,
                 colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
                 shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = 48.dp)
+                    .tactilePress(activateInteraction, TactilePreset.PrimaryButton, enabled = rawKey.isNotBlank() && !verifying),
             ) {
                 if (verifying) {
                     CircularProgressIndicator(
@@ -487,9 +678,12 @@ fun BundleKeyActivationSheet(
 }
 
 private fun bundleKeyPlaceholder(id: String): String = when (id) {
-    "doubao_all" -> "ark-... / xxxxxxxx-xxxx-..."
+    "doubao_all", "doubao_coding_plan" -> "ark-... / xxxxxxxx-xxxx-..."
     "gemini_all" -> "AIzaSy..."
-    "zhipu_free" -> "xxxxxx.xxxxxx"
+    "zhipu_free", "zhipu_coding_plan" -> "xxxxxx.xxxxxx"
+    "qwen_coding_plan" -> "sk-sp-..."
+    "tencent_token_plan" -> "sk-sp-... / sk-tp-..."
+    "minimax_token_plan" -> "sk-... / eyJ..."
     else -> "sk-..."
 }
 
@@ -498,6 +692,7 @@ private fun bundleKeyPlaceholder(id: String): String = when (id) {
  * 把网页里的关键入口、容易踩坑的切换标签（如智谱手机号登录/标准 Key、火山开通管理、百炼手机桌面版/仅显示一次）
  * 画成迷你可视化示意图，标出山茶花粉高亮点击框与 👆 指示。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProviderVisualStepGuide(
     bundle: WizardBundle,
@@ -546,18 +741,16 @@ private fun ProviderVisualStepGuide(
                         number = "1",
                         title = stringResource(R.string.v2_mock_doubao_s1_title),
                         siteHost = "console.volcengine.com",
+                        animKind = WalkthroughAnimKind.DISMISS_POPUP_CREATE,
                         actionLabel = stringResource(R.string.v2_wizard_step1_open),
                         onAction = { onOpenUrl(bundle.apiKeyUrl) },
                     ) {
                         MockTipLine(stringResource(R.string.v2_mock_doubao_s1_tip))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockNeutralChip("API Key")
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton(stringResource(R.string.v2_mock_doubao_s1_btn))
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockNeutralChip(stringResource(R.string.v2_mock_copy_chip))
                         }
                     }
@@ -565,22 +758,17 @@ private fun ProviderVisualStepGuide(
                         number = "2",
                         title = stringResource(R.string.v2_mock_doubao_s2_title),
                         siteHost = "openManagement",
+                        animKind = WalkthroughAnimKind.TOGGLE_ACTIVATE,
                         actionLabel = stringResource(R.string.v2_wizard_step1_activate_models),
                         onAction = { onOpenUrl(bundle.activationUrl ?: bundle.apiKeyUrl) },
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
+                        MockFlowChain {
                             Text(
                                 "Doubao Vision + Seedream",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            Spacer(Modifier.width(6.dp))
                             MockTargetButton(stringResource(R.string.v2_mock_doubao_s2_btn))
                         }
                     }
@@ -591,15 +779,13 @@ private fun ProviderVisualStepGuide(
                         number = "1",
                         title = stringResource(R.string.v2_mock_qwen_s1_title),
                         siteHost = "bailian.console.aliyun.com",
+                        animKind = WalkthroughAnimKind.DESKTOP_MODE,
                         actionLabel = stringResource(R.string.v2_wizard_step1_open),
                         onAction = { onOpenUrl(bundle.apiKeyUrl) },
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockNeutralChip("⋮")
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton(stringResource(R.string.v2_mock_qwen_s1_btn))
                         }
                         MockTipLine(stringResource(R.string.v2_mock_qwen_s1_tip))
@@ -608,13 +794,11 @@ private fun ProviderVisualStepGuide(
                         number = "2",
                         title = stringResource(R.string.v2_mock_qwen_s2_title),
                         siteHost = "API-KEY",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockTargetButton(stringResource(R.string.v2_mock_qwen_s2_btn))
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton("sk-... " + stringResource(R.string.v2_mock_copy_chip))
                         }
                         MockTipLine(stringResource(R.string.v2_mock_once_tip))
@@ -626,13 +810,11 @@ private fun ProviderVisualStepGuide(
                         number = "1",
                         title = stringResource(R.string.v2_mock_zhipu_s1_title),
                         siteHost = "open.bigmodel.cn/apikey/platform",
+                        animKind = WalkthroughAnimKind.SWITCH_LOGIN_TAB,
                         actionLabel = stringResource(R.string.v2_wizard_step1_open),
                         onAction = { onOpenUrl(bundle.apiKeyUrl) },
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockAvoidChip("QR")
                             MockTargetButton(stringResource(R.string.v2_mock_zhipu_s1_btn))
                         }
@@ -641,20 +823,15 @@ private fun ProviderVisualStepGuide(
                         number = "2",
                         title = stringResource(R.string.v2_mock_zhipu_s2_title),
                         siteHost = "API Keys",
+                        animKind = WalkthroughAnimKind.SWITCH_KEY_TAB_STANDARD,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockTargetButton(stringResource(R.string.v2_mock_zhipu_s2_tab), showPointer = false)
                             MockAvoidChip("Coding Plan")
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockTargetButton(stringResource(R.string.v2_mock_zhipu_s2_btn))
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockNeutralChip(stringResource(R.string.v2_mock_copy_chip))
                         }
                     }
@@ -665,15 +842,13 @@ private fun ProviderVisualStepGuide(
                         number = "1",
                         title = stringResource(R.string.v2_mock_silicon_s1_title),
                         siteHost = "cloud.siliconflow.cn/me/account/ak",
+                        animKind = WalkthroughAnimKind.SWITCH_LOGIN_TAB,
                         actionLabel = stringResource(R.string.v2_wizard_step1_open),
                         onAction = { onOpenUrl(bundle.apiKeyUrl) },
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockNeutralChip("+86 SMS")
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton(stringResource(R.string.v2_mock_silicon_s1_btn), showPointer = false)
                         }
                     }
@@ -681,16 +856,176 @@ private fun ProviderVisualStepGuide(
                         number = "2",
                         title = stringResource(R.string.v2_mock_silicon_s2_title),
                         siteHost = "API Key",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockTargetButton(stringResource(R.string.v2_mock_silicon_s2_btn))
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton("sk-... " + stringResource(R.string.v2_mock_copy_chip))
                         }
                         MockTipLine(stringResource(R.string.v2_mock_once_tip))
+                    }
+                }
+
+                "doubao_coding_plan" -> {
+                    VisualMockupStepCard(
+                        number = "1",
+                        title = stringResource(R.string.v2_mock_doubao_plan_s1_title),
+                        siteHost = "volcengine.com/activity/codingplan",
+                        animKind = WalkthroughAnimKind.PLAN_SUBSCRIBE_KEY,
+                        actionLabel = stringResource(R.string.v2_wizard_open_plan_btn),
+                        onAction = { onOpenUrl(bundle.planUrl ?: bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockNeutralChip("Lite / Pro")
+                            MockArrow()
+                            MockTargetButton(stringResource(R.string.v2_mock_doubao_plan_s1_btn))
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_doubao_plan_s1_tip))
+                    }
+                    VisualMockupStepCard(
+                        number = "2",
+                        title = stringResource(R.string.v2_mock_doubao_plan_s2_title),
+                        siteHost = "ark/apiKey · /api/coding/v3",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
+                        actionLabel = stringResource(R.string.v2_wizard_step1_open),
+                        onAction = { onOpenUrl(bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_doubao_plan_s2_btn))
+                            MockArrow()
+                            MockNeutralChip(stringResource(R.string.v2_mock_copy_chip))
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_doubao_plan_s2_tip))
+                    }
+                }
+
+                "qwen_coding_plan" -> {
+                    VisualMockupStepCard(
+                        number = "1",
+                        title = stringResource(R.string.v2_mock_qwen_plan_s1_title),
+                        siteHost = "help.aliyun.com/coding-plan",
+                        animKind = WalkthroughAnimKind.PLAN_SUBSCRIBE_KEY,
+                        actionLabel = stringResource(R.string.v2_wizard_open_plan_btn),
+                        onAction = { onOpenUrl(bundle.planUrl ?: bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_qwen_plan_s1_btn))
+                            MockArrow()
+                            MockNeutralChip("Pro")
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_qwen_plan_s1_tip))
+                    }
+                    VisualMockupStepCard(
+                        number = "2",
+                        title = stringResource(R.string.v2_mock_qwen_plan_s2_title),
+                        siteHost = "coding.dashscope.aliyuncs.com/v1",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
+                        actionLabel = stringResource(R.string.v2_wizard_step1_open),
+                        onAction = { onOpenUrl(bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_qwen_plan_s2_btn))
+                            MockArrow()
+                            MockTargetButton("sk-sp-... " + stringResource(R.string.v2_mock_copy_chip))
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_qwen_plan_s2_tip))
+                    }
+                }
+
+                "zhipu_coding_plan" -> {
+                    VisualMockupStepCard(
+                        number = "1",
+                        title = stringResource(R.string.v2_mock_zhipu_plan_s1_title),
+                        siteHost = "bigmodel.cn/glm-coding",
+                        animKind = WalkthroughAnimKind.PLAN_SUBSCRIBE_KEY,
+                        actionLabel = stringResource(R.string.v2_wizard_open_plan_btn),
+                        onAction = { onOpenUrl(bundle.planUrl ?: bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_zhipu_plan_s1_btn))
+                            MockNeutralChip("Lite / Pro / Max")
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_zhipu_plan_s1_tip))
+                    }
+                    VisualMockupStepCard(
+                        number = "2",
+                        title = stringResource(R.string.v2_mock_zhipu_plan_s2_title),
+                        siteHost = "open.bigmodel.cn/apikey/platform",
+                        animKind = WalkthroughAnimKind.SWITCH_KEY_TAB_CODING,
+                        actionLabel = stringResource(R.string.v2_wizard_step1_open),
+                        onAction = { onOpenUrl(bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockAvoidChip(stringResource(R.string.v2_mock_zhipu_s2_tab).removeSuffix(" ✓"))
+                            MockTargetButton(stringResource(R.string.v2_mock_zhipu_plan_s2_tab), showPointer = false)
+                        }
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_zhipu_plan_s2_btn))
+                            MockArrow()
+                            MockNeutralChip(stringResource(R.string.v2_mock_copy_chip))
+                        }
+                    }
+                }
+
+                "minimax_token_plan" -> {
+                    VisualMockupStepCard(
+                        number = "1",
+                        title = stringResource(R.string.v2_mock_minimax_plan_s1_title),
+                        siteHost = "platform.minimaxi.com",
+                        animKind = WalkthroughAnimKind.SWITCH_LOGIN_TAB,
+                        actionLabel = stringResource(R.string.v2_wizard_step1_open),
+                        onAction = { onOpenUrl(bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockNeutralChip("M Plan")
+                            MockArrow()
+                            MockTargetButton(stringResource(R.string.v2_mock_minimax_plan_s1_btn))
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_minimax_plan_s1_tip))
+                    }
+                    VisualMockupStepCard(
+                        number = "2",
+                        title = stringResource(R.string.v2_mock_minimax_plan_s2_title),
+                        siteHost = "api.minimaxi.com/v1",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_minimax_plan_s2_btn))
+                            MockArrow()
+                            MockTargetButton(stringResource(R.string.v2_mock_copy_chip))
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_once_tip))
+                    }
+                }
+
+                "tencent_token_plan" -> {
+                    VisualMockupStepCard(
+                        number = "1",
+                        title = stringResource(R.string.v2_mock_tencent_plan_s1_title),
+                        siteHost = "console.cloud.tencent.com/lkeap",
+                        animKind = WalkthroughAnimKind.PLAN_SUBSCRIBE_KEY,
+                        actionLabel = stringResource(R.string.v2_wizard_open_plan_btn),
+                        onAction = { onOpenUrl(bundle.planUrl ?: bundle.apiKeyUrl) },
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_tencent_plan_s1_btn))
+                            MockNeutralChip("Lite / Pro")
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_tencent_plan_s1_tip))
+                    }
+                    VisualMockupStepCard(
+                        number = "2",
+                        title = stringResource(R.string.v2_mock_tencent_plan_s2_title),
+                        siteHost = "api.lkeap.cloud.tencent.com/coding/v3",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
+                    ) {
+                        MockFlowChain {
+                            MockTargetButton(stringResource(R.string.v2_mock_tencent_plan_s2_btn))
+                            MockArrow()
+                            MockTargetButton("sk-sp- " + stringResource(R.string.v2_mock_copy_chip))
+                        }
+                        MockTipLine(stringResource(R.string.v2_mock_tencent_plan_s2_tip))
                     }
                 }
 
@@ -699,15 +1034,13 @@ private fun ProviderVisualStepGuide(
                         number = "1",
                         title = stringResource(R.string.v2_mock_gemini_s1_title),
                         siteHost = "aistudio.google.com/apikey",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
                         actionLabel = stringResource(R.string.v2_wizard_step1_open),
                         onAction = { onOpenUrl(bundle.apiKeyUrl) },
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockNeutralChip("🔑 Get API key")
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton("Create API key")
                         }
                     }
@@ -715,13 +1048,11 @@ private fun ProviderVisualStepGuide(
                         number = "2",
                         title = stringResource(R.string.v2_mock_gemini_s2_title),
                         siteHost = "API Keys",
+                        animKind = WalkthroughAnimKind.COPY_KEY_ONCE,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        MockFlowChain {
                             MockNeutralChip("AIzaSy••••")
-                            Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            MockArrow()
                             MockTargetButton("Copy")
                         }
                         MockTipLine(stringResource(R.string.v2_mock_gemini_s2_tip))
@@ -759,6 +1090,7 @@ private fun VisualMockupStepCard(
     number: String,
     title: String,
     siteHost: String,
+    animKind: WalkthroughAnimKind,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     mockupContent: @Composable () -> Unit,
@@ -781,14 +1113,19 @@ private fun VisualMockupStepCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (actionLabel != null && onAction != null) {
+                    Spacer(Modifier.width(8.dp))
+                    val actionInteraction = remember { MutableInteractionSource() }
                     FilledTonalButton(
                         onClick = onAction,
+                        interactionSource = actionInteraction,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ),
-                        modifier = Modifier.heightIn(min = 30.dp),
+                        modifier = Modifier
+                            .heightIn(min = 30.dp)
+                            .tactilePress(actionInteraction, TactilePreset.PetalPill),
                     ) {
                         Text(actionLabel, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(4.dp))
@@ -797,7 +1134,7 @@ private fun VisualMockupStepCard(
                 }
             }
 
-            // 迷你网页界面示意图画框
+            // 迷你网页界面动态矢量演示画框
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -825,17 +1162,44 @@ private fun VisualMockupStepCard(
                         color = MaterialTheme.colorScheme.outline,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.v2_wizard_anim_caption),
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        color = extra.brand.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Column(
                     Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    AnimatedConsoleWalkthrough(kind = animKind)
                     mockupContent()
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MockFlowChain(content: @Composable () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun MockArrow() {
+    Text("→", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
 }
 
 @Composable
@@ -857,6 +1221,7 @@ private fun MockTargetButton(text: String, showPointer: Boolean = true) {
                 lineHeight = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -875,6 +1240,7 @@ private fun MockNeutralChip(text: String) {
             lineHeight = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
         )
     }
@@ -894,6 +1260,7 @@ private fun MockAvoidChip(text: String) {
             color = MaterialTheme.colorScheme.outline,
             textDecoration = TextDecoration.LineThrough,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }
@@ -979,8 +1346,11 @@ fun SparkleCelebrationDialog(
                     color = if (tagExisting) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { tagExisting = !tagExisting },
+                        .tactileClickable(
+                            preset = TactilePreset.SoftCard,
+                            role = Role.Checkbox,
+                            clipShape = RoundedCornerShape(14.dp),
+                        ) { tagExisting = !tagExisting },
                 ) {
                     Row(
                         Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

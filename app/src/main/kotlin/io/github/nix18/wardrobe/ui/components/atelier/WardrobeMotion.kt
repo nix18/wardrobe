@@ -17,21 +17,19 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,17 +44,25 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.InfiniteAnimationPolicy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,9 +74,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.tanh
 import kotlinx.coroutines.CoroutineScope
@@ -157,6 +166,13 @@ class BreezePhysicsState {
     internal var gustEnvelope by mutableFloatStateOf(0f)
     internal var smoothedTiltNorm by mutableFloatStateOf(0f)
 
+    // 空白区域点击触发的径向微风/水波冲击状态（仅在波纹存活的 ~1.5s 内激活，闲置零绘制开销）
+    internal var waveActive by mutableStateOf(false)
+    internal var waveOriginX by mutableFloatStateOf(Float.NaN)
+    internal var waveOriginY by mutableFloatStateOf(Float.NaN)
+    internal var waveElapsedSec by mutableFloatStateOf(0f)
+    internal var waveStrength by mutableFloatStateOf(1f)
+
     @Volatile internal var rawGravityX: Float = 0f
     @Volatile internal var hasSensorInput: Boolean = false
     private var baselineGx: Float = 0f
@@ -167,6 +183,61 @@ class BreezePhysicsState {
     /** 页面切换、视图模式切换或拨动卡片时唤起一缕穿堂清风 */
     fun nudgeWind(strength: Float = 1f) {
         boostGustUntilSec = clockSec + 3.2f * strength.coerceIn(0.4f, 1.6f)
+    }
+
+    /**
+     * 在衣柜空白处轻触时，以点击坐标 [rootOrigin]（根窗口坐标系）为圆心荡开一阵水波/清风涟漪，
+     * 沿径向由近及远依次拂动可见卡片。
+     */
+    fun triggerTapGustWave(rootOrigin: Offset, strength: Float = 1f) {
+        waveOriginX = rootOrigin.x
+        waveOriginY = rootOrigin.y
+        waveElapsedSec = 0.001f
+        waveStrength = strength.coerceIn(0.4f, 1.5f)
+        waveActive = true
+        nudgeWind(1.1f)
+    }
+
+    /**
+     * 仅在 graphicsLayer 闭包内调用（零堆分配）：根据卡片中心与点击圆心的距离计算水波/阵风响应。
+     * 输出写入预分配的 4 元素 [out]：`[rotationZDeg, shiftXPx, shiftYPx, scaleBoost]`。
+     */
+    fun sampleTapWave(
+        cardCenterX: Float,
+        cardCenterY: Float,
+        density: Float,
+        out: FloatArray,
+    ) {
+        if (!waveActive || waveOriginX.isNaN() || cardCenterX.isNaN()) {
+            out[0] = 0f; out[1] = 0f; out[2] = 0f; out[3] = 0f
+            return
+        }
+        val safeDensity = density.coerceAtLeast(0.5f)
+        val dx = cardCenterX - waveOriginX
+        val dy = cardCenterY - waveOriginY
+        val distPx = hypot(dx, dy)
+        val distDp = distPx / safeDensity
+        val arrivalSec = distDp / TAP_WAVE_SPEED_DP_PER_SEC
+        val localT = waveElapsedSec - arrivalSec
+        if (localT <= 0f || localT > TAP_WAVE_CARD_DURATION_SEC) {
+            out[0] = 0f; out[1] = 0f; out[2] = 0f; out[3] = 0f
+            return
+        }
+        val distDecay = exp(-distDp / 520f)
+        val osc = exp(-localT * 4.3f) * sin(localT * 15.2f)
+        val env = osc * distDecay * waveStrength
+        val invDist = 1f / distPx.coerceAtLeast(18f * safeDensity)
+        val nx = dx * invDist
+        val ny = dy * invDist
+        val dirSign = when {
+            abs(dx) > 10f * safeDensity -> if (dx > 0f) 1f else -1f
+            dy >= 0f -> 1f
+            else -> -1f
+        }
+        out[0] = dirSign * env * 7.2f
+        out[1] = nx * env * 8.5f * safeDensity
+        out[2] = ny * env * 6.0f * safeDensity
+        out[3] = abs(env) * 0.032f
     }
 
     /** 仅在 graphicsLayer 闭包内调用：计算当前卡片的微风 + 手机倾角合成摆角（度） */
@@ -214,11 +285,26 @@ class BreezePhysicsState {
         primaryCos = cos(w1)
         secondarySin = sin(w2)
         secondaryCos = cos(w2)
+
+        if (waveActive) {
+            waveElapsedSec += dt
+            if (waveElapsedSec > TAP_WAVE_LIFETIME_SEC) {
+                waveActive = false
+                waveElapsedSec = 0f
+            }
+        }
     }
 
     private fun smoothStep(x: Float): Float {
         val t = x.coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)
+    }
+
+    companion object {
+        internal const val TAP_WAVE_SPEED_DP_PER_SEC = 760f
+        internal const val TAP_WAVE_RING_DURATION_SEC = 0.88f
+        private const val TAP_WAVE_CARD_DURATION_SEC = 1.05f
+        private const val TAP_WAVE_LIFETIME_SEC = 1.65f
     }
 }
 
@@ -328,6 +414,9 @@ fun Modifier.breezeCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     var lastPressOffsetX by remember { mutableFloatStateOf(0f) }
     var cardWidthPx by remember { mutableFloatStateOf(1f) }
+    var cardCenterX by remember { mutableFloatStateOf(Float.NaN) }
+    var cardCenterY by remember { mutableFloatStateOf(Float.NaN) }
+    val waveSample = remember { FloatArray(4) }
 
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
@@ -372,6 +461,11 @@ fun Modifier.breezeCard(
 
     return this
         .onSizeChanged { cardWidthPx = it.width.toFloat() }
+        .onGloballyPositioned { coords ->
+            val pos = coords.positionInRoot()
+            cardCenterX = pos.x + coords.size.width * 0.5f
+            cardCenterY = pos.y + coords.size.height * 0.5f
+        }
         .graphicsLayer {
             clip = false
             transformOrigin = pivot
@@ -383,11 +477,116 @@ fun Modifier.breezeCard(
                 breezeAmplitudeDeg = preset.breezeDeg,
                 tiltMaxDeg = preset.tiltDeg,
             )
-            rotationZ = restingTiltDeg + ambient + touchSwing.value + rippleAnim
+            breeze.sampleTapWave(cardCenterX, cardCenterY, density, waveSample)
+            val waveScale = 1f + waveSample[3]
+            rotationZ = restingTiltDeg + ambient + touchSwing.value + rippleAnim + waveSample[0]
             rotationY = extraRotationY + (if (isPressed) lastPressOffsetX * 2.0f else 0f)
-            scaleX = scaleAnim
-            scaleY = scaleAnim
+            translationX = waveSample[1]
+            translationY = waveSample[2]
+            scaleX = scaleAnim * waveScale
+            scaleY = scaleAnim * waveScale
             cameraDistance = 12f * density
+        }
+}
+
+/**
+ * 衣柜空白区域点击水波/清风涟漪容器：
+ * - 在 [PointerEventPass.Final] 监听未被子卡片、按钮或滚动消费的纯空白轻点，零拦截列表点击与滑动；
+ * - 触发瞬间在点击处绽开双圈山茶花水彩涟漪与拂风弧线，并经 [BreezePhysicsState.triggerTapGustWave]
+ *   由近及远依次拂动视野中的衣物卡片。
+ */
+fun Modifier.wardrobeTapGustCanvas(): Modifier = composed {
+    val motionAllowed = rememberMotionAllowed()
+    if (!motionAllowed) return@composed this
+
+    val breeze = LocalBreezePhysics.current
+    val haptic = LocalHapticFeedback.current
+    val extra = MaterialTheme.extraColors
+    var rootOffset by remember { mutableStateOf(Offset.Zero) }
+
+    this
+        .onGloballyPositioned { coords -> rootOffset = coords.positionInRoot() }
+        .pointerInput(breeze) {
+            val slopPx = 18.dp.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+                val downPos = down.position
+                val downTime = down.uptimeMillis
+                var anyConsumed = down.isConsumed
+                var movedTooFar = false
+                var upPos: Offset? = null
+                var upTime = downTime
+
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                    if (event.changes.size > 1) anyConsumed = true
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed) anyConsumed = true
+                    if ((change.position - downPos).getDistance() > slopPx) movedTooFar = true
+                    if (!change.pressed) {
+                        upPos = change.position
+                        upTime = change.uptimeMillis
+                        break
+                    }
+                }
+                val release = upPos
+                if (release != null && !anyConsumed && !movedTooFar && (upTime - downTime) <= 340L) {
+                    breeze.triggerTapGustWave(rootOffset + release)
+                    runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                }
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+            if (!breeze.waveActive || breeze.waveOriginX.isNaN()) return@drawWithContent
+            val t = breeze.waveElapsedSec
+            val dur = BreezePhysicsState.TAP_WAVE_RING_DURATION_SEC
+            if (t <= 0f || t >= dur) return@drawWithContent
+
+            val localCenter = Offset(
+                x = breeze.waveOriginX - rootOffset.x,
+                y = breeze.waveOriginY - rootOffset.y,
+            )
+            val progress = (t / dur).coerceIn(0f, 1f)
+            val fade = (1f - progress) * (1f - progress)
+            val maxRadius = (BreezePhysicsState.TAP_WAVE_SPEED_DP_PER_SEC * dur * 0.42f).dp.toPx()
+            val outerR = maxRadius * (0.10f + 0.90f * (1f - (1f - progress) * (1f - progress)))
+            val innerR = (outerR - 22.dp.toPx()).coerceAtLeast(4.dp.toPx())
+            val arcRadius = outerR + 7.dp.toPx()
+            val arcTopLeft = Offset(localCenter.x - arcRadius, localCenter.y - arcRadius)
+            val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
+            val arcStroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+
+            clipRect {
+                drawCircle(
+                    color = extra.brand.copy(alpha = 0.28f * fade),
+                    radius = outerR,
+                    center = localCenter,
+                    style = Stroke(width = (2.2f - 1.2f * progress).dp.toPx()),
+                )
+                if (outerR > 18.dp.toPx()) {
+                    drawCircle(
+                        color = extra.starAmber.copy(alpha = 0.26f * fade),
+                        radius = innerR,
+                        center = localCenter,
+                        style = Stroke(width = (1.5f - 0.7f * progress).dp.toPx()),
+                    )
+                }
+                // 三段随波外扩的柔和拂风弧线
+                for (k in 0 until 3) {
+                    val startAngle = k * 120f + progress * 34f - 28f
+                    drawArc(
+                        color = extra.brand.copy(alpha = 0.22f * fade),
+                        startAngle = startAngle,
+                        sweepAngle = 36f,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = arcStroke,
+                    )
+                }
+            }
         }
 }
 
@@ -512,12 +711,11 @@ fun Modifier.tactileSelectable(
         )
 }
 
-val BreezePageEnterEasing = CubicBezierEasing(0.18f, 0.88f, 0.22f, 1.0f)
-val BreezePageBlowOutEasing = CubicBezierEasing(0.32f, 0.0f, 0.15f, 1.0f)
+val BreezePageEnterEasing = CubicBezierEasing(0.22f, 0.90f, 0.24f, 1.0f)
 
 /**
- * 页内子视图「微风拂页」过渡容器（适用于 画廊↔画册、标签搜索↔以图查重、灵感搭配↔随心翻牌 等切换）：
- * 旧视图微仰飘离淡出，新视图轻盈舒展落定，并自动唤醒全局卡片一缕轻风。
+ * 页内子视图「干脆推入推出」过渡容器（适用于 画廊↔画册、标签搜索↔以图查重、灵感搭配↔随心翻牌 等切换）：
+ * 无淡入淡出，整页按方向顺滑推入推出，并在落定瞬间轻拂全局卡片微风。
  */
 @Composable
 fun <T> BreezeContentSwitch(
@@ -531,21 +729,16 @@ fun <T> BreezeContentSwitch(
     val breeze = LocalBreezePhysics.current
     AnimatedContent(
         targetState = targetState,
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         transitionSpec = {
             if (!motionAllowed) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
                 val dir = directionOf(initialState, targetState)
-                val enter = slideInHorizontally(tween(245, easing = BreezePageEnterEasing)) { (it * 0.12f * dir).toInt() } +
-                    scaleIn(tween(245, easing = BreezePageEnterEasing), initialScale = 0.972f) +
-                    fadeIn(tween(210, delayMillis = 20))
-                val exit = slideOutHorizontally(tween(195, easing = BreezePageBlowOutEasing)) { (-it * 0.11f * dir).toInt() } +
-                    slideOutVertically(tween(195, easing = BreezePageBlowOutEasing)) { -18 } +
-                    scaleOut(tween(195, easing = BreezePageBlowOutEasing), targetScale = 0.968f) +
-                    fadeOut(tween(165))
+                val enter = slideInHorizontally(tween(260, easing = BreezePageEnterEasing)) { fullWidth -> fullWidth * dir }
+                val exit = slideOutHorizontally(tween(260, easing = BreezePageEnterEasing)) { fullWidth -> -fullWidth * dir }
                 (enter togetherWith exit).using(
-                    if (animateSize) SizeTransform(clip = false) { _, _ -> spring(0.8f, 400f) } else null,
+                    if (animateSize) SizeTransform(clip = true) { _, _ -> spring(0.85f, 420f) } else null,
                 )
             }
         },

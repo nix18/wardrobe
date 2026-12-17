@@ -3,6 +3,13 @@ package io.github.nix18.wardrobe.core.ai
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 
+enum class BundleCategory {
+    /** 按量付费 / 免费入门套装（含全能试穿与 0 元识图） */
+    STANDARD,
+    /** Agent / Token Plan 订阅套餐（Coding Plan / M Plan 等专属 API 通道） */
+    TOKEN_PLAN,
+}
+
 enum class BundleCapability {
     /** 识图打标 + 查重 + 搜索 + AI 试穿 + 生成模特 全套配齐 */
     ALL_IN_ONE,
@@ -34,10 +41,12 @@ data class BundleRoleSpec(
 
 data class WizardBundle(
     val id: String,
+    val category: BundleCategory = BundleCategory.STANDARD,
     val capability: BundleCapability,
     val network: NetworkRequirement,
     val apiKeyUrl: String,
     val activationUrl: String? = null,
+    val planUrl: String? = null,
     val docUrl: String? = null,
     val keyPattern: Regex,
     val roles: List<BundleRoleSpec>,
@@ -79,7 +88,7 @@ object WizardBundles {
             network = NetworkRequirement.CN_DIRECT,
             apiKeyUrl = "https://bailian.console.aliyun.com/?tab=model#/api-key",
             docUrl = "https://help.aliyun.com/zh/model-studio/get-api-key",
-            keyPattern = Regex("^sk-[a-zA-Z0-9_-]{24,}$"),
+            keyPattern = Regex("^sk-(?!sp-|tp-)[a-zA-Z0-9_-]{24,}$"),
             roles = listOf(
                 BundleRoleSpec(
                     roleKey = "qwen_chat",
@@ -164,7 +173,7 @@ object WizardBundles {
             network = NetworkRequirement.CN_DIRECT,
             apiKeyUrl = "https://cloud.siliconflow.cn/me/account/ak",
             docUrl = "https://docs.siliconflow.cn/docs/userguide/quickstart",
-            keyPattern = Regex("^sk-[a-zA-Z0-9_-]{24,}$"),
+            keyPattern = Regex("^sk-(?!sp-|tp-)[a-zA-Z0-9_-]{24,}$"),
             roles = listOf(
                 BundleRoleSpec(
                     roleKey = "siliconflow_vision",
@@ -177,22 +186,135 @@ object WizardBundles {
                 ),
             ),
         ),
+        // ---- Agent / Token Plan 订阅套餐（Coding Plan / M Plan / Token Plan） ----
+        // 6. 火山方舟 Coding Plan
+        WizardBundle(
+            id = "doubao_coding_plan",
+            category = BundleCategory.TOKEN_PLAN,
+            capability = BundleCapability.RECOGNITION_ONLY,
+            network = NetworkRequirement.CN_DIRECT,
+            apiKeyUrl = "https://console.volcengine.com/ark/region:cn-beijing/apiKey",
+            planUrl = "https://www.volcengine.com/activity/codingplan",
+            docUrl = "https://www.volcengine.com/docs/82379/1925114",
+            keyPattern = Regex("^(ark-[A-Za-z0-9_-]{16,}|[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$"),
+            roles = listOf(
+                BundleRoleSpec(
+                    roleKey = "doubao_coding_vision",
+                    presetId = "doubao-coding-plan",
+                    friendlyNameZh = "豆包 Coding Plan · 识图穿搭",
+                    friendlyNameEn = "Doubao Coding Plan · Vision",
+                    setAsDefaultChat = true,
+                    routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
+                ),
+            ),
+        ),
+        // 7. 阿里云百炼 Coding Plan
+        WizardBundle(
+            id = "qwen_coding_plan",
+            category = BundleCategory.TOKEN_PLAN,
+            capability = BundleCapability.RECOGNITION_ONLY,
+            network = NetworkRequirement.CN_DIRECT,
+            apiKeyUrl = "https://bailian.console.aliyun.com/?tab=model#/api-key",
+            planUrl = "https://help.aliyun.com/zh/model-studio/coding-plan",
+            docUrl = "https://help.aliyun.com/zh/model-studio/coding-plan",
+            keyPattern = Regex("^sk-sp-[a-zA-Z0-9_-]{16,}$"),
+            roles = listOf(
+                BundleRoleSpec(
+                    roleKey = "qwen_coding_vision",
+                    presetId = "qwen-coding-plan",
+                    friendlyNameZh = "百炼 Coding Plan · 识图穿搭",
+                    friendlyNameEn = "Bailian Coding Plan · Vision",
+                    extraBody = "{\"enable_thinking\": false}",
+                    setAsDefaultChat = true,
+                    routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
+                ),
+            ),
+        ),
+        // 8. 智谱 GLM Coding Plan
+        WizardBundle(
+            id = "zhipu_coding_plan",
+            category = BundleCategory.TOKEN_PLAN,
+            capability = BundleCapability.RECOGNITION_ONLY,
+            network = NetworkRequirement.CN_DIRECT,
+            apiKeyUrl = "https://open.bigmodel.cn/apikey/platform",
+            planUrl = "https://www.bigmodel.cn/glm-coding",
+            docUrl = "https://www.bigmodel.cn/glm-coding",
+            keyPattern = Regex("^[0-9a-zA-Z_-]{16,48}\\.[0-9a-zA-Z_-]{10,48}$"),
+            roles = listOf(
+                BundleRoleSpec(
+                    roleKey = "zhipu_coding_vision",
+                    presetId = "zhipu-coding-plan",
+                    friendlyNameZh = "智谱 Coding Plan · 识图穿搭",
+                    friendlyNameEn = "Zhipu Coding Plan · Vision",
+                    setAsDefaultChat = true,
+                    routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
+                ),
+            ),
+        ),
+        // 9. MiniMax Token Plan / M Plan
+        WizardBundle(
+            id = "minimax_token_plan",
+            category = BundleCategory.TOKEN_PLAN,
+            capability = BundleCapability.RECOGNITION_ONLY,
+            network = NetworkRequirement.CN_DIRECT,
+            apiKeyUrl = "https://platform.minimaxi.com/user-center/basic-information/interface-key",
+            planUrl = "https://platform.minimaxi.com/user-center/basic-information/interface-key",
+            docUrl = "https://platform.minimaxi.com/docs/guides/quickstart",
+            keyPattern = Regex("^(sk-(?!sp-|tp-)[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_=-]{10,}\\.[A-Za-z0-9_=-]{10,}\\.[A-Za-z0-9_=-]{16,})$"),
+            roles = listOf(
+                BundleRoleSpec(
+                    roleKey = "minimax_token_vision",
+                    presetId = "minimax-token-plan",
+                    friendlyNameZh = "MiniMax M Plan · 识图穿搭",
+                    friendlyNameEn = "MiniMax M Plan · Vision",
+                    setAsDefaultChat = true,
+                    routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
+                ),
+            ),
+        ),
+        // 10. 腾讯云 TokenHub / Coding Plan
+        WizardBundle(
+            id = "tencent_token_plan",
+            category = BundleCategory.TOKEN_PLAN,
+            capability = BundleCapability.RECOGNITION_ONLY,
+            network = NetworkRequirement.CN_DIRECT,
+            apiKeyUrl = "https://console.cloud.tencent.com/lkeap",
+            planUrl = "https://console.cloud.tencent.com/lkeap",
+            docUrl = "https://cloud.tencent.com/document/product/1772",
+            keyPattern = Regex("^sk-(sp|tp)-[a-zA-Z0-9_-]{16,}$"),
+            roles = listOf(
+                BundleRoleSpec(
+                    roleKey = "tencent_token_vision",
+                    presetId = "tencent-token-plan",
+                    friendlyNameZh = "腾讯云 Token Plan · 识图穿搭",
+                    friendlyNameEn = "Tencent Token Plan · Vision",
+                    setAsDefaultChat = true,
+                    routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
+                ),
+            ),
+        ),
     )
+
+    val standard: List<WizardBundle> get() = all.filter { it.category == BundleCategory.STANDARD }
+    val tokenPlans: List<WizardBundle> get() = all.filter { it.category == BundleCategory.TOKEN_PLAN }
 
     fun byId(id: String): WizardBundle? = all.firstOrNull { it.id == id }
 }
 
 /**
  * 智能剪贴板清洗与贴错平台识别：
- * 自动剔除复制时混入的空格、引号、`Bearer ` 前缀或说明文字，并在贴错平台钥匙时温柔提示对应套装。
+ * 自动剔除复制时混入的空格、引号、`Bearer ` 前缀或说明文字，并在贴错平台钥匙（含按量 Key 与 Token Plan 专属 Key 混贴）时温柔提示对应套装。
  */
 object SmartKeyExtractor {
     private val CANDIDATE_TOKENS = listOf(
-        Regex("AIza[A-Za-z0-9_-]{31,45}"),
-        Regex("ark-[A-Za-z0-9_-]{16,}"),
-        Regex("[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"),
-        Regex("[0-9a-zA-Z_-]{16,48}\\.[0-9a-zA-Z_-]{10,48}"),
-        Regex("sk-[A-Za-z0-9_-]{24,}"),
+        // 明确前缀优先且带完整边界断言，避免 URL 主机名、单词中间或长 JWT 载荷中的子串误命中
+        Regex("(?<![A-Za-z0-9_.-])AIza[A-Za-z0-9_-]{31,45}(?![A-Za-z0-9_-])"),
+        Regex("(?<![A-Za-z0-9_.-])ark-[A-Za-z0-9_-]{16,}(?![A-Za-z0-9_-])"),
+        Regex("(?<![A-Za-z0-9_.-])sk-(sp|tp)-[A-Za-z0-9_-]{16,}(?![A-Za-z0-9_-])"),
+        Regex("(?<![A-Za-z0-9_.-])sk-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])"),
+        Regex("(?<![A-Za-z0-9_.-])eyJ[A-Za-z0-9_=-]{10,}\\.[A-Za-z0-9_=-]{10,}\\.[A-Za-z0-9_=-]{16,}(?![A-Za-z0-9_=-])"),
+        Regex("(?<![A-Za-z0-9_.-])[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}(?![A-Za-z0-9_.-])"),
+        Regex("(?<![A-Za-z0-9_.-])[0-9a-zA-Z_-]{16,48}\\.[0-9a-zA-Z_-]{10,48}(?![A-Za-z0-9_.-])"),
     )
 
     data class ParseOutcome(
@@ -220,12 +342,24 @@ object SmartKeyExtractor {
         val detectedOther = when {
             exactInText.startsWith("AIza") && WizardBundles.byId("gemini_all")?.keyPattern?.matches(exactInText) == true ->
                 WizardBundles.byId("gemini_all")
+            exactInText.startsWith("sk-sp-") &&
+                target.id !in setOf("qwen_coding_plan", "tencent_token_plan") &&
+                WizardBundles.byId("qwen_coding_plan")?.keyPattern?.matches(exactInText) == true ->
+                WizardBundles.byId("qwen_coding_plan")
+            exactInText.startsWith("sk-tp-") &&
+                target.id != "tencent_token_plan" &&
+                WizardBundles.byId("tencent_token_plan")?.keyPattern?.matches(exactInText) == true ->
+                WizardBundles.byId("tencent_token_plan")
+            exactInText.startsWith("eyJ") && WizardBundles.byId("minimax_token_plan")?.keyPattern?.matches(exactInText) == true ->
+                WizardBundles.byId("minimax_token_plan")
             exactInText.contains('.') && WizardBundles.byId("zhipu_free")?.keyPattern?.matches(exactInText) == true ->
                 WizardBundles.byId("zhipu_free")
             (exactInText.startsWith("ark-") || exactInText.count { it == '-' } == 4) &&
                 WizardBundles.byId("doubao_all")?.keyPattern?.matches(exactInText) == true ->
                 WizardBundles.byId("doubao_all")
-            exactInText.startsWith("sk-") && target.id !in setOf("qwen_all", "siliconflow_starter") ->
+            exactInText.startsWith("sk-") && !exactInText.startsWith("sk-sp-") && !exactInText.startsWith("sk-tp-") &&
+                target.id !in setOf("qwen_all", "siliconflow_starter", "minimax_token_plan") &&
+                WizardBundles.byId("qwen_all")?.keyPattern?.matches(exactInText) == true ->
                 WizardBundles.byId("qwen_all")
             else -> null
         }

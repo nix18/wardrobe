@@ -111,6 +111,47 @@ object ProviderPresets {
             authStyle = AuthStyle.NONE,
             note = "把地址改为运行 Ollama 的电脑 IP；需在电脑上设置 OLLAMA_HOST=0.0.0.0。",
         ),
+        // ---- Agent / Token Plan 订阅套餐通道（识图打标、查重与灵感搭配，不含试穿生图）
+        ProviderPreset(
+            id = "doubao-coding-plan",
+            name = "豆包 Coding Plan（火山方舟套餐）",
+            format = ApiFormat.CHAT_COMPLETIONS,
+            baseUrl = "https://ark.cn-beijing.volces.com/api/coding/v3",
+            exampleModels = listOf("doubao-seed-2.0-code", "ark-code-latest", "doubao-seed-2.0-pro"),
+            note = "火山方舟 Coding Plan 专属订阅通道，支持个人交互式识图与穿搭推荐（不含试穿生图）；需使用 Coding Plan 专用 API Key。",
+        ),
+        ProviderPreset(
+            id = "qwen-coding-plan",
+            name = "百炼 Coding Plan（阿里云套餐）",
+            format = ApiFormat.CHAT_COMPLETIONS,
+            baseUrl = "https://coding.dashscope.aliyuncs.com/v1",
+            exampleModels = listOf("qwen3.7-plus", "qwen3.6-plus", "qwen3.5-plus", "kimi-k2.5"),
+            note = "需使用百炼 Coding Plan 专属 Key（sk-sp- 开头），与普通按量 Key（sk-）严格隔离；仅支持多模态对话与识图，不含试穿生图。",
+        ),
+        ProviderPreset(
+            id = "zhipu-coding-plan",
+            name = "智谱 GLM Coding Plan（包月套餐）",
+            format = ApiFormat.CHAT_COMPLETIONS,
+            baseUrl = "https://open.bigmodel.cn/api/coding/paas/v4",
+            exampleModels = listOf("glm-5.3-flash", "glm-4.6v", "glm-4.5v"),
+            note = "需在智谱控制台切换到「Coding Plan」标签页获取专属 Key；额度耗尽等待 5 小时自动刷新，不扣现金余额，不含试穿生图。",
+        ),
+        ProviderPreset(
+            id = "minimax-token-plan",
+            name = "MiniMax Token Plan / M Plan",
+            format = ApiFormat.CHAT_COMPLETIONS,
+            baseUrl = "https://api.minimaxi.com/v1",
+            exampleModels = listOf("MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"),
+            note = "国际版账号可将 Base URL 改为 https://api.minimax.io/v1 ；M4 原生支持多模态理解，不含试穿生图。",
+        ),
+        ProviderPreset(
+            id = "tencent-token-plan",
+            name = "腾讯云 TokenHub / Coding Plan",
+            format = ApiFormat.CHAT_COMPLETIONS,
+            baseUrl = "https://api.lkeap.cloud.tencent.com/coding/v3",
+            exampleModels = listOf("tc-code-latest", "hy4", "hy4-flash", "kimi-k3"),
+            note = "需使用腾讯云 Token Plan 专属 Key（sk-sp- 或 sk-tp- 开头），与按量付费 Key 不互通；不含试穿生图。",
+        ),
         // ---- 图像生成（AI 试穿、生成模特）
         ProviderPreset(
             id = "seedream",

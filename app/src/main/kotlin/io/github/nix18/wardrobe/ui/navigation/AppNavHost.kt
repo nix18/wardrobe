@@ -2,44 +2,40 @@ package io.github.nix18.wardrobe.ui.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import io.github.nix18.wardrobe.ui.TopLevelDestination
-import io.github.nix18.wardrobe.ui.components.atelier.BreezePageBlowOutEasing
 import io.github.nix18.wardrobe.ui.components.atelier.BreezePageEnterEasing
 import io.github.nix18.wardrobe.ui.components.atelier.LocalBreezePhysics
 import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
@@ -65,7 +61,7 @@ import io.github.nix18.wardrobe.ui.tryon.OutfitDetailScreen
 import io.github.nix18.wardrobe.ui.tryon.TryOnScreen
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeScreen
 
-/** 应用的全部导航目的地。页面转场采用「微风掀页」轻盈飘离动效，同时完整保留预测性返回手势与底栏稳固。 */
+/** 应用的全部导航目的地。页面与底栏 Tab 切换采用干脆的水平推入推出动效（无淡入淡出），完整保留预测性返回与底栏稳固。 */
 @Composable
 fun AppNavHost(
     navController: NavHostController,
@@ -86,71 +82,60 @@ fun AppNavHost(
         }
     }
 
-    var lastTabSwitchDir by remember { mutableIntStateOf(0) }
+    val tabSlideSpecs = remember { mutableStateMapOf<String, TabSlideSpec>() }
+    val currentBackStackEntryState = navController.currentBackStackEntryAsState()
+    val liveTopLevelState = remember(currentBackStackEntryState) {
+        derivedStateOf { currentBackStackEntryState.value?.destination?.toTopLevelDestination() }
+    }
     val motionAllowed = rememberMotionAllowed()
+
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.recordTabSpec(predictive: Boolean) {
+        if (isTabSwitch()) {
+            val spec = TabSlideSpec(tabSwitchDirection(), predictive)
+            if (tabSlideSpecs[initialState.id] != spec) tabSlideSpecs[initialState.id] = spec
+            if (tabSlideSpecs[targetState.id] != spec) tabSlideSpecs[targetState.id] = spec
+        } else {
+            if (initialState.destination.isTopLevel() && tabSlideSpecs[initialState.id] != TabSlideSpec.None) {
+                tabSlideSpecs[initialState.id] = TabSlideSpec.None
+            }
+            if (targetState.destination.isTopLevel() && tabSlideSpecs[targetState.id] != TabSlideSpec.None) {
+                tabSlideSpecs[targetState.id] = TabSlideSpec.None
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
         startDestination = WardrobeRoute,
         modifier = modifier,
         enterTransition = {
-            if (isTabSwitch()) {
-                lastTabSwitchDir = tabSwitchDirection()
-                EnterTransition.None
-            } else {
-                lastTabSwitchDir = 0
-                if (motionAllowed) BreezePushEnter else EnterTransition.None
-            }
+            recordTabSpec(predictive = false)
+            if (isTabSwitch()) EnterTransition.None else if (motionAllowed) BreezePushEnter else EnterTransition.None
         },
         exitTransition = {
-            if (isTabSwitch()) {
-                lastTabSwitchDir = tabSwitchDirection()
-                ExitTransition.KeepUntilTransitionsFinished
-            } else {
-                lastTabSwitchDir = 0
-                if (motionAllowed) BreezePushExit else ExitTransition.None
-            }
+            recordTabSpec(predictive = false)
+            if (isTabSwitch()) ExitTransition.KeepUntilTransitionsFinished else if (motionAllowed) BreezePushExit else ExitTransition.None
         },
         popEnterTransition = {
-            if (isTabSwitch()) {
-                lastTabSwitchDir = tabSwitchDirection()
-                EnterTransition.None
-            } else {
-                lastTabSwitchDir = 0
-                if (motionAllowed) BreezePopEnter else EnterTransition.None
-            }
+            recordTabSpec(predictive = false)
+            if (isTabSwitch()) EnterTransition.None else if (motionAllowed) BreezePopEnter else EnterTransition.None
         },
         popExitTransition = {
-            if (isTabSwitch()) {
-                lastTabSwitchDir = tabSwitchDirection()
-                ExitTransition.KeepUntilTransitionsFinished
-            } else {
-                lastTabSwitchDir = 0
-                if (motionAllowed) BreezePopExit else ExitTransition.None
-            }
+            recordTabSpec(predictive = false)
+            if (isTabSwitch()) ExitTransition.KeepUntilTransitionsFinished else if (motionAllowed) BreezePopExit else ExitTransition.None
         },
         predictivePopEnterTransition = {
-            if (isTabSwitch()) {
-                lastTabSwitchDir = tabSwitchDirection()
-                EnterTransition.None
-            } else {
-                lastTabSwitchDir = 0
-                if (motionAllowed) GestureBreezePopEnter else EnterTransition.None
-            }
+            recordTabSpec(predictive = true)
+            if (isTabSwitch()) EnterTransition.None else if (motionAllowed) GestureBreezePopEnter else EnterTransition.None
         },
         predictivePopExitTransition = {
-            if (isTabSwitch()) {
-                lastTabSwitchDir = tabSwitchDirection()
-                ExitTransition.KeepUntilTransitionsFinished
-            } else {
-                lastTabSwitchDir = 0
-                if (motionAllowed) GestureBreezePopExit else ExitTransition.None
-            }
+            recordTabSpec(predictive = true)
+            if (isTabSwitch()) ExitTransition.KeepUntilTransitionsFinished else if (motionAllowed) GestureBreezePopExit else ExitTransition.None
         },
     ) {
-        // ---- 顶级页面（底栏不动，上方画布如微风拂页轻盈切换）
-        composable<WardrobeRoute> {
-            TopLevelPage(TopLevelDestination.WARDROBE, { lastTabSwitchDir }, bottomBar) {
+        // ---- 顶级页面（底栏不动，上方画布干脆水平推入推出）
+        composable<WardrobeRoute> { entry ->
+            TopLevelPage(entry.id, TopLevelDestination.WARDROBE, tabSlideSpecs, liveTopLevelState, bottomBar) {
                 WardrobeScreen(
                     onOpenGarment = openGarment,
                     onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
@@ -164,7 +149,7 @@ fun AppNavHost(
             }
         }
         composable<SearchRoute> { entry ->
-            TopLevelPage(TopLevelDestination.SEARCH, { lastTabSwitchDir }, bottomBar) {
+            TopLevelPage(entry.id, TopLevelDestination.SEARCH, tabSlideSpecs, liveTopLevelState, bottomBar) {
                 SearchScreen(
                     initialTab = entry.toRoute<SearchRoute>().tab,
                     onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
@@ -176,8 +161,8 @@ fun AppNavHost(
                 )
             }
         }
-        composable<TryOnRoute> {
-            TopLevelPage(TopLevelDestination.TRY_ON, { lastTabSwitchDir }, bottomBar) {
+        composable<TryOnRoute> { entry ->
+            TopLevelPage(entry.id, TopLevelDestination.TRY_ON, tabSlideSpecs, liveTopLevelState, bottomBar) {
                 TryOnScreen(
                     onManageModels = { navController.navigate(BodyProfilesRoute) },
                     onEditModel = { id -> navController.navigate(BodyProfileEditRoute(id)) },
@@ -190,8 +175,8 @@ fun AppNavHost(
                 )
             }
         }
-        composable<SettingsRoute> {
-            TopLevelPage(TopLevelDestination.SETTINGS, { lastTabSwitchDir }, bottomBar) {
+        composable<SettingsRoute> { entry ->
+            TopLevelPage(entry.id, TopLevelDestination.SETTINGS, tabSlideSpecs, liveTopLevelState, bottomBar) {
                 SettingsScreen(
                     onNavigate = { route -> navController.navigate(route) },
                     onOpenDrawer = onOpenDrawer,
@@ -301,32 +286,22 @@ fun AppNavHost(
     }
 }
 
-@Composable
-private fun AnimatedVisibilityScope.BreezeSubPageShell(content: @Composable () -> Unit) {
-    val motionAllowed = rememberMotionAllowed()
-    val tiltDeg by transition.animateFloat(
-        transitionSpec = { tween(PAGE_POP_MS, easing = LinearEasing) },
-        label = "subpage-breeze-tilt",
-    ) { state ->
-        if (!motionAllowed) {
-            0f
-        } else {
-            when (state) {
-                EnterExitState.PreEnter -> 1.4f
-                EnterExitState.Visible -> 0f
-                EnterExitState.PostExit -> 2.6f
-            }
-        }
+@Immutable
+private data class TabSlideSpec(
+    val dir: Int = 0,
+    val predictive: Boolean = false,
+) {
+    companion object {
+        val None = TabSlideSpec(0, false)
     }
+}
+
+@Composable
+private fun BreezeSubPageShell(content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                if (tiltDeg != 0f) {
-                    transformOrigin = TransformOrigin(0.5f, 0.85f)
-                    rotationZ = tiltDeg
-                }
-            },
+            .background(MaterialTheme.colorScheme.background),
     ) {
         content()
     }
@@ -334,103 +309,80 @@ private fun AnimatedVisibilityScope.BreezeSubPageShell(content: @Composable () -
 
 @Composable
 private fun AnimatedVisibilityScope.TopLevelPage(
+    entryId: String,
     destination: TopLevelDestination,
-    tabDirProvider: () -> Int,
+    tabSlideSpecs: SnapshotStateMap<String, TabSlideSpec>,
+    liveTopLevelState: State<TopLevelDestination?>,
     bottomBar: @Composable (TopLevelDestination) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val motionAllowed = rememberMotionAllowed()
-    val dir = tabDirProvider()
+    val spec = tabSlideSpecs[entryId] ?: TabSlideSpec.None
+    val dir = spec.dir
     val breeze = LocalBreezePhysics.current
 
-    LaunchedEffect(destination) {
-        if (motionAllowed && dir != 0) breeze.nudgeWind(0.9f)
+    DisposableEffect(entryId) {
+        onDispose { tabSlideSpecs.remove(entryId) }
     }
 
+    LaunchedEffect(destination) {
+        if (motionAllowed && dir != 0) breeze.nudgeWind(0.85f)
+    }
+
+    val slideEasing = if (spec.predictive) LinearEasing else BreezePageEnterEasing
     val tabContentModifier = if (motionAllowed && dir != 0) {
-        val tilt by transition.animateFloat(
-            transitionSpec = { tween(TAB_BREEZE_MS, easing = BreezePageEnterEasing) },
-            label = "tab-breeze-tilt",
-        ) { state ->
-            when (state) {
-                EnterExitState.PreEnter -> dir * 1.15f
-                EnterExitState.Visible -> 0f
-                EnterExitState.PostExit -> -dir * 1.45f
-            }
-        }
-        Modifier
-            .animateEnterExit(
-                enter = slideInHorizontally(tween(TAB_BREEZE_MS, easing = BreezePageEnterEasing)) { (it * 0.14f * dir).toInt() } +
-                    slideInVertically(tween(TAB_BREEZE_MS, easing = BreezePageEnterEasing)) { (it * 0.015f).toInt() } +
-                    scaleIn(tween(TAB_BREEZE_MS, easing = BreezePageEnterEasing), initialScale = 0.974f) +
-                    fadeIn(tween(200, delayMillis = 20)),
-                exit = slideOutHorizontally(tween(195, easing = BreezePageBlowOutEasing)) { (-it * 0.13f * dir).toInt() } +
-                    slideOutVertically(tween(195, easing = BreezePageBlowOutEasing)) { -(it * 0.02f).toInt() } +
-                    scaleOut(tween(195, easing = BreezePageBlowOutEasing), targetScale = 0.968f) +
-                    fadeOut(tween(165)),
-            )
-            .graphicsLayer { rotationZ = tilt }
+        Modifier.animateEnterExit(
+            enter = slideInHorizontally(tween(TAB_SLIDE_MS, easing = slideEasing)) { fullWidth -> fullWidth * dir },
+            exit = slideOutHorizontally(tween(TAB_SLIDE_MS, easing = slideEasing)) { fullWidth -> -fullWidth * dir },
+        )
     } else {
         Modifier
     }
+
+    // 预测性返回拖动期间 liveTopLevelState 保持在当前顶层页，松手确认或点击切换时立即更新为目标页，底栏高亮全程顺滑无卡顿
+    val barDestination = liveTopLevelState.value ?: destination
 
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .weight(1f)
                 .consumeWindowInsets(WindowInsets.navigationBars)
-                .then(tabContentModifier),
+                .clipToBounds(),
         ) {
-            content()
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(tabContentModifier)
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                content()
+            }
         }
-        bottomBar(destination)
+        bottomBar(barDestination)
     }
 }
 
-private const val PAGE_PUSH_MS = 335
-private const val PAGE_POP_MS = 315
-private const val TAB_BREEZE_MS = 250
+private const val PAGE_PUSH_MS = 285
+private const val PAGE_POP_MS = 275
+private const val TAB_SLIDE_MS = 260
 
 private val BreezePushEnter: EnterTransition =
-    slideInHorizontally(tween(PAGE_PUSH_MS, easing = BreezePageEnterEasing)) { (it * 0.88f).toInt() } +
-        scaleIn(tween(PAGE_PUSH_MS, easing = BreezePageEnterEasing), initialScale = 0.965f) +
-        fadeIn(tween(220))
+    slideInHorizontally(tween(PAGE_PUSH_MS, easing = BreezePageEnterEasing)) { it }
 
 private val BreezePushExit: ExitTransition =
-    slideOutHorizontally(tween(PAGE_PUSH_MS, easing = BreezePageEnterEasing)) { -it / 5 } +
-        scaleOut(tween(PAGE_PUSH_MS, easing = BreezePageEnterEasing), targetScale = 0.955f) +
-        fadeOut(tween(PAGE_PUSH_MS), targetAlpha = 0.72f)
+    slideOutHorizontally(tween(PAGE_PUSH_MS, easing = BreezePageEnterEasing)) { -it }
 
 private val BreezePopEnter: EnterTransition =
-    slideInHorizontally(tween(PAGE_POP_MS, easing = BreezePageEnterEasing)) { -it / 5 } +
-        scaleIn(tween(PAGE_POP_MS, easing = BreezePageEnterEasing), initialScale = 0.955f) +
-        fadeIn(tween(PAGE_POP_MS), initialAlpha = 0.72f)
+    slideInHorizontally(tween(PAGE_POP_MS, easing = BreezePageEnterEasing)) { -it }
 
-/** 返回退出：「风吹走这一页」——向右上方微仰飘离 + 轻柔缩小淡出 */
 private val BreezePopExit: ExitTransition =
-    slideOutHorizontally(tween(PAGE_POP_MS, easing = BreezePageBlowOutEasing)) { (it * 0.94f).toInt() } +
-        slideOutVertically(tween(PAGE_POP_MS, easing = BreezePageBlowOutEasing)) { -(it * 0.038f).toInt() } +
-        scaleOut(
-            tween(PAGE_POP_MS, easing = BreezePageBlowOutEasing),
-            targetScale = 0.928f,
-            transformOrigin = TransformOrigin(0.2f, 0.15f),
-        ) +
-        fadeOut(tween(250))
+    slideOutHorizontally(tween(PAGE_POP_MS, easing = BreezePageEnterEasing)) { it }
 
 private val GestureBreezePopEnter: EnterTransition =
-    slideInHorizontally(tween(PAGE_POP_MS, easing = LinearEasing)) { -it / 5 } +
-        scaleIn(tween(PAGE_POP_MS, easing = LinearEasing), initialScale = 0.955f) +
-        fadeIn(tween(PAGE_POP_MS, easing = LinearEasing), initialAlpha = 0.72f)
+    slideInHorizontally(tween(PAGE_POP_MS, easing = LinearEasing)) { -it }
 
 private val GestureBreezePopExit: ExitTransition =
-    slideOutHorizontally(tween(PAGE_POP_MS, easing = LinearEasing)) { (it * 0.94f).toInt() } +
-        slideOutVertically(tween(PAGE_POP_MS, easing = LinearEasing)) { -(it * 0.026f).toInt() } +
-        scaleOut(
-            tween(PAGE_POP_MS, easing = LinearEasing),
-            targetScale = 0.925f,
-            transformOrigin = TransformOrigin(0.2f, 0.2f),
-        ) +
-        fadeOut(tween(PAGE_POP_MS, easing = LinearEasing), targetAlpha = 0.35f)
+    slideOutHorizontally(tween(PAGE_POP_MS, easing = LinearEasing)) { it }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
     initialState.destination.isTopLevel() && targetState.destination.isTopLevel()
@@ -441,9 +393,12 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitchDirection
     return if (to >= from) 1 else -1
 }
 
-private fun NavDestination.topLevelOrdinal(): Int =
-    TopLevelDestination.entries.indexOfFirst { top ->
+private fun NavDestination.toTopLevelDestination(): TopLevelDestination? =
+    TopLevelDestination.entries.firstOrNull { top ->
         generateSequence(this) { it.parent }.any(top.matches)
     }
+
+private fun NavDestination.topLevelOrdinal(): Int =
+    toTopLevelDestination()?.ordinal ?: -1
 
 private fun NavDestination.isTopLevel(): Boolean = topLevelOrdinal() >= 0
