@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -228,6 +229,9 @@ fun OutfitDeckSheet(
                 targetState = mode,
                 directionOf = { initial, target -> if (target.ordinal >= initial.ordinal) 1 else -1 },
                 animateSize = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds(),
             ) { targetMode ->
                 when (targetMode) {
                     OutfitDeckMode.AI_STYLIST -> AiStylistDeckBody(
@@ -328,77 +332,81 @@ private fun AiStylistDeckBody(
     val extra = MaterialTheme.extraColors
     val haptic = LocalHapticFeedback.current
 
-    if (!aiConfigured) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = extra.card,
-            border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier
-                .fillMaxWidth()
-                .atelierFrame(
-                    color = extra.starAmber.copy(alpha = 0.36f),
-                    inset = 4.5.dp,
-                    cornerRadius = 15.dp,
-                ),
-        ) {
-            Column(
-                Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (!aiConfigured) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = extra.card,
+                border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .atelierFrame(
+                        color = extra.starAmber.copy(alpha = 0.36f),
+                        inset = 4.5.dp,
+                        cornerRadius = 15.dp,
+                    ),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(R.drawable.ill_ootd_moodboard),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                Column(
+                    Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.ill_ootd_moodboard),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(64.dp, 52.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.v2_stylist_no_ai_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.v2_stylist_no_ai_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    val setupBtnInteraction = remember { MutableInteractionSource() }
+                    val flipLinkInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = onOpenAiSettings,
+                        interactionSource = setupBtnInteraction,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extra.brand,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                         modifier = Modifier
-                            .size(64.dp, 52.dp)
-                            .clip(RoundedCornerShape(12.dp)),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.v2_stylist_no_ai_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.v2_stylist_no_ai_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .tactilePress(setupBtnInteraction, TactilePreset.PrimaryButton),
+                    ) {
+                        AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.v2_tryon_magic_card_btn), fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(
+                        onClick = onSwitchToFlip,
+                        interactionSource = flipLinkInteraction,
+                        modifier = Modifier.tactilePress(flipLinkInteraction, TactilePreset.PetalPill),
+                    ) {
+                        Text(stringResource(R.string.v2_stylist_no_ai_flip_btn), fontSize = 12.5.sp)
                     }
                 }
-                val setupBtnInteraction = remember { MutableInteractionSource() }
-                val flipLinkInteraction = remember { MutableInteractionSource() }
-                Button(
-                    onClick = onOpenAiSettings,
-                    interactionSource = setupBtnInteraction,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = extra.brand,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .tactilePress(setupBtnInteraction, TactilePreset.PrimaryButton),
-                ) {
-                    AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.v2_tryon_magic_card_btn), fontWeight = FontWeight.SemiBold)
-                }
-                TextButton(
-                    onClick = onSwitchToFlip,
-                    interactionSource = flipLinkInteraction,
-                    modifier = Modifier.tactilePress(flipLinkInteraction, TactilePreset.PetalPill),
-                ) {
-                    Text(stringResource(R.string.v2_stylist_no_ai_flip_btn), fontSize = 12.5.sp)
-                }
             }
+            return@Column
         }
-        return
-    }
 
     val scenes = listOf(
         "🌸" to stringResource(R.string.v2_stylist_scene_date),
@@ -724,6 +732,7 @@ private fun AiStylistDeckBody(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -950,20 +959,24 @@ private fun CardFlipDeckBody(
         "🌸 " + stringResource(R.string.v2_deck_mood_date),
         "🍵 " + stringResource(R.string.v2_deck_mood_cozy),
     )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        moods.forEachIndexed { idx, label ->
-            TagPill(
-                text = label,
-                selected = moodIndex == idx,
-                onClick = { moodIndex = idx },
-            )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            moods.forEachIndexed { idx, label ->
+                TagPill(
+                    text = label,
+                    selected = moodIndex == idx,
+                    onClick = { moodIndex = idx },
+                )
+            }
         }
-    }
 
     Surface(
         modifier = Modifier
@@ -1120,6 +1133,7 @@ private fun CardFlipDeckBody(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }
 

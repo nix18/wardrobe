@@ -86,6 +86,7 @@ import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.TodayInspirationBanner
 import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.wardrobeTapGustCanvas
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
@@ -323,68 +324,74 @@ internal fun WardrobeContent(
                     title = stringResource(R.string.wardrobe_filtered_empty_title),
                     message = stringResource(R.string.wardrobe_filtered_empty_message),
                 )
-                else -> BreezeContentSwitch(
-                    targetState = viewMode,
-                    directionOf = { initial, target -> if (target.ordinal >= initial.ordinal) 1 else -1 },
-                    modifier = Modifier.fillMaxSize(),
-                ) { activeMode ->
-                    when (activeMode) {
-                        WardrobeViewMode.LOOKBOOK -> LookbookWardrobeView(
-                            garments = state.garments,
-                            taxonomy = state.taxonomy,
-                            selectedCategoryId = state.filters.categoryId,
-                            onOpenGarment = actions.onOpenGarment,
-                            onToggleFavorite = { g ->
-                                if (!g.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
-                                actions.onToggleFavorite(g)
-                            },
-                            headerItem = if (canOpenDeck) {
-                                {
-                                    TodayInspirationBanner(
-                                        onOpenDeck = {
-                                            showOutfitDeck = true
-                                            whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
+                else -> Box(
+                    Modifier
+                        .fillMaxSize()
+                        .wardrobeTapGustCanvas(),
+                ) {
+                    BreezeContentSwitch(
+                        targetState = viewMode,
+                        directionOf = { initial, target -> if (target.ordinal >= initial.ordinal) 1 else -1 },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { activeMode ->
+                        when (activeMode) {
+                            WardrobeViewMode.LOOKBOOK -> LookbookWardrobeView(
+                                garments = state.garments,
+                                taxonomy = state.taxonomy,
+                                selectedCategoryId = state.filters.categoryId,
+                                onOpenGarment = actions.onOpenGarment,
+                                onToggleFavorite = { g ->
+                                    if (!g.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
+                                    actions.onToggleFavorite(g)
+                                },
+                                headerItem = if (canOpenDeck) {
+                                    {
+                                        TodayInspirationBanner(
+                                            onOpenDeck = {
+                                                showOutfitDeck = true
+                                                whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
+                                            },
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                            WardrobeViewMode.GALLERY -> LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
+                                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalItemSpacing = 10.dp,
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                if (canOpenDeck) {
+                                    item(key = "today_inspiration", span = StaggeredGridItemSpan.FullLine) {
+                                        TodayInspirationBanner(
+                                            onOpenDeck = {
+                                                showOutfitDeck = true
+                                                whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
+                                            },
+                                        )
+                                    }
+                                }
+                                items(state.garments, key = { it.id }) { garment ->
+                                    val subtitle = listOfNotNull(
+                                        state.taxonomy.localizedCategorySummary(garment, state.filters.categoryId),
+                                        state.taxonomy.localizedName(garment.locationId),
+                                    ).joinToString(" · ")
+                                    GarmentCard(
+                                        garment = garment,
+                                        subtitle = subtitle,
+                                        onClick = { actions.onOpenGarment(garment.id) },
+                                        onToggleFavorite = {
+                                            if (!garment.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
+                                            actions.onToggleFavorite(garment)
                                         },
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        showMatchingSubtitle = state.filters.categoryId != null,
+                                        modifier = Modifier.animateItem(),
                                     )
                                 }
-                            } else {
-                                null
-                            },
-                        )
-                        WardrobeViewMode.GALLERY -> LazyVerticalStaggeredGrid(
-                            columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
-                            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalItemSpacing = 10.dp,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            if (canOpenDeck) {
-                                item(key = "today_inspiration", span = StaggeredGridItemSpan.FullLine) {
-                                    TodayInspirationBanner(
-                                        onOpenDeck = {
-                                            showOutfitDeck = true
-                                            whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
-                                        },
-                                    )
-                                }
-                            }
-                            items(state.garments, key = { it.id }) { garment ->
-                                val subtitle = listOfNotNull(
-                                    state.taxonomy.localizedCategorySummary(garment, state.filters.categoryId),
-                                    state.taxonomy.localizedName(garment.locationId),
-                                ).joinToString(" · ")
-                                GarmentCard(
-                                    garment = garment,
-                                    subtitle = subtitle,
-                                    onClick = { actions.onOpenGarment(garment.id) },
-                                    onToggleFavorite = {
-                                        if (!garment.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
-                                        actions.onToggleFavorite(garment)
-                                    },
-                                    showMatchingSubtitle = state.filters.categoryId != null,
-                                    modifier = Modifier.animateItem(),
-                                )
                             }
                         }
                     }

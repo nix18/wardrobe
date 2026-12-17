@@ -94,6 +94,9 @@ class AiProvidersViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiProvidersUiState())
 
     val activeBundleId: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_ACTIVE_BUNDLE_ID, null)
+    // 仅驻留 ViewModel 内存（跨旋转存活），绝不写入 SavedStateHandle / Bundle 落盘泄露明文密钥
+    private val _prefillKey = MutableStateFlow("")
+    val prefillKey: StateFlow<String> = _prefillKey.asStateFlow()
 
     private val _activation = MutableStateFlow<BundleActivationState>(BundleActivationState.Idle)
     val activation: StateFlow<BundleActivationState> = _activation.asStateFlow()
@@ -107,10 +110,11 @@ class AiProvidersViewModel @Inject constructor(
         viewModelScope.launch { repository.delete(id) }
     }
 
-    fun openBundle(bundle: WizardBundle) {
+    fun openBundle(bundle: WizardBundle, initialKey: String = "") {
         activationJob?.cancel()
         activationJob = null
         _activation.value = BundleActivationState.Idle
+        _prefillKey.value = initialKey
         savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = bundle.id
     }
 
@@ -118,6 +122,7 @@ class AiProvidersViewModel @Inject constructor(
         activationJob?.cancel()
         activationJob = null
         savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = null
+        _prefillKey.value = ""
         _activation.value = BundleActivationState.Idle
     }
 
@@ -195,7 +200,7 @@ class AiProvidersViewModel @Inject constructor(
                 _activation.value = BundleActivationState.GentleFailure(
                     kind = kind,
                     rawDetail = msg,
-                    actionUrl = if (kind == FailureKind.MODEL_NOT_OPEN) bundle.activationUrl ?: bundle.apiKeyUrl else null,
+                    actionUrl = if (kind == FailureKind.MODEL_NOT_OPEN) bundle.activationUrl ?: bundle.planUrl ?: bundle.apiKeyUrl else null,
                 )
             } catch (e: Exception) {
                 _activation.value = BundleActivationState.GentleFailure(
@@ -209,6 +214,7 @@ class AiProvidersViewModel @Inject constructor(
     fun finishCelebration(tagExisting: Boolean) {
         activationJob = null
         savedStateHandle[KEY_ACTIVE_BUNDLE_ID] = null
+        _prefillKey.value = ""
         _activation.value = BundleActivationState.Idle
         if (tagExisting) {
             viewModelScope.launch {
@@ -233,6 +239,7 @@ fun AiProvidersScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val activation by viewModel.activation.collectAsStateWithLifecycle()
     val activeBundleId by viewModel.activeBundleId.collectAsStateWithLifecycle()
+    val prefillKey by viewModel.prefillKey.collectAsStateWithLifecycle()
     val activeBundle = remember(activeBundleId) { activeBundleId?.let(WizardBundles::byId) }
     val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale?.language == "zh"
@@ -338,7 +345,8 @@ fun AiProvidersScreen(
         BundleKeyActivationSheet(
             bundle = currentBundle,
             activationState = activation,
-            onSwitchBundle = viewModel::openBundle,
+            initialKey = prefillKey,
+            onSwitchBundle = { target, carriedKey -> viewModel.openBundle(target, carriedKey) },
             onActivate = { b, key -> viewModel.activateBundle(b, key, isChinese) },
             onDismiss = viewModel::dismissBundle,
         )

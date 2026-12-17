@@ -2,14 +2,29 @@ package io.github.nix18.wardrobe.ui.components.atelier
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.ui.garment.DuplicateCandidateUi
@@ -63,6 +78,71 @@ class BreezeAndDedupeStageTest {
         val settledTilt = abs(physics.smoothedTiltNorm)
         assertTrue("Sustained side-lying tilt should partially relax via baseline adaptation ($settledTilt < $peakTilt)", settledTilt < peakTilt)
         assertTrue("Tilt norm stays bounded within [-1, 1]", settledTilt <= 1.0f)
+    }
+
+    @Test
+    fun `tap gust wave propagates radially with distance delay, decays smoothly, and never swallows card clicks`() {
+        val physics = BreezePhysicsState()
+        val density = 2f
+        val nearOut = FloatArray(4)
+        val farOut = FloatArray(4)
+
+        physics.triggerTapGustWave(rootOrigin = Offset(100f, 100f), strength = 1f)
+        // 波前刚发出 0.08s：近处卡片已收到涟漪摆动，远处卡片（~450dp）波前尚未抵达
+        repeat(5) { physics.stepFrame(0.016f) }
+        physics.sampleTapWave(cardCenterX = 180f, cardCenterY = 120f, density = density, out = nearOut)
+        physics.sampleTapWave(cardCenterX = 1000f, cardCenterY = 100f, density = density, out = farOut)
+        assertTrue("Near card should sway when tap wave reaches it, got rot=${nearOut[0]}", abs(nearOut[0]) > 0.2f)
+        assertEquals("Far card should still be calm before wavefront arrives", 0f, farOut[0], 0.001f)
+
+        // 再推进 0.65s：远处卡片波前已抵达并受距离衰减，随后 1.8s 整个波次干净结束
+        repeat(41) { physics.stepFrame(0.016f) }
+        physics.sampleTapWave(cardCenterX = 1000f, cardCenterY = 100f, density = density, out = farOut)
+        assertTrue("Far card should respond once wavefront arrives, got rot=${farOut[0]}", abs(farOut[0]) > 0.02f)
+
+        repeat(100) { physics.stepFrame(0.02f) }
+        assertTrue("Tap wave should auto-expire cleanly", !physics.waveActive)
+
+        // 验证空白处点击触发波纹，但点击卡片自身时不会触发背景波纹且不拦截卡片点击
+        val uiPhysics = BreezePhysicsState()
+        var cardClicks = 0
+        compose.setContent {
+            WardrobeTheme {
+                CompositionLocalProvider(LocalBreezePhysics provides uiPhysics) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .testTag("wardrobe_canvas")
+                            .wardrobeTapGustCanvas(),
+                    ) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(16.dp)
+                                .size(96.dp)
+                                .testTag("garment_card")
+                                .clickable { cardClicks++ },
+                        ) {
+                            Text("Card")
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        // 1. 点击卡片区域：只触发卡片点击，不误触空白波纹
+        compose.onNodeWithTag("garment_card").performClick()
+        compose.waitForIdle()
+        assertEquals(1, cardClicks)
+        assertTrue("Clicking a card should not trigger blank-space tap wave", !uiPhysics.waveActive)
+
+        // 2. 点击右下角空白区域：立即触发径向水波/微风
+        compose.onNodeWithTag("wardrobe_canvas").performTouchInput {
+            click(Offset(right - 24f, bottom - 24f))
+        }
+        compose.waitForIdle()
+        assertTrue("Tapping blank wardrobe space must trigger radial tap gust wave", uiPhysics.waveActive)
     }
 
     @Test
