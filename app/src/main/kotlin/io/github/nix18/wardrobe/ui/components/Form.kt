@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /*
@@ -139,7 +141,15 @@ fun FormValueRow(
     supporting: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier.then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)) {
+    Column(
+        modifier.then(
+            if (onClick != null) {
+                Modifier.tactileClickable(preset = TactilePreset.ListRow, enabled = enabled, role = Role.Button, onClick = onClick)
+            } else {
+                Modifier
+            },
+        ),
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -178,7 +188,11 @@ fun FormSwitchRow(
     description: String? = null,
     enabled: Boolean = true,
 ) {
-    Column(modifier.clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }) {
+    Column(
+        modifier.tactileClickable(preset = TactilePreset.ListRow, enabled = enabled, role = Role.Switch) {
+            onCheckedChange(!checked)
+        },
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

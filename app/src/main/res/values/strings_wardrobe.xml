@@ -28,7 +28,7 @@
     <string name="wardrobe_failed_analysis">%1$d pieces failed — retry?</string>
     <string name="wardrobe_empty_title">Your wardrobe is empty</string>
     <string name="wardrobe_empty_message">Snap or import photos for automatic color &amp; style tags</string>
-    <string name="wardrobe_empty_message_no_ai">Snap or import your favorite clothes to start your lookbook</string>
+    <string name="wardrobe_empty_message_no_ai">Snap or import your favorite clothes into Wardrobe</string>
     <string name="wardrobe_setup_ai">30-Sec AI Setup</string>
     <string name="wardrobe_filtered_empty_title">No matching garments</string>
     <string name="wardrobe_filtered_empty_message">Try another category or remove a filter.</string>

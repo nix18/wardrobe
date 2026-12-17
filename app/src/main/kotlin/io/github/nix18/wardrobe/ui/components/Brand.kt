@@ -1,10 +1,16 @@
 package io.github.nix18.wardrobe.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactileSelectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,12 +123,17 @@ private fun PillTab(text: String, selected: Boolean, onClick: () -> Unit, fontSi
     Box(
         Modifier
             .heightIn(min = 34.dp)
-            .clip(CircleShape)
+            .tactileSelectable(
+                selected = selected,
+                preset = TactilePreset.PetalPill,
+                role = Role.Tab,
+                clipShape = CircleShape,
+                onClick = onClick,
+            )
             .background(container)
             .then(
                 if (selected) Modifier.border(0.9.dp, extra.brand.copy(alpha = 0.42f), CircleShape) else Modifier,
             )
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -161,6 +172,11 @@ fun TagPill(
         else -> BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
     }
     val content = if (selected) extra.brand else MaterialTheme.colorScheme.onSurfaceVariant
+    val dotScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        label = "tag-dot-scale",
+    )
     Surface(
         shape = CircleShape,
         color = container,
@@ -168,9 +184,18 @@ fun TagPill(
         border = border,
         modifier = modifier
             .heightIn(min = 32.dp)
-            .clip(CircleShape)
             .then(
-                if (onClick != null) Modifier.selectable(selected = selected, role = Role.Checkbox, onClick = onClick) else Modifier,
+                if (onClick != null) {
+                    Modifier.tactileSelectable(
+                        selected = selected,
+                        preset = TactilePreset.PetalPill,
+                        role = Role.Checkbox,
+                        clipShape = CircleShape,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clip(CircleShape)
+                },
             ),
     ) {
         Row(
@@ -185,6 +210,10 @@ fun TagPill(
                 Box(
                     Modifier
                         .size(5.dp)
+                        .graphicsLayer {
+                            scaleX = dotScale
+                            scaleY = dotScale
+                        }
                         .clip(CircleShape)
                         .background(extra.brand),
                 )
@@ -260,8 +289,12 @@ fun CardAction(text: String, onClick: () -> Unit) {
         contentColor = extra.brand,
         modifier = Modifier
             .padding(vertical = 4.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .tactileClickable(
+                preset = TactilePreset.PetalPill,
+                role = Role.Button,
+                clipShape = CircleShape,
+                onClick = onClick,
+            ),
     ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

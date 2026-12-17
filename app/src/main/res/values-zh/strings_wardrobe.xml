@@ -28,7 +28,7 @@
     <string name="wardrobe_failed_analysis">%1$d 件衣物未识别成功，要重试吗？</string>
     <string name="wardrobe_empty_title">衣柜还是空的</string>
     <string name="wardrobe_empty_message">拍照或从相册导入，自动识别颜色与风格</string>
-    <string name="wardrobe_empty_message_no_ai">拍照或导入美衣，开启你的穿搭手帐</string>
+    <string name="wardrobe_empty_message_no_ai">拍照或导入喜欢的衣服，收进你的小衣柜</string>
     <string name="wardrobe_setup_ai">30 秒点亮 AI 小助手</string>
     <string name="wardrobe_filtered_empty_title">这个小格子里暂时空空的</string>
     <string name="wardrobe_filtered_empty_message">换个分类逛逛，或者松开筛选看看全部美衣吧～</string>

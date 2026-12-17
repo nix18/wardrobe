@@ -75,11 +75,17 @@ import io.github.nix18.wardrobe.ui.components.localizedCategorySummary
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.BreezeContentSwitch
 import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
+import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
 import io.github.nix18.wardrobe.ui.components.atelier.LookbookWardrobeView
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.TodayInspirationBanner
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
@@ -192,6 +198,7 @@ internal fun WardrobeContent(
     var showFilters by remember { mutableStateOf(false) }
     var showOutfitDeck by rememberSaveable { mutableStateOf(false) }
     var viewMode by rememberSaveable { mutableStateOf(WardrobeViewMode.GALLERY) }
+    val whisper = LocalRongrongWhisper.current
     val singlePickers = rememberImagePickers { uris -> actions.onAddWithImages(uris.map { it.toString() }) }
     val batchPickers = rememberImagePickers(maxItems = 50) { uris -> actions.onBatchImport(uris) }
 
@@ -210,12 +217,19 @@ internal fun WardrobeContent(
                 viewMode = viewMode,
                 onToggleViewMode = {
                     viewMode = if (viewMode == WardrobeViewMode.GALLERY) WardrobeViewMode.LOOKBOOK else WardrobeViewMode.GALLERY
+                    whisper?.onEvent(RongrongEvent.VIEW_MODE_SWITCH, RongrongScene.WARDROBE)
                 },
                 onMenu = actions.onOpenDrawer,
                 onFilters = { showFilters = true },
                 onSearch = actions.onOpenSearch,
-                onFavoritesOnly = actions.onFavoritesOnly,
-                onCategory = actions.onCategory,
+                onFavoritesOnly = { only ->
+                    actions.onFavoritesOnly(only)
+                    if (only) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
+                },
+                onCategory = { catId ->
+                    actions.onCategory(catId)
+                    if (catId != null) whisper?.onEvent(RongrongEvent.CATEGORY_SWITCH, RongrongScene.WARDROBE)
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -309,50 +323,70 @@ internal fun WardrobeContent(
                     title = stringResource(R.string.wardrobe_filtered_empty_title),
                     message = stringResource(R.string.wardrobe_filtered_empty_message),
                 )
-                viewMode == WardrobeViewMode.LOOKBOOK -> LookbookWardrobeView(
-                    garments = state.garments,
-                    taxonomy = state.taxonomy,
-                    selectedCategoryId = state.filters.categoryId,
-                    onOpenGarment = actions.onOpenGarment,
-                    onToggleFavorite = actions.onToggleFavorite,
-                    headerItem = if (canOpenDeck) {
-                        {
-                            TodayInspirationBanner(
-                                onOpenDeck = { showOutfitDeck = true },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
-                else -> LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
-                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalItemSpacing = 10.dp,
+                else -> BreezeContentSwitch(
+                    targetState = viewMode,
+                    directionOf = { initial, target -> if (target.ordinal >= initial.ordinal) 1 else -1 },
                     modifier = Modifier.fillMaxSize(),
-                ) {
-                    if (canOpenDeck) {
-                        item(key = "today_inspiration", span = StaggeredGridItemSpan.FullLine) {
-                            TodayInspirationBanner(
-                                onOpenDeck = { showOutfitDeck = true },
-                            )
-                        }
-                    }
-                    items(state.garments, key = { it.id }) { garment ->
-                        val subtitle = listOfNotNull(
-                            state.taxonomy.localizedCategorySummary(garment, state.filters.categoryId),
-                            state.taxonomy.localizedName(garment.locationId),
-                        ).joinToString(" · ")
-                        GarmentCard(
-                            garment = garment,
-                            subtitle = subtitle,
-                            onClick = { actions.onOpenGarment(garment.id) },
-                            onToggleFavorite = { actions.onToggleFavorite(garment) },
-                            showMatchingSubtitle = state.filters.categoryId != null,
-                            modifier = Modifier.animateItem(),
+                ) { activeMode ->
+                    when (activeMode) {
+                        WardrobeViewMode.LOOKBOOK -> LookbookWardrobeView(
+                            garments = state.garments,
+                            taxonomy = state.taxonomy,
+                            selectedCategoryId = state.filters.categoryId,
+                            onOpenGarment = actions.onOpenGarment,
+                            onToggleFavorite = { g ->
+                                if (!g.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
+                                actions.onToggleFavorite(g)
+                            },
+                            headerItem = if (canOpenDeck) {
+                                {
+                                    TodayInspirationBanner(
+                                        onOpenDeck = {
+                                            showOutfitDeck = true
+                                            whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
+                        WardrobeViewMode.GALLERY -> LazyVerticalStaggeredGrid(
+                            columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
+                            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalItemSpacing = 10.dp,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            if (canOpenDeck) {
+                                item(key = "today_inspiration", span = StaggeredGridItemSpan.FullLine) {
+                                    TodayInspirationBanner(
+                                        onOpenDeck = {
+                                            showOutfitDeck = true
+                                            whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
+                                        },
+                                    )
+                                }
+                            }
+                            items(state.garments, key = { it.id }) { garment ->
+                                val subtitle = listOfNotNull(
+                                    state.taxonomy.localizedCategorySummary(garment, state.filters.categoryId),
+                                    state.taxonomy.localizedName(garment.locationId),
+                                ).joinToString(" · ")
+                                GarmentCard(
+                                    garment = garment,
+                                    subtitle = subtitle,
+                                    onClick = { actions.onOpenGarment(garment.id) },
+                                    onToggleFavorite = {
+                                        if (!garment.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
+                                        actions.onToggleFavorite(garment)
+                                    },
+                                    showMatchingSubtitle = state.filters.categoryId != null,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -446,6 +480,7 @@ internal fun WardrobeHeader(
                 InteractiveRongrong(
                     mood = if (tailorBusy) RongrongMood.STYLING else null,
                     favoritesMode = state.filters.favoritesOnly,
+                    scene = RongrongScene.WARDROBE,
                     spriteSize = 44.dp,
                 )
 
@@ -494,9 +529,13 @@ internal fun WardrobeHeader(
                         color = if (inLookbook) MaterialTheme.colorScheme.primaryContainer else extra.card,
                         contentColor = if (inLookbook) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button, onClick = onToggleViewMode),
+                            .tactileClickable(
+                                preset = TactilePreset.PetalPill,
+                                role = Role.Button,
+                                clipShape = CircleShape,
+                                onClick = onToggleViewMode,
+                            )
+                            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     ) {
                         Text(
                             text = if (inLookbook) {

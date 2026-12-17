@@ -1,19 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v2_wardrobe_subtitle_count">已收录 %1$d 件美衣</string>
-    <string name="v2_wardrobe_subtitle_empty">山茶花水彩穿搭手帐</string>
+    <string name="v2_wardrobe_subtitle_empty">收纳日常穿搭与试衣灵感</string>
     <string name="v2_view_gallery">画廊</string>
-    <string name="v2_view_lookbook">手帐</string>
+    <string name="v2_view_lookbook">画册</string>
     <string name="v2_lookbook_unassigned">未归类</string>
     <string name="v2_cat_purr_1">呼噜噜～♪ 今天选件舒服漂亮的衣服出门吧 ♡</string>
-    <string name="v2_cat_purr_2">喵呜～♪ 手帐里的每一件都是心头好 ✨</string>
+    <string name="v2_cat_purr_2">喵呜～♪ 小衣柜里的每一件都是心头好 ✨</string>
     <string name="v2_cat_styling">绒绒正在帮新衣服整理标签… ✨</string>
     <string name="v2_cat_favorites">呼噜噜 ♥ 这里全是你最喜欢的宝贝～</string>
     <string name="v2_cat_evening">小夜灯亮着呢 ♪ 选好明天的穿搭早点休息吧～</string>
+    <string name="v2_cat_greet_morning">早安喵～☀️ 今天想穿哪件漂亮衣服出门呀？</string>
+    <string name="v2_cat_greet_afternoon">喵呜～午后阳光正好，来翻翻小衣柜找灵感吧 ♪</string>
+    <string name="v2_cat_greet_evening">晚上好喵 🌙 提前搭好明天的衣服，早上就能多睡五分钟啦～</string>
+    <string name="v2_cat_greet_tryon">试衣镜擦得亮晶晶啦 ✨ 挑几件衣服上身看看效果吧！</string>
+    <string name="v2_cat_greet_me">呼噜噜～小衣柜打理得真整齐，绒绒给你踩踩奶 🐾</string>
+    <string name="v2_cat_idle_mix">拿不定主意穿什么的时候，试试让灵感搭配帮你翻牌吧 🎴</string>
+    <string name="v2_cat_idle_weather">微风吹过衣架沙沙响～记得按今天的天气增减薄外套哦 ♡</string>
+    <string name="v2_cat_event_category">喵～这组衣服也很好搭呢，看看哪件最合眼缘 ♪</string>
+    <string name="v2_cat_event_view_deck">换个视角翻衣柜，说不定就能撞见新穿搭灵感 ✨</string>
+    <string name="v2_cat_event_tryon_pick">眼光真好喵！这件搭上去一定超好看 ♡</string>
+    <string name="v2_cat_event_dedupe">绒绒叼来小放大镜啦 🔍 帮你看看衣柜里有没有撞衫姐妹款～</string>
     <string name="v2_today_banner_title">AI 灵感搭配 · 随心翻牌</string>
     <string name="v2_today_banner_sub">挑场景选单品，一键上身试穿</string>
     <string name="v2_today_banner_cta">去搭配</string>
-    <string name="v2_deck_title">穿搭灵感手帐桌</string>
+    <string name="v2_deck_title">穿搭灵感搭配台</string>
     <string name="v2_stylist_tab_ai">✨ AI 灵感搭配</string>
     <string name="v2_stylist_tab_flip">🎴 随心翻牌</string>
     <string name="v2_stylist_scene_date">温柔约会</string>
@@ -68,13 +79,8 @@
     <string name="v2_tryon_magic_card_desc">跟着图文指引粘贴一次钥匙，即可让模特试穿搭配。</string>
     <string name="v2_tryon_magic_card_btn">30 秒图文点亮</string>
     <string name="v2_tryon_fine_tune_title">视角、妆容与备注</string>
-    <string name="v2_me_privacy_pill">本机存储 · 无广告</string>
-    <string name="v2_me_motto">把喜欢的衣服收进山茶花手帐</string>
-    <string name="v2_drawer_footer">🔒 本机私密存储 · 无广告 · 免注册</string>
+    <string name="v2_me_motto">把喜欢的衣服整整齐齐收进小衣柜</string>
     <string name="v2_settings_geek_ai_toggle">进阶参数调优</string>
-    <string name="v2_privacy_badge_local">照片仅存本机</string>
-    <string name="v2_privacy_badge_clean">无广告免注册</string>
-    <string name="v2_privacy_badge_encrypted">密钥本机加密</string>
     <string name="v2_cap_tagging">自动识图</string>
     <string name="v2_cap_stylist">灵感搭配</string>
     <string name="v2_cap_tryon">模特试穿</string>
@@ -141,6 +147,7 @@
     <string name="v2_wizard_err_net_title">暂时连不上网络 🌐</string>
     <string name="v2_wizard_geek_accordion">高级参数（一般不用改）</string>
     <string name="v2_history_count_badge">共 %1$d 套</string>
+    <string name="v2_history_piece_count">%1$d 件</string>
     <string name="v2_history_search_hint">搜穿搭、单品、模特或日期…</string>
     <string name="v2_history_search_empty">没有找到匹配的试穿记录</string>
     <string name="v2_history_prev">上一页</string>

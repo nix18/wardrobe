@@ -3,9 +3,16 @@ package io.github.nix18.wardrobe.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.breezeCard
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,24 +70,35 @@ fun GarmentCard(
     showMatchingSubtitle: Boolean = false,
 ) {
     val extra = MaterialTheme.extraColors
+    val cardInteraction = remember { MutableInteractionSource() }
+    val heartInteraction = remember { MutableInteractionSource() }
     val heartScale by animateFloatAsState(
-        targetValue = if (garment.favorite) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (garment.favorite) 1.15f else 1f,
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium),
         label = "heart-scale",
     )
 
     Column(
         modifier
+            .breezeCard(
+                phaseKey = garment.id,
+                interactionSource = cardInteraction,
+                preset = BreezePreset.GalleryPolaroid,
+            )
             .shadow(
-                elevation = 2.dp,
+                elevation = 2.5.dp,
                 shape = FeedCardShape,
                 ambientColor = extra.paperShadow,
                 spotColor = extra.paperShadow,
             )
             .clip(FeedCardShape)
             .background(extra.card)
-            .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant, FeedCardShape)
-            .clickable(onClick = onClick),
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, FeedCardShape)
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         Box(Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp)) {
             LocalImage(
@@ -131,7 +149,13 @@ fun GarmentCard(
             )
             if (onToggleFavorite != null) {
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
-                    IconButton(onClick = onToggleFavorite, modifier = Modifier.size(38.dp)) {
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        interactionSource = heartInteraction,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .tactilePress(heartInteraction, TactilePreset.RoundButton),
+                    ) {
                         AppIcon(
                             if (garment.favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
                             stringResource(if (garment.favorite) R.string.card_unfavorite else R.string.card_favorite),

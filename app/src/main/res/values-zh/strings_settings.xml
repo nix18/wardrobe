@@ -4,7 +4,7 @@
     <string name="me_stat_favorites">收藏</string>
     <string name="me_stat_outfits">试穿</string>
     <string name="me_stat_models">模特</string>
-    <string name="me_sync_off">本机存储 · 无广告</string>
+    <string name="me_sync_off">未开启云同步</string>
     <string name="me_quick_tasks_running">%1$d 件整理中</string>
     <string name="me_quick_tasks_none">整整齐齐</string>
     <string name="me_quick_models">%1$d 位模特</string>

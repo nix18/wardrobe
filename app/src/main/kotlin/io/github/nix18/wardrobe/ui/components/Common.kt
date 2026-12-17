@@ -54,8 +54,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /** 资源图标的简写 */
@@ -74,7 +78,12 @@ fun AppIcon(
 @Composable
 fun BackButton(onBack: () -> Unit) {
     val extra = MaterialTheme.extraColors
-    IconButton(onClick = onBack) {
+    val interactionSource = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onBack,
+        interactionSource = interactionSource,
+        modifier = Modifier.tactilePress(interactionSource, TactilePreset.RoundButton),
+    ) {
         Box(
             Modifier
                 .size(34.dp)
@@ -93,7 +102,7 @@ fun BackButton(onBack: () -> Unit) {
     }
 }
 
-/** 二/三级页面顶栏右侧的山茶花胶囊小按钮（如“保存”） */
+/** 二/三级页面顶栏右侧的胶囊小按钮（如“保存”） */
 @Composable
 fun TopBarPillButton(
     text: String,
@@ -110,8 +119,13 @@ fun TopBarPillButton(
         contentColor = fg,
         modifier = modifier
             .padding(end = 8.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .tactileClickable(
+                preset = TactilePreset.PetalPill,
+                enabled = enabled,
+                role = Role.Button,
+                clipShape = CircleShape,
+                onClick = onClick,
+            ),
     ) {
         Text(
             text = text,
@@ -302,7 +316,13 @@ fun SettingsItem(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.tactileClickable(preset = TactilePreset.ListRow, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

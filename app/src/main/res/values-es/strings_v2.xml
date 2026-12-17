@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="v2_wardrobe_subtitle_count">%1$d prendas en tu cuaderno</string>
-    <string name="v2_wardrobe_subtitle_empty">Cuaderno acuarela de moda camelia</string>
+    <string name="v2_wardrobe_subtitle_count">%1$d prendas en tu armario</string>
+    <string name="v2_wardrobe_subtitle_empty">Tu armario diario y espejo de prueba</string>
     <string name="v2_view_gallery">Galería</string>
-    <string name="v2_view_lookbook">Cuaderno</string>
+    <string name="v2_view_lookbook">Álbum</string>
     <string name="v2_lookbook_unassigned">Atelier Collection</string>
-    <string name="v2_cat_purr_1">Purrr~ ♪ Pick something soft &amp; lovely today ♡</string>
-    <string name="v2_cat_purr_2">Mrrp~ ♪ Every piece in your lookbook is a gem ✨</string>
-    <string name="v2_cat_styling">Sorting tags for your new clothes… ✨</string>
-    <string name="v2_cat_favorites">Purrr ♥ Only your most-loved pieces live here~</string>
-    <string name="v2_cat_evening">Evening lamp is lit ♪ Pick tomorrow’s look &amp; rest well~</string>
+    <string name="v2_cat_purr_1">Ronrón~ ♪ Elige algo cómodo y bonito para hoy ♡</string>
+    <string name="v2_cat_purr_2">Miau~ ♪ Cada prenda de tu armario es un tesoro ✨</string>
+    <string name="v2_cat_styling">Ordenando etiquetas de tu ropa nueva… ✨</string>
+    <string name="v2_cat_favorites">Ronrón ♥ Aquí viven tus prendas más queridas~</string>
+    <string name="v2_cat_evening">La lámpara está encendida ♪ Prepara el look de mañana y descansa~</string>
+    <string name="v2_cat_greet_morning">¡Buenos días miau! ☀️ ¿Qué conjunto bonito te apetece hoy?</string>
+    <string name="v2_cat_greet_afternoon">Miau~ Linda tarde para buscar ideas en tu armario ♪</string>
+    <string name="v2_cat_greet_evening">Buenas noches 🌙 Elige el look de mañana y duerme 5 min más~</string>
+    <string name="v2_cat_greet_tryon">¡El espejo brilla ✨ Elige unas prendas para probártelas!</string>
+    <string name="v2_cat_greet_me">Ronrón~ Tu armario está súper ordenado, qué gusto 🐾</string>
+    <string name="v2_cat_idle_mix">¿Sin decidirte? Prueba las cartas o el estilista IA 🎴</string>
+    <string name="v2_cat_idle_weather">Sopla una brisa suave~ Recuerda una chaqueta ligera si refresca ♡</string>
+    <string name="v2_cat_event_category">Miau~ Qué buenas prendas para combinar por aquí ♪</string>
+    <string name="v2_cat_event_view_deck">Cambiar de vista suele despertar nuevas ideas de conjuntos ✨</string>
+    <string name="v2_cat_event_tryon_pick">¡Qué buen ojo! Esa prenda va a quedar genial ♡</string>
+    <string name="v2_cat_event_dedupe">Lupa lista 🔍 Revisando si ya tienes una prenda gemela~</string>
     <string name="v2_today_banner_title">Estilista IA y Cartas</string>
     <string name="v2_today_banner_sub">Combina looks por ocasión y pruébalos al instante</string>
     <string name="v2_today_banner_cta">Combinar</string>
@@ -68,13 +79,8 @@
     <string name="v2_tryon_magic_card_desc">30-sec guided key setup to preview outfits on your model.</string>
     <string name="v2_tryon_magic_card_btn">30-Sec Guided Setup</string>
     <string name="v2_tryon_fine_tune_title">Angles, makeup &amp; notes</string>
-    <string name="v2_me_privacy_pill">En tu móvil · Sin anuncios</string>
-    <string name="v2_me_motto">Tu armario en un cuaderno acuarela</string>
-    <string name="v2_drawer_footer">🔒 Stored on device · Ad-free · No login</string>
+    <string name="v2_me_motto">Tus prendas favoritas bien ordenadas en tu armario</string>
     <string name="v2_settings_geek_ai_toggle">Advanced AI tuning</string>
-    <string name="v2_privacy_badge_local">Photos stay on device</string>
-    <string name="v2_privacy_badge_clean">Ad-free &amp; no login</string>
-    <string name="v2_privacy_badge_encrypted">Encrypted keys</string>
     <string name="v2_cap_tagging">Auto-Tag</string>
     <string name="v2_cap_stylist">Estilista IA</string>
     <string name="v2_cap_tryon">Espejo IA</string>
@@ -141,6 +147,7 @@
     <string name="v2_wizard_err_net_title">Network unreachable 🌐</string>
     <string name="v2_wizard_geek_accordion">Advanced options</string>
     <string name="v2_history_count_badge">%1$d looks</string>
+    <string name="v2_history_piece_count">%1$d pzs</string>
     <string name="v2_history_search_hint">Buscar look, prenda, modelo o fecha…</string>
     <string name="v2_history_search_empty">No se encontraron pruebas coincidentes</string>
     <string name="v2_history_prev">Página anterior</string>
