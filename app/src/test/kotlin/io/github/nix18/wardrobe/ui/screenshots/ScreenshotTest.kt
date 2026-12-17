@@ -96,6 +96,7 @@ import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.garment.DetailBottomBar
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailContent
+import io.github.nix18.wardrobe.ui.search.AtelierSearchTopBar
 import io.github.nix18.wardrobe.ui.search.SearchActions
 import io.github.nix18.wardrobe.ui.search.SearchUiState
 import io.github.nix18.wardrobe.ui.search.TagSearchBody
@@ -514,14 +515,11 @@ class ScreenshotTest {
     fun search() = shoot("search", ThemeMode.LIGHT) {
         Scaffold(
             topBar = {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    TextTabs(
-                        titles = listOf(stringResource(R.string.search_tab_tags), stringResource(R.string.search_tab_image)),
-                        selected = 0,
-                        onSelect = {},
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    )
-                }
+                AtelierSearchTopBar(
+                    selected = 0,
+                    onSelect = {},
+                    includeStatusBarPadding = false,
+                )
             },
             bottomBar = { BottomBar(TopLevelDestination.SEARCH, onSelect = {}, onAdd = {}) },
         ) { padding ->

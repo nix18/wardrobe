@@ -12,7 +12,10 @@ import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
 import io.github.nix18.wardrobe.ui.components.atelier.MiniLookbookStrip
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -467,6 +470,7 @@ private fun MeTopBar(onOpenDrawer: () -> Unit, tailorBusy: Boolean) {
             }
             InteractiveRongrong(
                 mood = if (tailorBusy) RongrongMood.STYLING else null,
+                scene = RongrongScene.ME,
                 spriteSize = 44.dp,
             )
         }
@@ -493,7 +497,7 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = { actions.onNavigate(SyncSettingsRoute) })
+                    .tactileClickable(preset = TactilePreset.ListRow, role = Role.Button, onClick = { actions.onNavigate(SyncSettingsRoute) })
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -507,15 +511,24 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(4.dp))
                     val sync = state.settings.sync
+                    val syncOff = sync.type == SyncBackendType.NONE
                     val pillText = when {
-                        sync.type == SyncBackendType.NONE -> stringResource(R.string.me_sync_off)
+                        syncOff -> stringResource(R.string.me_sync_off)
                         !sync.isReady -> sync.type.localizedLabel() + " · " + stringResource(R.string.settings_sync_not_signed_in)
                         else -> "☁️ " + sync.type.localizedLabel() + (state.settings.lastSyncMessage?.let { " · $it" }.orEmpty())
                     }
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = if (syncOff) {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)
+                        } else {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)
+                        },
+                        contentColor = if (syncOff) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        },
                     ) {
                         Text(
                             pillText,
@@ -539,7 +552,7 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = { actions.onOpenWardrobe(false) })
+                        .tactileClickable(preset = TactilePreset.ListRow, role = Role.Button, onClick = { actions.onOpenWardrobe(false) })
                         .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -571,8 +584,12 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
 private fun Stat(value: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick)
+            .tactileClickable(
+                preset = TactilePreset.PetalPill,
+                role = Role.Button,
+                clipShape = MaterialTheme.shapes.medium,
+                onClick = onClick,
+            )
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -646,8 +663,12 @@ private fun Shortcut(
 ) {
     Column(
         modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick)
+            .tactileClickable(
+                preset = TactilePreset.PetalPill,
+                role = Role.Button,
+                clipShape = MaterialTheme.shapes.medium,
+                onClick = onClick,
+            )
             .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

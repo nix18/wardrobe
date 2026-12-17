@@ -57,7 +57,7 @@ Sync through Google Drive, WebDAV (Nutstore, Nextcloud, or Synology), or FTP/FTP
 
 ![Sidebar, add garment, dark mode, and dynamic colors](docs/images/en/more.png)
 
-The v2.0 interface uses warm cotton watercolor paper backgrounds, crisp lookbook cards, dusty camellia rose (`#B85D6F`) accents, a purring studio cat companion (“Rongrong”), a Washi-Tape Lookbook Scrapbook view, an AI Outfit Stylist + 3D-flipping OOTD Card Spread (with per-garment selection for AI Try-On), and a 30-second one-paste AI setup guide. It supports boudoir-lamp dark mode, wallpaper colors, and Android 13 themed icons.
+The v2.1 interface pairs warm cotton watercolor paper backgrounds with breeze-swaying garment cards, four handcrafted collage album card styles, dusty rose (`#B85D6F`) accents, a proactive non-intrusive studio cat companion (“Rongrong”), breeze page-turn transitions, a Silk-Ribbon & Brass-Loupe image duplicate stage, an AI Outfit Stylist + 3D-flipping OOTD Card Spread (with per-garment selection for AI Try-On), and a 30-second visual AI setup guide. It supports boudoir-lamp dark mode, wallpaper colors, and Android 13 themed icons.
 
 ## AI providers
 

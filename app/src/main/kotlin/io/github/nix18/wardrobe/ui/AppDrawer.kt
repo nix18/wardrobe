@@ -2,8 +2,18 @@ package io.github.nix18.wardrobe.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,22 +37,33 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** 抽屉里的入口 */
-enum class DrawerEntry(@DrawableRes val icon: Int, @StringRes val label: Int) {
+enum class DrawerEntry(@param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
     IMPORT(R.drawable.ic_photo_library, R.string.wardrobe_batch_import),
     TASKS(R.drawable.ic_checklist, R.string.tasks_title),
     CATEGORIES(R.drawable.ic_cat_top, R.string.settings_categories),
@@ -64,12 +85,13 @@ internal fun AppDrawer(
     visible: Boolean = true,
 ) {
     ModalDrawerSheet(
-        modifier = modifier.width(304.dp),
+        modifier = modifier.width(306.dp),
+        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
         windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
         if (visible) {
-            DrawerContent(taskCount, onEntry)
+            DrawerContent(taskCount = taskCount, onEntry = onEntry, animateEntrance = true)
         }
     }
 }
@@ -82,94 +104,207 @@ private val DrawerGroups = listOf(
 )
 
 @Composable
-internal fun DrawerContent(taskCount: Int, onEntry: (DrawerEntry) -> Unit) {
+internal fun DrawerContent(
+    taskCount: Int,
+    onEntry: (DrawerEntry) -> Unit,
+    animateEntrance: Boolean = false,
+) {
+    val extra = MaterialTheme.extraColors
+    val motionAllowed = rememberMotionAllowed()
+    val shouldAnimate = animateEntrance && motionAllowed
+    val headerTilt = remember { Animatable(if (shouldAnimate) -5f else 0f) }
+
+    LaunchedEffect(shouldAnimate) {
+        if (shouldAnimate) {
+            headerTilt.animateTo(0f, spring(dampingRatio = 0.44f, stiffness = 260f))
+        } else {
+            headerTilt.snapTo(0f)
+        }
+    }
+
     Column(
         Modifier
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding(),
     ) {
-        // 水彩衣帽间目录头图 + 工坊猫咪「绒绒」迎接
         AtelierBackdrop(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = extra.card.copy(alpha = 0.82f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp)
+                    .atelierFrame(
+                        color = extra.starAmber.copy(alpha = 0.34f),
+                        inset = 4.dp,
+                        cornerRadius = 16.dp,
+                    ),
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)),
                     )
-                    Text(
-                        stringResource(R.string.v2_wardrobe_subtitle_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            stringResource(R.string.v2_wardrobe_subtitle_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    RongrongCatAvatar(
+                        mood = if (taskCount > 0) RongrongMood.STYLING else RongrongMood.COZY,
+                        purring = shouldAnimate,
+                        waving = shouldAnimate,
+                        size = 46.dp,
+                        modifier = Modifier.graphicsLayer { rotationZ = headerTilt.value },
                     )
                 }
-                RongrongCatAvatar(
-                    mood = if (taskCount > 0) RongrongMood.STYLING else RongrongMood.COZY,
-                    size = 44.dp,
-                )
             }
         }
 
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            DrawerGroups.forEachIndexed { index, group ->
-                if (index > 0) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            var flatIndex = 0
+            DrawerGroups.forEachIndexed { groupIdx, group ->
+                if (groupIdx > 0) {
                     HorizontalDivider(
-                        Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
                 group.forEach { entry ->
-                    DrawerRow(entry, onEntry, count = if (entry == DrawerEntry.TASKS) taskCount else 0)
+                    val currentIdx = flatIndex++
+                    HangerSwingDrawerRow(
+                        flatIndex = currentIdx,
+                        animateEntrance = shouldAnimate,
+                        entry = entry,
+                        count = if (entry == DrawerEntry.TASKS) taskCount else 0,
+                        onEntry = onEntry,
+                    )
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.v2_drawer_footer),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                )
-            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
+/**
+ * 侧边栏菜单行：抽屉拉开时如衣杆上的棉麻吊牌依次错落轻摆落定，按压时带风铃式图标微颤与花瓣底晕。
+ */
 @Composable
-private fun DrawerRow(entry: DrawerEntry, onEntry: (DrawerEntry) -> Unit, count: Int = 0) {
+private fun HangerSwingDrawerRow(
+    flatIndex: Int,
+    animateEntrance: Boolean,
+    entry: DrawerEntry,
+    count: Int,
+    onEntry: (DrawerEntry) -> Unit,
+) {
+    val extra = MaterialTheme.extraColors
+    val motionAllowed = rememberMotionAllowed()
+    val slideProgress = remember { Animatable(if (animateEntrance) 0f else 1f) }
+    val swingDeg = remember { Animatable(if (animateEntrance) -5.4f else 0f) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val iconJingle = remember { Animatable(0f) }
+
+    LaunchedEffect(animateEntrance) {
+        if (!animateEntrance) {
+            slideProgress.snapTo(1f)
+            swingDeg.snapTo(0f)
+            return@LaunchedEffect
+        }
+        delay((flatIndex * 22L).coerceAtMost(190L))
+        launch {
+            slideProgress.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 380f))
+        }
+        launch {
+            swingDeg.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 240f))
+        }
+    }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed && motionAllowed) {
+            iconJingle.snapTo(-9f)
+            iconJingle.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = 420f))
+        }
+    }
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && motionAllowed) 0.962f else 1f,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 500f),
+        label = "drawer-row-scale",
+    )
+    val rowBg by animateColorAsState(
+        targetValue = if (isPressed) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
+        } else {
+            Color.Transparent
+        },
+        label = "drawer-row-bg",
+    )
+
     Row(
         Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                val p = slideProgress.value
+                alpha = p.coerceIn(0f, 1f)
+                translationX = (1f - p) * (-22.dp.toPx())
+                transformOrigin = TransformOrigin(0.08f, 0.20f)
+                rotationZ = swingDeg.value + (if (isPressed && motionAllowed) 1.1f else 0f)
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .heightIn(min = 50.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = { onEntry(entry) })
-            .padding(horizontal = 16.dp),
+            .background(rowBg)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = { onEntry(entry) },
+            )
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(entry.icon, null, tint = MaterialTheme.extraColors.brand.copy(alpha = 0.85f), size = 21.dp)
-        Spacer(Modifier.width(15.dp))
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(
+                id = entry.icon,
+                contentDescription = null,
+                tint = extra.brand,
+                size = 19.dp,
+                modifier = Modifier.graphicsLayer {
+                    transformOrigin = TransformOrigin(0.5f, 0.12f)
+                    rotationZ = iconJingle.value
+                },
+            )
+        }
+        Spacer(Modifier.width(14.dp))
         Text(
             stringResource(entry.label),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )

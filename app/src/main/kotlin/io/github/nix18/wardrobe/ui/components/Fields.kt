@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.tactileSelectable
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /**
@@ -447,12 +449,17 @@ fun <T> SegmentedChoice(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 36.dp)
-                    .clip(CircleShape)
+                    .tactileSelectable(
+                        selected = on,
+                        preset = TactilePreset.PetalPill,
+                        role = Role.RadioButton,
+                        clipShape = CircleShape,
+                        onClick = { onSelect(option) },
+                    )
                     .background(if (on) extra.card else Color.Transparent)
                     .then(
                         if (on) Modifier.border(0.95.dp, extra.brand.copy(alpha = 0.48f), CircleShape) else Modifier,
-                    )
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(option) }),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

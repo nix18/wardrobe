@@ -24,6 +24,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,19 +39,36 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.InfiniteAnimationPolicy
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
 import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
+import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
 import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
 import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.breezeCard
+import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
@@ -311,12 +329,14 @@ internal fun TryOnContent(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val whisper = LocalRongrongWhisper.current
     var buttonSent by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
     var bannerVisible by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
 
     LaunchedEffect(dispatchToken) {
         if (dispatchToken <= 0 || dispatchedEvent == null) return@LaunchedEffect
         runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+        whisper?.onEvent(RongrongEvent.TRYON_DISPATCH, RongrongScene.TRY_ON)
         delay(2600)
         buttonSent = false
         delay(1600)
@@ -386,6 +406,7 @@ internal fun TryOnContent(
                     actions = {
                         InteractiveRongrong(
                             mood = if (state.job?.running == true) RongrongMood.STYLING else null,
+                            scene = RongrongScene.TRY_ON,
                             spriteSize = 42.dp,
                         )
                         IconButton(onClick = actions.onManageModels) {
@@ -493,8 +514,10 @@ internal fun TryOnContent(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { showStylistDeck = true },
+                                        .tactileClickable(preset = TactilePreset.PetalPill, clipShape = CircleShape) {
+                                            showStylistDeck = true
+                                            whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.TRY_ON)
+                                        },
                                 ) {
                                     Row(
                                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -519,7 +542,11 @@ internal fun TryOnContent(
                     GarmentPicker(
                         state = state,
                         onSlot = actions.onSlot,
-                        onToggle = actions.onToggle,
+                        onToggle = { g ->
+                            val wasSelected = g.id in state.selection[g.slot].orEmpty()
+                            actions.onToggle(g)
+                            if (!wasSelected) whisper?.onEvent(RongrongEvent.TRYON_PICK_GARMENT, RongrongScene.TRY_ON)
+                        },
                         onMoveLayer = actions.onMoveLayer,
                         onTakeOff = actions.onTakeOff,
                         onOpenWardrobe = actions.onOpenWardrobe,
@@ -760,10 +787,15 @@ internal fun TryOnContent(
                 items(pagedHistoryRows, key = { row -> row.first().id }) { row ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        row.forEach { outfit ->
-                            HistoryTile(outfit, onClick = { actions.onOpenOutfit(outfit.id) }, modifier = Modifier.weight(1f))
+                        row.forEachIndexed { colIdx, outfit ->
+                            HistoryTile(
+                                outfit = outfit,
+                                colIdx = colIdx,
+                                onClick = { actions.onOpenOutfit(outfit.id) },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         repeat(HISTORY_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -1162,8 +1194,11 @@ private fun CamelliaHistoryPager(
                     color = if (canPrev) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else androidx.compose.ui.graphics.Color.Transparent,
                     modifier = Modifier
                         .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = canPrev) { onSelectPage(currentPage - 1) },
+                        .tactileClickable(
+                            preset = TactilePreset.RoundButton,
+                            enabled = canPrev,
+                            clipShape = CircleShape,
+                        ) { onSelectPage(currentPage - 1) },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         AppIcon(
@@ -1184,8 +1219,10 @@ private fun CamelliaHistoryPager(
                         modifier = Modifier
                             .height(30.dp)
                             .width(if (p >= 9) 34.dp else 30.dp)
-                            .clip(CircleShape)
-                            .clickable { onSelectPage(p) },
+                            .tactileClickable(
+                                preset = TactilePreset.RoundButton,
+                                clipShape = CircleShape,
+                            ) { onSelectPage(p) },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -1203,8 +1240,11 @@ private fun CamelliaHistoryPager(
                     color = if (canNext) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else androidx.compose.ui.graphics.Color.Transparent,
                     modifier = Modifier
                         .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = canNext) { onSelectPage(currentPage + 1) },
+                        .tactileClickable(
+                            preset = TactilePreset.RoundButton,
+                            enabled = canNext,
+                            clipShape = CircleShape,
+                        ) { onSelectPage(currentPage + 1) },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         AppIcon(
@@ -1220,44 +1260,250 @@ private fun CamelliaHistoryPager(
     }
 }
 
+private enum class FittingCardOrnament(val pivot: TransformOrigin) {
+    /** 款式 A：迷你复古黄铜小衣架挂钩 */
+    MINI_BRASS_HANGER(TransformOrigin(0.50f, 0.02f)),
+    /** 款式 B：丝带蝴蝶结金别针 */
+    RIBBON_BROOCH_PIN(TransformOrigin(0.42f, 0.04f)),
+    /** 款式 C：成衣折边织唛挂耳（带双十字红线缝扣） */
+    WOVEN_LOOP_TAB(TransformOrigin(0.50f, 0.03f)),
+}
+
+/**
+ * 衣帽间穿搭定妆卡（个性化试穿记录卡片）：
+ * - 顶端按记录稳定散列呈现黄铜小衣架、蝴蝶结金别针或成衣织唛挂耳；
+ * - 接入微风 + 重力传感器 + 手指点按钟摆轻颤物理效果，绕顶部挂点自然摆动。
+ */
 @Composable
-private fun HistoryTile(outfit: Outfit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HistoryTile(
+    outfit: Outfit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    colIdx: Int = 0,
+) {
+    val extra = MaterialTheme.extraColors
+    val scheme = MaterialTheme.colorScheme
     val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
-    Column(
-        modifier
-            .clip(FeedCardShape)
-            .background(MaterialTheme.extraColors.card)
-            .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant, FeedCardShape)
-            .clickable(onClick = onClick),
+    val ornaments = FittingCardOrnament.entries
+    val ornament = remember(outfit.id) {
+        ornaments[(outfit.id.hashCode().ushr(1)) % ornaments.size]
+    }
+    val restingTilt = if (colIdx % 2 == 0) -0.65f else 0.65f
+    val interactionSource = remember(outfit.id) { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier.breezeCard(
+            phaseKey = "outfit_${outfit.id}",
+            interactionSource = interactionSource,
+            preset = BreezePreset.FittingHangtag,
+            pivotOverride = ornament.pivot,
+            restingTiltDeg = restingTilt,
+        ),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Box(Modifier.padding(start = 5.dp, end = 5.dp, top = 5.dp)) {
-            GeneratedImage(
-                path = outfit.views.firstOrNull()?.let(outfit::image),
-                modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(12.dp)),
-                aiGenerated = true,
+        Column(
+            Modifier
+                .padding(top = 11.dp)
+                .shadow(2.5.dp, FeedCardShape, ambientColor = extra.paperShadow, spotColor = extra.paperShadow)
+                .clip(FeedCardShape)
+                .background(extra.card)
+                .border(0.75.dp, scheme.outlineVariant, FeedCardShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                ),
+        ) {
+            Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp)) {
+                GeneratedImage(
+                    path = outfit.views.firstOrNull()?.let(outfit::image),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(12.dp)),
+                    aiGenerated = true,
+                )
+                // 四角极淡取景器对焦微角线
+                Canvas(Modifier.matchParentSize().padding(5.dp)) {
+                    val tick = 6.dp.toPx()
+                    val tickColor = Color.White.copy(alpha = 0.42f)
+                    val sw = 0.9.dp.toPx()
+                    drawLine(tickColor, Offset(0f, 0f), Offset(tick, 0f), sw)
+                    drawLine(tickColor, Offset(0f, 0f), Offset(0f, tick), sw)
+                    drawLine(tickColor, Offset(size.width, 0f), Offset(size.width - tick, 0f), sw)
+                    drawLine(tickColor, Offset(size.width, 0f), Offset(size.width, tick), sw)
+                }
+                if (outfit.views.size > 1) {
+                    ViewAngleMiniHangtag(
+                        text = outfit.views.map { stringResource(it.labelRes()).take(1) }.joinToString("·"),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    )
+                }
+            }
+            Text(
+                outfit.name,
+                fontSize = 13.8.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
             )
-            if (outfit.views.size > 1) {
-                ImageLabel(
-                    outfit.views.map { stringResource(it.labelRes()).take(1) }.joinToString("·"),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            // 缝纫虚线分割线 + 复古日期戳与单品计数章
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .height(1.dp),
+            ) {
+                drawLine(
+                    color = scheme.outlineVariant,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 0.8.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5.dp.toPx(), 2.8.dp.toPx())),
                 )
             }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "✦ " + format.format(Date(outfit.createdAt)),
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                val pieceCount = outfit.worn.size
+                if (pieceCount > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.primaryContainer.copy(alpha = 0.65f),
+                        contentColor = extra.brand,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v2_history_piece_count, pieceCount),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
+                        )
+                    }
+                }
+            }
         }
-        Text(
-            outfit.name,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
-        )
-        Text(
-            format.format(Date(outfit.createdAt)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp),
-        )
+
+        // 顶端衣帽间立体挂件
+        FittingCardTopOrnament(ornament = ornament)
+    }
+}
+
+@Composable
+private fun FittingCardTopOrnament(ornament: FittingCardOrnament) {
+    val extra = MaterialTheme.extraColors
+    when (ornament) {
+        FittingCardOrnament.MINI_BRASS_HANGER -> Canvas(Modifier.size(32.dp, 15.dp)) {
+            val cx = size.width / 2f
+            val gold = extra.starAmber
+            drawArc(
+                color = gold,
+                startAngle = 180f,
+                sweepAngle = 250f,
+                useCenter = false,
+                topLeft = Offset(cx - 3.dp.toPx(), 0.8.dp.toPx()),
+                size = Size(6.dp.toPx(), 6.dp.toPx()),
+                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+            )
+            val shoulder = Path().apply {
+                moveTo(cx, 6.8.dp.toPx())
+                lineTo(3.dp.toPx(), 13.dp.toPx())
+                lineTo(size.width - 3.dp.toPx(), 13.dp.toPx())
+                close()
+            }
+            drawPath(shoulder, gold, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(gold, radius = 1.8.dp.toPx(), center = Offset(cx, 13.dp.toPx()))
+        }
+        FittingCardOrnament.RIBBON_BROOCH_PIN -> Canvas(
+            Modifier
+                .size(30.dp, 14.dp)
+                .offset(x = (-8).dp, y = 2.dp),
+        ) {
+            val cx = size.width / 2f
+            val cy = 8.dp.toPx()
+            drawLine(
+                color = extra.starAmber,
+                start = Offset(2.dp.toPx(), cy),
+                end = Offset(size.width - 2.dp.toPx(), cy),
+                strokeWidth = 1.4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            val left = Path().apply {
+                moveTo(cx, cy)
+                cubicTo(cx - 6.dp.toPx(), cy - 4.dp.toPx(), cx - 6.5.dp.toPx(), cy + 3.5.dp.toPx(), cx, cy + 1.dp.toPx())
+                close()
+            }
+            val right = Path().apply {
+                moveTo(cx, cy)
+                cubicTo(cx + 6.dp.toPx(), cy - 4.dp.toPx(), cx + 6.5.dp.toPx(), cy + 3.5.dp.toPx(), cx, cy + 1.dp.toPx())
+                close()
+            }
+            drawPath(left, extra.brand)
+            drawPath(right, extra.brand)
+            drawCircle(Color(0xFFFFF8F0), radius = 1.5.dp.toPx(), center = Offset(cx, cy + 0.3.dp.toPx()))
+        }
+        FittingCardOrnament.WOVEN_LOOP_TAB -> Canvas(Modifier.size(18.dp, 14.dp)) {
+            val w = size.width
+            val h = size.height
+            drawRoundRect(
+                color = extra.starAmberSoft,
+                topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                size = Size(w - 2.dp.toPx(), h),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+            )
+            drawRoundRect(
+                color = extra.starAmber.copy(alpha = 0.65f),
+                topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                size = Size(w - 2.dp.toPx(), h),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                style = Stroke(width = 0.85.dp.toPx()),
+            )
+            // 双十字手工锁线针脚 × ×
+            listOf(w * 0.34f, w * 0.66f).forEach { sx ->
+                val sy = h - 3.dp.toPx()
+                val d = 1.6.dp.toPx()
+                drawLine(extra.brand, Offset(sx - d, sy - d), Offset(sx + d, sy + d), 1.05.dp.toPx(), StrokeCap.Round)
+                drawLine(extra.brand, Offset(sx + d, sy - d), Offset(sx - d, sy + d), 1.05.dp.toPx(), StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** 迷你穿孔吊牌式视角角标（正·侧·背） */
+@Composable
+private fun ViewAngleMiniHangtag(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val extra = MaterialTheme.extraColors
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 10.dp, bottomEnd = 10.dp),
+        color = extra.imageLabel,
+        contentColor = Color.White,
+        border = BorderStroke(0.6.dp, extra.starAmber.copy(alpha = 0.55f)),
+    ) {
+        Row(
+            Modifier.padding(start = 6.dp, end = 8.dp, top = 2.5.dp, bottom = 2.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(extra.starAmber),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(text, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -1278,10 +1524,16 @@ internal fun TryOnBiuGenerateButton(
     modifier: Modifier = Modifier,
 ) {
     val extra = MaterialTheme.extraColors
+    val motionAllowed = rememberMotionAllowed()
     val containerColor by animateColorAsState(
         targetValue = if (sent) SentSageColor else extra.brand,
         animationSpec = tween(240),
         label = "biu-btn-color",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (sent) Color.White else MaterialTheme.colorScheme.onPrimary,
+        animationSpec = tween(240),
+        label = "biu-btn-content-color",
     )
     val buttonScale by animateFloatAsState(
         targetValue = if (sent) 1.03f else 1f,
@@ -1289,14 +1541,21 @@ internal fun TryOnBiuGenerateButton(
         label = "biu-btn-scale",
     )
     val flightAnim = remember { Animatable(0f) }
-    SafePeriodicMotionEffect(key = dispatchToken) {
-        if (dispatchToken <= 0) return@SafePeriodicMotionEffect
-        flightAnim.snapTo(0.01f)
-        flightAnim.animateTo(1f, tween(durationMillis = 780, easing = FastOutSlowInEasing))
-        flightAnim.snapTo(0f)
+    var lastFlownToken by remember { mutableIntStateOf(dispatchToken) }
+    LaunchedEffect(dispatchToken) {
+        if (dispatchToken <= 0 || dispatchToken == lastFlownToken) return@LaunchedEffect
+        lastFlownToken = dispatchToken
+        if (!motionAllowed || currentCoroutineContext()[InfiniteAnimationPolicy] != null) return@LaunchedEffect
+        try {
+            flightAnim.snapTo(0.01f)
+            flightAnim.animateTo(1f, tween(durationMillis = 780, easing = FastOutSlowInEasing))
+        } finally {
+            flightAnim.snapTo(0f)
+        }
     }
     val flight = flightAnim.value
 
+    val btnInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
@@ -1304,14 +1563,16 @@ internal fun TryOnBiuGenerateButton(
         Button(
             onClick = onClick,
             enabled = enabled,
+            interactionSource = btnInteraction,
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = containerColor,
-                contentColor = Color.White,
+                contentColor = contentColor,
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .tactilePress(btnInteraction, TactilePreset.PrimaryButton, enabled = enabled)
                 .graphicsLayer {
                     scaleX = buttonScale
                     scaleY = buttonScale
@@ -1488,8 +1749,7 @@ internal fun TryOnDispatchedBanner(
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onViewProgress),
+                    .tactileClickable(preset = TactilePreset.PetalPill, clipShape = CircleShape, onClick = onViewProgress),
             ) {
                 Text(
                     text = stringResource(R.string.v2_tryon_biu_view_progress),

@@ -39,6 +39,8 @@ import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.ViewsProgress
 import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -90,9 +92,12 @@ fun ModelTile(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(3f / 4f)
-                .clip(MaterialTheme.shapes.medium)
-                .border(selectionBorder(selected), MaterialTheme.shapes.medium)
-                .clickable(onClick = onClick),
+                .tactileClickable(
+                    preset = TactilePreset.SoftCard,
+                    clipShape = MaterialTheme.shapes.medium,
+                    onClick = onClick,
+                )
+                .border(selectionBorder(selected), MaterialTheme.shapes.medium),
         ) {
             ModelImageOrPlaceholder(profile.frontImage, Modifier.fillMaxSize())
             if (generating) GeneratingOverlay()

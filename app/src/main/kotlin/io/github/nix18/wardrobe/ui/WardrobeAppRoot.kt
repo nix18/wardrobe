@@ -7,12 +7,27 @@ import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import io.github.nix18.wardrobe.ui.components.atelier.LocalBreezePhysics
+import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongWhisperController
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongWhisperHost
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.rememberBreezePhysicsState
+import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactileSelectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,6 +121,12 @@ enum class TopLevelDestination(
 fun WardrobeAppRoot(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     WardrobeTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
+        val breezePhysics = rememberBreezePhysicsState()
+        val whisperController = remember { RongrongWhisperController() }
+        CompositionLocalProvider(
+            LocalBreezePhysics provides breezePhysics,
+            LocalRongrongWhisper provides whisperController,
+        ) {
         val navController = rememberNavController()
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -121,6 +142,15 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         val backStackEntry by navController.currentBackStackEntryAsState()
         val destination = backStackEntry?.destination
         val current = TopLevelDestination.entries.firstOrNull { destination.isOn(it) }
+        LaunchedEffect(current) {
+            when (current) {
+                TopLevelDestination.WARDROBE -> whisperController.onTopLevelChanged(RongrongScene.WARDROBE)
+                TopLevelDestination.SEARCH -> whisperController.onTopLevelChanged(RongrongScene.SEARCH)
+                TopLevelDestination.TRY_ON -> whisperController.onTopLevelChanged(RongrongScene.TRY_ON)
+                TopLevelDestination.SETTINGS -> whisperController.onTopLevelChanged(RongrongScene.ME)
+                null -> whisperController.onLeaveTopLevel()
+            }
+        }
 
         // 底栏中间的添加按钮：拍照 / 相册（同一件衣物）/ 批量导入（每张一件）
         var showAddSheet by remember { mutableStateOf(false) }
@@ -173,22 +203,27 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
             gesturesEnabled = drawerState.isOpen,
             drawerContent = { AppDrawer(taskCount = taskCount, onEntry = onDrawerItem, visible = drawerVisible) },
         ) {
-            // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
-            AppNavHost(
-                navController = navController,
-                onNavigateTopLevel = { navController.navigateTopLevel(it) },
-                onOpenDrawer = { scope.launch { drawerState.open() } },
-                onOpenDedupe = openDedupe,
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                bottomBar = { destination ->
-                    BottomBar(
-                        current = destination,
-                        onSelect = { if (it != destination) navController.navigateTopLevel(it) },
-                        onAdd = { showAddSheet = true },
-                        badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
-                    )
-                },
-            )
+            RongrongWhisperHost(
+                controller = whisperController,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
+                AppNavHost(
+                    navController = navController,
+                    onNavigateTopLevel = { navController.navigateTopLevel(it) },
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenDedupe = openDedupe,
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                    bottomBar = { destination ->
+                        BottomBar(
+                            current = destination,
+                            onSelect = { if (it != destination) navController.navigateTopLevel(it) },
+                            onAdd = { showAddSheet = true },
+                            badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
+                        )
+                    },
+                )
+            }
         }
 
         // 首次打开或隐私政策更新后：同意才能使用，不同意则退出
@@ -220,6 +255,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
                 onGallery = { showAddSheet = false; singlePickers.pickMultiple() },
                 onBatch = { showAddSheet = false; batchPickers.pickMultiple() },
             )
+        }
         }
     }
 }
@@ -291,11 +327,24 @@ private fun NavItem(
         if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f) else MaterialTheme.extraColors.navBar.copy(alpha = 0f),
         label = "nav-pill",
     )
+    val motionAllowed = rememberMotionAllowed()
+    val jingle = remember { Animatable(0f) }
+    LaunchedEffect(selected) {
+        if (selected && motionAllowed) {
+            jingle.snapTo(-7f)
+            jingle.animateTo(0f, spring(dampingRatio = 0.36f, stiffness = 420f))
+        }
+    }
     Column(
         modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(22.dp))
-            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item) }),
+            .tactileSelectable(
+                selected = selected,
+                preset = TactilePreset.PetalPill,
+                role = Role.Tab,
+                clipShape = RoundedCornerShape(22.dp),
+                onClick = { onSelect(item) },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -306,7 +355,16 @@ private fun NavItem(
                 .padding(horizontal = 12.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(item.icon, null, tint = color, size = 22.dp)
+            AppIcon(
+                item.icon,
+                null,
+                tint = color,
+                size = 22.dp,
+                modifier = Modifier.graphicsLayer {
+                    transformOrigin = TransformOrigin(0.5f, 0.15f)
+                    rotationZ = jingle.value
+                },
+            )
             if (badge > 0) {
                 CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp))
             }
@@ -347,22 +405,43 @@ internal fun CountBadge(count: Int, modifier: Modifier = Modifier) {
 @Composable
 private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val extra = MaterialTheme.extraColors
+    val motionAllowed = rememberMotionAllowed()
+    val scope = rememberCoroutineScope()
+    val spinAnim = remember { Animatable(0f) }
     Box(modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .size(46.dp)
-                .clip(CircleShape)
+                .tactileClickable(
+                    preset = TactilePreset.WaxSealFab,
+                    role = Role.Button,
+                    clipShape = CircleShape,
+                    onClick = {
+                        if (motionAllowed) {
+                            scope.launch {
+                                spinAnim.snapTo(0f)
+                                spinAnim.animateTo(90f, spring(dampingRatio = 0.45f, stiffness = 380f))
+                            }
+                        }
+                        onClick()
+                    },
+                )
                 .background(extra.brand)
                 .atelierFrame(
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.42f),
                     inset = 3.5.dp,
                     cornerRadius = 20.dp,
                     strokeWidth = 0.9.dp,
-                )
-                .clickable(role = Role.Button, onClick = onClick),
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(R.drawable.ic_plus_bold, stringResource(R.string.nav_add), tint = MaterialTheme.colorScheme.onPrimary, size = 21.dp)
+            AppIcon(
+                R.drawable.ic_plus_bold,
+                stringResource(R.string.nav_add),
+                tint = MaterialTheme.colorScheme.onPrimary,
+                size = 21.dp,
+                modifier = Modifier.graphicsLayer { rotationZ = spinAnim.value },
+            )
         }
     }
 }
@@ -432,8 +511,12 @@ private fun AddOption(
         border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick),
+            .tactileClickable(
+                preset = TactilePreset.SoftCard,
+                role = Role.Button,
+                clipShape = MaterialTheme.shapes.medium,
+                onClick = onClick,
+            ),
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

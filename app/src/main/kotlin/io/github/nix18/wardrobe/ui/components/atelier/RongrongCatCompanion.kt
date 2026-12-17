@@ -1,7 +1,9 @@
 package io.github.nix18.wardrobe.ui.components.atelier
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -13,30 +15,41 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -44,31 +57,447 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.InfiniteAnimationPolicy
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.theme.extraColors
-import kotlinx.coroutines.delay
+import java.util.Calendar
+import kotlin.math.abs
 import kotlin.random.Random
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 
 /**
- * 原创衣帽间陪伴猫咪「绒绒（Rongrong）」：
- * 一只系着干枯山茶粉丝带蝴蝶结、窝在尤加利丝绒软垫上的奶油杏色长毛小猫。
- * 轻触「摸摸头」时不会躲闪，而是舒服地歪头眯起笑眼呼噜噜，飘起小爱心并展开一张和纸胶带穿搭手记便签。
+ * 原创小衣柜陪伴猫咪「绒绒（Rongrong）」：
+ * 系着豆沙粉丝带蝴蝶结、窝在尤加利丝绒软垫上的奶油杏色长毛小猫。
+ * - 悬浮气泡采用零布局挤占无焦点 [Popup]，顶栏标题与图标按钮实现 0px 位移；
+ * - 支持进场主动打招呼（分时段随机问候）、停留定时轻声搭话与操作事件即时回应。
  */
 enum class RongrongMood {
-    /** 日常慵懒窝垫款：系着山茶玫瑰丝带结安静眨眼摇尾巴 */
+    /** 日常慵懒窝垫款 */
     COZY,
-    /** 穿搭理衣款：爪边拨弄一颗香槟金小毛线球（后台 AI 识图或生图进行中） */
+    /** 穿搭理衣款：爪边拨弄香槟金小毛线球（后台 AI 识图或生图进行中） */
     STYLING,
-    /** 心头好收藏款：怀抱一朵山茶小花 */
+    /** 心头好收藏款：飘起水彩小爱心 */
     HEART,
-    /** 梳妆台夜灯款：依偎在暖琥珀微光旁犯困打呼（深色模式） */
+    /** 梳妆台夜灯款（深色模式/深夜） */
     EVENING,
+}
+
+enum class RongrongScene {
+    WARDROBE,
+    SEARCH,
+    TRY_ON,
+    ME,
+}
+
+enum class WhisperPriority(val level: Int) {
+    IDLE_CHATTER(1),
+    ENTRY_GREETING(2),
+    EVENT(3),
+    USER_PET(4),
+}
+
+enum class RongrongEvent {
+    CATEGORY_SWITCH,
+    FAVORITE_ON,
+    VIEW_MODE_SWITCH,
+    INSPIRATION_OPEN,
+    TRYON_PICK_GARMENT,
+    TRYON_DISPATCH,
+    DEDUPE_CHECK,
+}
+
+data class WhisperMessage(
+    val token: Long,
+    val scene: RongrongScene,
+    @param:StringRes val resId: Int,
+    val priority: WhisperPriority,
+    val moodOverride: RongrongMood? = null,
+    val waving: Boolean = false,
+    val durationMs: Long = 3_800L,
+)
+
+@Stable
+class RongrongWhisperController {
+    var activeWhisper by mutableStateOf<WhisperMessage?>(null)
+        private set
+
+    internal var hasRootHost by mutableStateOf(false)
+    internal var hostRootBounds by mutableStateOf(IntRect.Zero)
+    internal val anchorBounds = mutableStateMapOf<RongrongScene, IntRect>()
+
+    private var nextToken = 1L
+    private var lastAnyDismissOrShowMs = 0L
+    private var lastEventMs = 0L
+    private var lastEventType: RongrongEvent? = null
+    private val lastSceneGreetMs = mutableMapOf<RongrongScene, Long>()
+    private val recentResIds = ArrayDeque<Int>(4)
+
+    internal fun updateAnchor(scene: RongrongScene, bounds: IntRect) {
+        if (anchorBounds[scene] != bounds) {
+            anchorBounds[scene] = bounds
+        }
+    }
+
+    fun dismiss(onlyToken: Long? = null, nowMs: Long = System.currentTimeMillis()) {
+        val current = activeWhisper ?: return
+        if (onlyToken == null || current.token == onlyToken) {
+            activeWhisper = null
+            lastAnyDismissOrShowMs = nowMs
+        }
+    }
+
+    /** 切换顶级 Tab 时收起旧场景气泡，防止跨页残留悬停或高优气泡孤立导致后续页面无法问候 */
+    fun onTopLevelChanged(newScene: RongrongScene) {
+        val current = activeWhisper ?: return
+        if (current.scene != newScene) {
+            activeWhisper = null
+        }
+    }
+
+    /** 进入二级页面时收起当前气泡，防止返回顶级页面时旧气泡“复现” */
+    fun onLeaveTopLevel() {
+        if (activeWhisper != null) {
+            activeWhisper = null
+        }
+    }
+
+    /** 进场主动问候：按本地时段 + 页面情境随机挑选，带冷却节流不刷屏 */
+    fun tryGreetOnEnter(scene: RongrongScene, nowMs: Long = System.currentTimeMillis()) {
+        val current = activeWhisper
+        if (current != null && current.priority.level >= WhisperPriority.EVENT.level) return
+        if (lastAnyDismissOrShowMs > 0L && nowMs - lastAnyDismissOrShowMs < 14_000L) return
+        val prevSceneMs = lastSceneGreetMs[scene] ?: 0L
+        if (prevSceneMs > 0L && nowMs - prevSceneMs < 75_000L) return
+
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val timeGreeting = when (hour) {
+            in 5..10 -> R.string.v2_cat_greet_morning
+            in 11..17 -> R.string.v2_cat_greet_afternoon
+            in 18..22 -> R.string.v2_cat_greet_evening
+            else -> R.string.v2_cat_evening
+        }
+        val pool = when (scene) {
+            RongrongScene.WARDROBE -> listOf(timeGreeting, R.string.v2_cat_purr_1, R.string.v2_cat_purr_2)
+            RongrongScene.TRY_ON -> listOf(R.string.v2_cat_greet_tryon, timeGreeting)
+            RongrongScene.ME -> listOf(R.string.v2_cat_greet_me, timeGreeting)
+            RongrongScene.SEARCH -> listOf(R.string.v2_cat_event_category, timeGreeting)
+        }
+        lastSceneGreetMs[scene] = nowMs
+        publish(
+            scene = scene,
+            resId = pickFresh(pool),
+            priority = WhisperPriority.ENTRY_GREETING,
+            waving = true,
+            durationMs = 3_900L,
+            nowMs = nowMs,
+        )
+    }
+
+    /** 停留页面每 25~35 秒定时轻声搭话 */
+    fun tryEmitIdleChatter(
+        scene: RongrongScene,
+        isStylingBusy: Boolean = false,
+        favoritesMode: Boolean = false,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        if (activeWhisper != null) return
+        if (lastAnyDismissOrShowMs > 0L && nowMs - lastAnyDismissOrShowMs < 15_000L) return
+        val pool = when {
+            isStylingBusy -> listOf(R.string.v2_cat_styling)
+            favoritesMode -> listOf(R.string.v2_cat_favorites, R.string.v2_cat_purr_2)
+            scene == RongrongScene.TRY_ON -> listOf(
+                R.string.v2_cat_greet_tryon,
+                R.string.v2_cat_idle_mix,
+                R.string.v2_cat_purr_1,
+            )
+            else -> listOf(
+                R.string.v2_cat_purr_1,
+                R.string.v2_cat_purr_2,
+                R.string.v2_cat_idle_mix,
+                R.string.v2_cat_idle_weather,
+            )
+        }
+        publish(
+            scene = scene,
+            resId = pickFresh(pool),
+            priority = WhisperPriority.IDLE_CHATTER,
+            moodOverride = if (isStylingBusy) RongrongMood.STYLING else null,
+            waving = false,
+            durationMs = 3_800L,
+            nowMs = nowMs,
+        )
+    }
+
+    /** 用户操作事件即时回应 */
+    fun onEvent(
+        event: RongrongEvent,
+        scene: RongrongScene = activeWhisper?.scene ?: RongrongScene.WARDROBE,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        if (event == lastEventType && nowMs - lastEventMs < 1_400L) return
+        val current = activeWhisper
+        if (current != null && current.priority == WhisperPriority.USER_PET && nowMs - lastAnyDismissOrShowMs < 1_000L) {
+            return
+        }
+        lastEventType = event
+        lastEventMs = nowMs
+
+        val (pool, mood, wave) = when (event) {
+            RongrongEvent.CATEGORY_SWITCH -> Triple(
+                listOf(R.string.v2_cat_event_category, R.string.v2_cat_idle_mix),
+                null,
+                false,
+            )
+            RongrongEvent.FAVORITE_ON -> Triple(
+                listOf(R.string.v2_cat_favorites),
+                RongrongMood.HEART,
+                true,
+            )
+            RongrongEvent.VIEW_MODE_SWITCH, RongrongEvent.INSPIRATION_OPEN -> Triple(
+                listOf(R.string.v2_cat_event_view_deck, R.string.v2_cat_idle_mix),
+                null,
+                true,
+            )
+            RongrongEvent.TRYON_PICK_GARMENT -> Triple(
+                listOf(R.string.v2_cat_event_tryon_pick, R.string.v2_cat_greet_tryon),
+                null,
+                false,
+            )
+            RongrongEvent.TRYON_DISPATCH -> Triple(
+                listOf(R.string.v2_cat_styling),
+                RongrongMood.STYLING,
+                true,
+            )
+            RongrongEvent.DEDUPE_CHECK -> Triple(
+                listOf(R.string.v2_cat_event_dedupe),
+                RongrongMood.STYLING,
+                true,
+            )
+        }
+        publish(
+            scene = scene,
+            resId = pickFresh(pool),
+            priority = WhisperPriority.EVENT,
+            moodOverride = mood,
+            waving = wave,
+            durationMs = 3_600L,
+            nowMs = nowMs,
+        )
+    }
+
+    /** 用户主动摸摸头：0 冷却即刻换一句俏皮回应 */
+    fun onUserPet(
+        scene: RongrongScene,
+        effectiveMood: RongrongMood,
+        favoritesMode: Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val pool = when {
+            effectiveMood == RongrongMood.STYLING -> listOf(R.string.v2_cat_styling, R.string.v2_cat_purr_1)
+            favoritesMode || effectiveMood == RongrongMood.HEART -> listOf(
+                R.string.v2_cat_favorites,
+                R.string.v2_cat_purr_2,
+            )
+            effectiveMood == RongrongMood.EVENING -> listOf(
+                R.string.v2_cat_evening,
+                R.string.v2_cat_purr_1,
+                R.string.v2_cat_greet_evening,
+            )
+            scene == RongrongScene.TRY_ON -> listOf(
+                R.string.v2_cat_greet_tryon,
+                R.string.v2_cat_event_tryon_pick,
+                R.string.v2_cat_purr_1,
+                R.string.v2_cat_idle_mix,
+            )
+            scene == RongrongScene.ME -> listOf(
+                R.string.v2_cat_greet_me,
+                R.string.v2_cat_purr_2,
+                R.string.v2_cat_idle_weather,
+            )
+            scene == RongrongScene.SEARCH -> listOf(
+                R.string.v2_cat_event_dedupe,
+                R.string.v2_cat_event_category,
+                R.string.v2_cat_idle_mix,
+            )
+            else -> listOf(
+                R.string.v2_cat_purr_1,
+                R.string.v2_cat_purr_2,
+                R.string.v2_cat_idle_mix,
+                R.string.v2_cat_idle_weather,
+                R.string.v2_cat_greet_afternoon,
+            )
+        }
+        publish(
+            scene = scene,
+            resId = pickFresh(pool),
+            priority = WhisperPriority.USER_PET,
+            moodOverride = if (favoritesMode) RongrongMood.HEART else null,
+            waving = true,
+            durationMs = 4_000L,
+            nowMs = nowMs,
+        )
+    }
+
+    private fun pickFresh(pool: List<Int>): Int {
+        if (pool.size <= 1) return pool.first()
+        val candidates = pool.filterNot { it in recentResIds }.ifEmpty { pool.filterNot { it == recentResIds.lastOrNull() } }
+        val chosen = candidates.ifEmpty { pool }.random()
+        if (recentResIds.size >= 3) recentResIds.removeFirst()
+        recentResIds.addLast(chosen)
+        return chosen
+    }
+
+    private fun publish(
+        scene: RongrongScene,
+        @StringRes resId: Int,
+        priority: WhisperPriority,
+        moodOverride: RongrongMood? = null,
+        waving: Boolean = false,
+        durationMs: Long = 3_800L,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        lastAnyDismissOrShowMs = nowMs
+        activeWhisper = WhisperMessage(
+            token = nextToken++,
+            scene = scene,
+            resId = resId,
+            priority = priority,
+            moodOverride = moodOverride,
+            waving = waving,
+            durationMs = durationMs,
+        )
+    }
+}
+
+val LocalRongrongWhisper = staticCompositionLocalOf<RongrongWhisperController?> { null }
+
+/**
+ * 根级无拦截悬浮气泡宿主（置于 [ModalNavigationDrawer] 内容层）：
+ * - 统一托管气泡自动收起计时器，切换顶级 Tab 或进入二级页时绝不遗留僵尸状态；
+ * - 气泡采用同窗口纯展示型 Compose 浮层（零 `Popup` 子窗口、零指针修饰符），顶栏 `0px` 挤占，
+ *   且气泡正下方的按钮点击与列表滑动手势 100% 原生穿透。
+ */
+@Composable
+fun RongrongWhisperHost(
+    controller: RongrongWhisperController,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    DisposableEffect(controller) {
+        controller.hasRootHost = true
+        onDispose { controller.hasRootHost = false }
+    }
+
+    // 根级有限时长自动收起（用常规 LaunchedEffect 确保无障碍关闭动画时气泡也能按时消失）
+    LaunchedEffect(controller.activeWhisper?.token) {
+        val current = controller.activeWhisper ?: return@LaunchedEffect
+        delay(current.durationMs)
+        controller.dismiss(current.token)
+    }
+
+    Box(
+        modifier = modifier.onGloballyPositioned { coords ->
+            controller.hostRootBounds = coords.boundsInRoot().roundToIntRect()
+        },
+    ) {
+        content()
+        RongrongWhisperOverlay(controller = controller)
+    }
+}
+
+@Composable
+private fun RongrongWhisperOverlay(controller: RongrongWhisperController) {
+    val active = controller.activeWhisper
+    val bubbleVisibleState = remember { MutableTransitionState(false) }
+    bubbleVisibleState.targetState = active != null
+    var lastMessage by remember { mutableStateOf<WhisperMessage?>(null) }
+    if (active != null) lastMessage = active
+
+    val displayMsg = active ?: lastMessage ?: return
+    if (!bubbleVisibleState.currentState && !bubbleVisibleState.targetState) return
+    val anchorRoot = controller.anchorBounds[displayMsg.scene] ?: return
+    val hostRoot = controller.hostRootBounds
+
+    val density = LocalDensity.current
+    val marginPx = with(density) { 10.dp.roundToPx() }
+    val gapPx = with(density) { 3.dp.roundToPx() }
+    val tailPadPx = with(density) { 18.dp.toPx() }
+    var tailCenterXPx by remember { mutableFloatStateOf(with(density) { 160.dp.toPx() }) }
+    val positionProvider = remember(marginPx, gapPx, tailPadPx) {
+        CatWhisperPopupPositionProvider(
+            horizontalMarginPx = marginPx,
+            verticalGapPx = gapPx,
+            tailEdgePaddingPx = tailPadPx,
+            onTailOffsetMeasured = { measured ->
+                if (abs(measured - tailCenterXPx) > 0.75f) {
+                    tailCenterXPx = measured
+                }
+            },
+        )
+    }
+
+    Layout(
+        modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+        content = {
+            AnimatedVisibility(
+                visibleState = bubbleVisibleState,
+                enter = fadeIn(tween(170)) + scaleIn(
+                    tween(210),
+                    initialScale = 0.88f,
+                    transformOrigin = TransformOrigin(0.85f, 0f),
+                ),
+                exit = fadeOut(tween(180)) + scaleOut(
+                    tween(180),
+                    targetScale = 0.92f,
+                    transformOrigin = TransformOrigin(0.85f, 0f),
+                ),
+            ) {
+                FloatingWhisperBubble(
+                    text = stringResource(displayMsg.resId),
+                    tailCenterXPx = tailCenterXPx,
+                )
+            }
+        },
+    ) { measurables, constraints ->
+        val measurable = measurables.firstOrNull()
+        if (measurable == null || anchorRoot.width <= 0) {
+            return@Layout layout(0, 0) {}
+        }
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeable = measurable.measure(loose)
+        val relAnchor = IntRect(
+            left = anchorRoot.left - hostRoot.left,
+            top = anchorRoot.top - hostRoot.top,
+            right = anchorRoot.right - hostRoot.left,
+            bottom = anchorRoot.bottom - hostRoot.top,
+        )
+        val pos = positionProvider.calculatePosition(
+            anchorBounds = relAnchor,
+            windowSize = IntSize(constraints.maxWidth, constraints.maxHeight),
+            layoutDirection = layoutDirection,
+            popupContentSize = IntSize(placeable.width, placeable.height),
+        )
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place(pos.x, pos.y)
+        }
+    }
 }
 
 @Composable
@@ -76,70 +505,70 @@ fun InteractiveRongrong(
     modifier: Modifier = Modifier,
     mood: RongrongMood? = null,
     favoritesMode: Boolean = false,
+    scene: RongrongScene = RongrongScene.WARDROBE,
     spriteSize: Dp = 48.dp,
 ) {
+    val controller = LocalRongrongWhisper.current ?: remember { RongrongWhisperController() }
+    val active = controller.activeWhisper?.takeIf { it.scene == scene }
+    val speaking = active != null
+
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.35f
     val effectiveMood = when {
+        active?.moodOverride != null -> active.moodOverride
         mood != null -> mood
         favoritesMode -> RongrongMood.HEART
         isDark -> RongrongMood.EVENING
         else -> RongrongMood.COZY
     }
     val haptic = LocalHapticFeedback.current
+    val latestMood by rememberUpdatedState(mood)
+    val latestFavoritesMode by rememberUpdatedState(favoritesMode)
 
-    var purring by remember { mutableStateOf(false) }
-    var petCounter by remember { mutableIntStateOf(0) }
+    // 进场主动打招呼 + 停留页面每 25~35 秒定时轻声搭话（受 SafePeriodicMotionEffect 保护，单测与关动画模式零阻塞）
+    SafePeriodicMotionEffect(key = scene) {
+        delay(550L)
+        controller.tryGreetOnEnter(scene)
+        while (true) {
+            val waitMs = 25_000L + Random.nextLong(10_001L)
+            delay(waitMs)
+            controller.tryEmitIdleChatter(
+                scene = scene,
+                isStylingBusy = latestMood == RongrongMood.STYLING,
+                favoritesMode = latestFavoritesMode,
+            )
+        }
+    }
 
-    // 摸摸头时亲昵地微歪脑袋蹭手心（原地撒娇，不做躲避位移）
+    // 独立预览或未挂载根级 RongrongWhisperHost 时的兜底自动收起计时器
+    if (!controller.hasRootHost) {
+        LaunchedEffect(active?.token) {
+            val current = active ?: return@LaunchedEffect
+            delay(current.durationMs)
+            controller.dismiss(current.token)
+        }
+    }
+
     val affectionateTilt by animateFloatAsState(
-        targetValue = if (purring) -7f else 0f,
-        animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (speaking) -7f else 0f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
         label = "cat-purr-tilt",
     )
     val bounceScale by animateFloatAsState(
-        targetValue = if (purring) 1.07f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (speaking) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.44f, stiffness = Spring.StiffnessMedium),
         label = "cat-purr-scale",
     )
 
-    SafePeriodicMotionEffect(key = petCounter) {
-        if (purring) {
-            delay(3000)
-            purring = false
-        }
-    }
-
-    val cozyLines = listOf(
-        stringResource(R.string.v2_cat_purr_1),
-        stringResource(R.string.v2_cat_purr_2),
-    )
-    val stylingLine = stringResource(R.string.v2_cat_styling)
-    val favLine = stringResource(R.string.v2_cat_favorites)
-    val eveningLine = stringResource(R.string.v2_cat_evening)
-
-    val noteText = when {
-        effectiveMood == RongrongMood.STYLING -> stylingLine
-        favoritesMode || effectiveMood == RongrongMood.HEART -> favLine
-        effectiveMood == RongrongMood.EVENING && petCounter % 2 == 1 -> eveningLine
-        else -> cozyLines[petCounter % cozyLines.size]
-    }
-
-    Row(
-        modifier = modifier.clearAndSetSemantics {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.End,
+    // 固定 spriteSize 占位容器：仅同步锚点坐标，气泡由根级无触摸拦截浮层绘制，顶栏 0px 位移且不挡任何按钮！
+    Box(
+        modifier = modifier
+            .size(spriteSize)
+            .onGloballyPositioned { coords ->
+                controller.updateAnchor(scene, coords.boundsInRoot().roundToIntRect())
+            }
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
     ) {
-        AnimatedVisibility(
-            visible = purring,
-            enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.88f, transformOrigin = TransformOrigin(1f, 0.5f)),
-            exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0.5f)),
-        ) {
-            WashiWhisperNote(
-                text = noteText,
-                modifier = Modifier.padding(end = 6.dp).widthIn(max = 200.dp),
-            )
-        }
-
         val catLayerModifier = if (affectionateTilt != 0f || bounceScale != 1f) {
             Modifier.graphicsLayer {
                 rotationZ = affectionateTilt
@@ -149,74 +578,210 @@ fun InteractiveRongrong(
         } else {
             Modifier
         }
+
         RongrongCatAvatar(
             mood = effectiveMood,
-            purring = purring,
+            purring = speaking,
+            waving = active?.waving == true,
             size = spriteSize,
-            modifier = catLayerModifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    petCounter += 1
-                    purring = true
-                },
+            modifier = catLayerModifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                controller.onUserPet(
+                    scene = scene,
+                    effectiveMood = effectiveMood,
+                    favoritesMode = favoritesMode,
+                )
+            },
         )
     }
 }
 
+@Stable
+internal class CatWhisperPopupPositionProvider(
+    private val horizontalMarginPx: Int,
+    private val verticalGapPx: Int,
+    private val tailEdgePaddingPx: Float,
+    private val onTailOffsetMeasured: (Float) -> Unit,
+) {
+    fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val preferredX = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.right - popupContentSize.width + (anchorBounds.width / 4)
+        } else {
+            anchorBounds.left - (anchorBounds.width / 4)
+        }
+        val maxX = (windowSize.width - popupContentSize.width - horizontalMarginPx)
+            .coerceAtLeast(horizontalMarginPx)
+        val popupX = preferredX.coerceIn(horizontalMarginPx, maxX)
+
+        val belowY = anchorBounds.bottom + verticalGapPx
+        val popupY = if (belowY + popupContentSize.height <= windowSize.height - horizontalMarginPx) {
+            belowY
+        } else {
+            (anchorBounds.top - popupContentSize.height - verticalGapPx).coerceAtLeast(horizontalMarginPx)
+        }
+
+        if (popupContentSize.width > 0) {
+            val rawTailX = (anchorBounds.center.x - popupX).toFloat()
+            val safeMax = (popupContentSize.width.toFloat() - tailEdgePaddingPx).coerceAtLeast(tailEdgePaddingPx)
+            onTailOffsetMeasured(rawTailX.coerceIn(tailEdgePaddingPx, safeMax))
+        }
+        return IntOffset(popupX, popupY)
+    }
+}
+
+private class PointedWhisperShape(
+    private val tailCenterXPx: Float,
+    private val tailHeight: Dp = 6.dp,
+    private val tailHalfWidth: Dp = 6.dp,
+    private val cornerRadius: Dp = 14.dp,
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Generic(buildWhisperPath(size, density, tailCenterXPx, tailHeight, tailHalfWidth, cornerRadius))
+}
+
+private fun buildWhisperPath(
+    size: Size,
+    density: Density,
+    tailCenterXPx: Float,
+    tailHeight: Dp,
+    tailHalfWidth: Dp,
+    cornerRadius: Dp,
+): Path = with(density) {
+    val th = tailHeight.toPx()
+    val tw = tailHalfWidth.toPx()
+    val r = cornerRadius.toPx()
+    val clampedX = tailCenterXPx.coerceIn(r + tw + 2f, (size.width - r - tw - 2f).coerceAtLeast(r + tw + 2f))
+
+    val body = Path().apply {
+        addRoundRect(
+            RoundRect(
+                rect = Rect(0f, th, size.width, size.height),
+                cornerRadius = CornerRadius(r, r),
+            ),
+        )
+    }
+    val tail = Path().apply {
+        moveTo(clampedX - tw, th + 1f)
+        quadraticTo(clampedX, -0.5f, clampedX + tw, th + 1f)
+        close()
+    }
+    Path().apply {
+        op(body, tail, androidx.compose.ui.graphics.PathOperation.Union)
+    }
+}
+
 @Composable
-private fun WashiWhisperNote(
+private fun FloatingWhisperBubble(
     text: String,
+    tailCenterXPx: Float,
     modifier: Modifier = Modifier,
 ) {
     val extra = MaterialTheme.extraColors
-    Box(modifier = modifier) {
-        Surface(
-            modifier = Modifier.atelierFrame(
-                color = extra.starAmber.copy(alpha = 0.38f),
-                inset = 3.5.dp,
-                cornerRadius = 10.dp,
-                strokeWidth = 0.75.dp,
-            ),
-            shape = RoundedCornerShape(13.dp),
-            color = extra.card,
-            shadowElevation = 3.dp,
-        ) {
+    val density = LocalDensity.current
+    val shape = remember(tailCenterXPx) { PointedWhisperShape(tailCenterXPx = tailCenterXPx) }
+    val fill = extra.card
+    val strokeColor = extra.brand.copy(alpha = 0.42f)
+    val innerGold = extra.starAmber.copy(alpha = 0.34f)
+
+    Box(
+        modifier = modifier
+            .clearAndSetSemantics {}
+            .widthIn(max = 220.dp)
+            .shadow(
+                elevation = 5.dp,
+                shape = shape,
+                ambientColor = extra.paperShadow,
+                spotColor = extra.paperShadow,
+            )
+            .drawBehind {
+                val p = buildWhisperPath(size, density, tailCenterXPx, 6.dp, 6.dp, 14.dp)
+                drawPath(p, color = fill)
+                drawPath(p, color = strokeColor, style = Stroke(width = 0.9.dp.toPx()))
+                val inset = 3.2.dp.toPx()
+                val topY = 6.dp.toPx() + inset
+                if (size.width > inset * 2 && size.height > topY + inset) {
+                    drawRoundRect(
+                        color = innerGold,
+                        topLeft = Offset(inset, topY),
+                        size = Size(size.width - inset * 2, size.height - topY - inset),
+                        cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx()),
+                        style = Stroke(width = 0.65.dp.toPx()),
+                    )
+                }
+            }
+            .padding(start = 11.dp, end = 11.dp, top = 12.dp, bottom = 7.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = text,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "🐾",
+                fontSize = 9.5.sp,
             )
         }
     }
 }
 
 /**
- * 纯矢量水彩风工坊小猫「绒绒」：
- * 圆润奶杏色绒毛脸蛋、粉嫩猫耳、山茶粉丝带蝴蝶结、尤加利丝绒软垫、轻轻摇晃的蓬松尾巴与摸摸头呼噜小爱心。
+ * 纯矢量水彩风小猫「绒绒」：
+ * 支持日常眨眼、摸摸头呼噜眯眼、小爱心与主动打招呼抬起小粉肉垫招手（[waving]）。
  */
 @Composable
 fun RongrongCatAvatar(
     modifier: Modifier = Modifier,
     mood: RongrongMood = RongrongMood.COZY,
     purring: Boolean = false,
+    waving: Boolean = false,
     size: Dp = 48.dp,
 ) {
     val extra = MaterialTheme.extraColors
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.35f
 
+    val motionAllowed = rememberMotionAllowed()
     val eyeOpen = remember { Animatable(1f) }
     SafePeriodicMotionEffect(key = purring) {
+        eyeOpen.snapTo(1f)
         if (purring) return@SafePeriodicMotionEffect
         val rng = Random(19)
-        while (true) {
-            delay(4200L + rng.nextLong(2200L))
-            eyeOpen.animateTo(0.10f, tween(90))
-            eyeOpen.animateTo(1f, tween(130))
+        try {
+            while (true) {
+                delay(4200L + rng.nextLong(2200L))
+                eyeOpen.animateTo(0.10f, tween(90))
+                eyeOpen.animateTo(1f, tween(130))
+            }
+        } finally {
+            eyeOpen.snapTo(1f)
+        }
+    }
+
+    val waveAnim = remember { Animatable(0f) }
+    LaunchedEffect(waving, purring, motionAllowed) {
+        if (!waving || !motionAllowed || currentCoroutineContext()[InfiniteAnimationPolicy] != null) {
+            waveAnim.snapTo(0f)
+            return@LaunchedEffect
+        }
+        try {
+            repeat(3) {
+                waveAnim.animateTo(1f, tween(180))
+                waveAnim.animateTo(-0.4f, tween(160))
+            }
+            waveAnim.animateTo(0f, tween(160))
+        } finally {
+            waveAnim.snapTo(0f)
         }
     }
 
@@ -254,8 +819,8 @@ fun RongrongCatAvatar(
                 style = Stroke(width = 1.1f * u),
             )
 
-            // 2. 右侧蓬松轻轻摇摆的奶油小猫尾（纯色填充，零 NativeShader 开销）
-            val tailWag = breath * 3.2f * u
+            // 2. 右侧蓬松轻轻摇摆的奶油小猫尾
+            val tailWag = (breath + waveAnim.value * 0.45f) * 3.2f * u
             val tailPath = Path().apply {
                 moveTo(45f * u, 47f * u)
                 cubicTo(56f * u, 45f * u, 60f * u + tailWag, 32f * u, 52f * u + tailWag * 0.6f, 29f * u)
@@ -283,7 +848,7 @@ fun RongrongCatAvatar(
                 style = Stroke(width = 1.3f * u),
             )
 
-            // 4. 两只尖尖软萌猫耳朵（左耳与右耳 + 樱花粉内耳廓）
+            // 4. 两只尖尖软萌猫耳朵
             val leftEar = Path().apply {
                 moveTo(16.5f * u, 24f * u)
                 lineTo(13.5f * u, 10.5f * u)
@@ -327,7 +892,6 @@ fun RongrongCatAvatar(
                 topLeft = Offset(16.5f * u, 16f * u),
                 size = Size(31f * u, 23f * u),
             )
-            // 额头三条温柔浅杏纹
             listOf(29f, 32f, 35f).forEachIndexed { idx, tx ->
                 val len = if (idx == 1) 5.2f else 3.8f
                 drawLine(
@@ -352,7 +916,6 @@ fun RongrongCatAvatar(
 
             val open = eyeOpen.value
             if (purring || open < 0.32f) {
-                // 摸摸头享受呼噜笑眼 ^ ^
                 listOf(24.8f * u, 39.2f * u).forEach { ex ->
                     drawArc(
                         color = eyeDark,
@@ -377,7 +940,6 @@ fun RongrongCatAvatar(
                 }
             }
 
-            // 小粉鼻 + ω 小猫嘴
             drawCircle(Color(0xFFE58A98), radius = 1.35f * u, center = Offset(32f * u, 30.2f * u))
             val mouth = Path().apply {
                 moveTo(28.6f * u, 32.0f * u)
@@ -386,21 +948,28 @@ fun RongrongCatAvatar(
             }
             drawPath(mouth, eyeDark, style = Stroke(width = 1.35f * u, cap = StrokeCap.Round))
 
-            // 细细小胡须
             val whiskerColor = furOutline.copy(alpha = 0.65f)
             drawLine(whiskerColor, Offset(12.5f * u, 28.5f * u), Offset(18.2f * u, 29.5f * u), strokeWidth = 0.95f * u, cap = StrokeCap.Round)
             drawLine(whiskerColor, Offset(12.8f * u, 32.0f * u), Offset(18.2f * u, 31.6f * u), strokeWidth = 0.95f * u, cap = StrokeCap.Round)
             drawLine(whiskerColor, Offset(51.5f * u, 28.5f * u), Offset(45.8f * u, 29.5f * u), strokeWidth = 0.95f * u, cap = StrokeCap.Round)
             drawLine(whiskerColor, Offset(51.2f * u, 32.0f * u), Offset(45.8f * u, 31.6f * u), strokeWidth = 0.95f * u, cap = StrokeCap.Round)
 
-            // 7. 颈间干枯山茶粉丝带蝴蝶结 + 两只白色小肉垫前爪
+            // 7. 颈间丝带蝴蝶结 + 前爪（waving 时左前爪高高抬起露出粉肉垫打招呼！）
             drawSilkBow(u, extra.brand, extra.starAmber)
-            drawOval(furCream, Offset(23.5f * u, 48.2f * u), Size(6.5f * u, 4.6f * u))
-            drawOval(furOutline, Offset(23.5f * u, 48.2f * u), Size(6.5f * u, 4.6f * u), style = Stroke(width = 1.1f * u))
+            if (waving) {
+                val wx = (14.5f + waveAnim.value * 2.2f) * u
+                val wy = (35.5f - waveAnim.value * 1.8f) * u
+                drawOval(furCream, Offset(wx, wy), Size(6.8f * u, 7.6f * u))
+                drawOval(furOutline, Offset(wx, wy), Size(6.8f * u, 7.6f * u), style = Stroke(width = 1.15f * u))
+                drawCircle(earPink, radius = 1.5f * u, center = Offset(wx + 3.4f * u, wy + 4.3f * u))
+            } else {
+                drawOval(furCream, Offset(23.5f * u, 48.2f * u), Size(6.5f * u, 4.6f * u))
+                drawOval(furOutline, Offset(23.5f * u, 48.2f * u), Size(6.5f * u, 4.6f * u), style = Stroke(width = 1.1f * u))
+            }
             drawOval(furCream, Offset(34.0f * u, 48.2f * u), Size(6.5f * u, 4.6f * u))
             drawOval(furOutline, Offset(34.0f * u, 48.2f * u), Size(6.5f * u, 4.6f * u), style = Stroke(width = 1.1f * u))
 
-            // 8. 情境小物件（STYLING：金色毛线球 | HEART/purring：漂浮水彩小爱心 | EVENING：梳妆台暖灯微芒）
+            // 8. 情境小物件
             when {
                 mood == RongrongMood.STYLING -> {
                     val ballCenter = Offset(44.5f * u, 50.2f * u)

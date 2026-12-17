@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v2_wardrobe_subtitle_count">%1$d 着を収録中</string>
-    <string name="v2_wardrobe_subtitle_empty">水彩カメリアのファッション手帳</string>
+    <string name="v2_wardrobe_subtitle_empty">毎日のコーデと試着を楽しむクローゼット</string>
     <string name="v2_view_gallery">ギャラリー</string>
-    <string name="v2_view_lookbook">手帳</string>
+    <string name="v2_view_lookbook">アルバム</string>
     <string name="v2_lookbook_unassigned">未分類</string>
-    <string name="v2_cat_purr_1">Purrr~ ♪ Pick something soft &amp; lovely today ♡</string>
-    <string name="v2_cat_purr_2">Mrrp~ ♪ Every piece in your lookbook is a gem ✨</string>
-    <string name="v2_cat_styling">Sorting tags for your new clothes… ✨</string>
-    <string name="v2_cat_favorites">Purrr ♥ Only your most-loved pieces live here~</string>
-    <string name="v2_cat_evening">Evening lamp is lit ♪ Pick tomorrow’s look &amp; rest well~</string>
+    <string name="v2_cat_purr_1">ゴロゴロ～♪ 今日は気分が上がる服でお出かけしよう ♡</string>
+    <string name="v2_cat_purr_2">ニャ～♪ クローゼットの服はどれも素敵な宝物だね ✨</string>
+    <string name="v2_cat_styling">新しいお洋服のタグを整理しているよ… ✨</string>
+    <string name="v2_cat_favorites">ゴロゴロ ♥ ここにはお気に入りだけが集まってるね～</string>
+    <string name="v2_cat_evening">ナイトランプが灯ったよ ♪ 明日の服を選んでゆっくり休もう～</string>
+    <string name="v2_cat_greet_morning">おはようニャ～☀️ 今日はどのお洋服でお出かけする？</string>
+    <string name="v2_cat_greet_afternoon">ニャ～♪ 午後のひととき、クローゼットをのぞいてみよう</string>
+    <string name="v2_cat_greet_evening">こんばんはニャ 🌙 明日のコーデを決めてゆっくり休もうね～</string>
+    <string name="v2_cat_greet_tryon">試着ミラーはピカピカだよ ✨ 好きな服を合わせてみてね！</string>
+    <string name="v2_cat_greet_me">ゴロゴロ～♪ クローゼットがきれいで気持ちいいニャ 🐾</string>
+    <string name="v2_cat_idle_mix">迷ったときはカードめくりやAIコーデを試してみてね 🎴</string>
+    <string name="v2_cat_idle_weather">そよ風が心地いいニャ～気温に合わせて羽織りものも選んでね ♡</string>
+    <string name="v2_cat_event_category">ニャ～♪ このカテゴリも素敵な服がいっぱいだね</string>
+    <string name="v2_cat_event_view_deck">見せ方を変えると新しいコーデのひらめきが見つかるかも ✨</string>
+    <string name="v2_cat_event_tryon_pick">いいセンスだニャ！きっとすごく似合うよ ♡</string>
+    <string name="v2_cat_event_dedupe">虫眼鏡を持ってきたニャ 🔍 似た服がないか探してみるね～</string>
     <string name="v2_today_banner_title">AIコーデ提案 &amp; カードめくり</string>
     <string name="v2_today_banner_sub">シーンに合わせて提案・そのままAI試着へ</string>
     <string name="v2_today_banner_cta">コーデ提案</string>
@@ -68,13 +79,8 @@
     <string name="v2_tryon_magic_card_desc">30-sec guided key setup to preview outfits on your model.</string>
     <string name="v2_tryon_magic_card_btn">30-Sec Guided Setup</string>
     <string name="v2_tryon_fine_tune_title">Angles, makeup &amp; notes</string>
-    <string name="v2_me_privacy_pill">端末内保存 · 広告なし</string>
-    <string name="v2_me_motto">毎日のお洋服をカメリアの水彩手帳に</string>
-    <string name="v2_drawer_footer">🔒 端末内のみ保存 · 広告なし · 登録不要</string>
+    <string name="v2_me_motto">お気に入りの服をすっきり整理するクローゼット</string>
     <string name="v2_settings_geek_ai_toggle">Advanced AI tuning</string>
-    <string name="v2_privacy_badge_local">Photos stay on device</string>
-    <string name="v2_privacy_badge_clean">Ad-free &amp; no login</string>
-    <string name="v2_privacy_badge_encrypted">Encrypted keys</string>
     <string name="v2_cap_tagging">自動タグ</string>
     <string name="v2_cap_stylist">AIコーデ</string>
     <string name="v2_cap_tryon">モデル試着</string>
@@ -141,6 +147,7 @@
     <string name="v2_wizard_err_net_title">Network unreachable 🌐</string>
     <string name="v2_wizard_geek_accordion">Advanced options</string>
     <string name="v2_history_count_badge">全 %1$d 件</string>
+    <string name="v2_history_piece_count">%1$d 点</string>
     <string name="v2_history_search_hint">コーデ・服・モデル・日付で検索…</string>
     <string name="v2_history_search_empty">一致する試着履歴がありません</string>
     <string name="v2_history_prev">前のページ</string>

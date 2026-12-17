@@ -3,7 +3,7 @@ package io.github.nix18.wardrobe.ui.tryon
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +65,11 @@ import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.breezeCard
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import javax.inject.Inject
@@ -196,12 +201,20 @@ private fun ModelCard(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    // 与衣柜信息流一致的卡片：4dp 圆角，图片在上，名称与尺寸在下
+    val cardInteraction = remember { MutableInteractionSource() }
+    val moreInteraction = remember { MutableInteractionSource() }
+    // 与衣柜信息流一致的卡片：4dp 圆角，图片在上，名称与尺寸在下，带微风与触感回弹
     Card(
         onClick = onClick,
+        interactionSource = cardInteraction,
         shape = FeedCardShape,
         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.extraColors.card),
+        modifier = Modifier.breezeCard(
+            phaseKey = profile.id,
+            interactionSource = cardInteraction,
+            preset = BreezePreset.GalleryPolaroid,
+        ),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
             ModelImageOrPlaceholder(profile.frontImage, Modifier.fillMaxSize())
@@ -220,7 +233,11 @@ private fun ModelCard(
                     maxLines = 1,
                 )
             }
-            IconButton(onClick = { menu = true }) {
+            IconButton(
+                onClick = { menu = true },
+                interactionSource = moreInteraction,
+                modifier = Modifier.tactilePress(moreInteraction, TactilePreset.RoundButton),
+            ) {
                 AppIcon(R.drawable.ic_more_horiz, stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
             }
             if (menu) {
@@ -281,7 +298,10 @@ private fun AddModelSheet(
 @Composable
 private fun SheetOption(icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .tactileClickable(preset = TactilePreset.ListRow, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,17 +94,23 @@ fun TodayInspirationBanner(
     modifier: Modifier = Modifier,
 ) {
     val extra = MaterialTheme.extraColors
+    val bannerShape = RoundedCornerShape(19.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .tactileClickable(
+                preset = TactilePreset.SoftCard,
+                role = Role.Button,
+                clipShape = bannerShape,
+                onClick = onOpenDeck,
+            )
             .atelierFrame(
                 color = extra.starAmber.copy(alpha = 0.36f),
                 inset = 4.5.dp,
                 cornerRadius = 15.dp,
                 strokeWidth = 0.85.dp,
-            )
-            .clickable(role = Role.Button, onClick = onOpenDeck),
-        shape = RoundedCornerShape(19.dp),
+            ),
+        shape = bannerShape,
         color = extra.card,
         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -217,28 +224,34 @@ fun OutfitDeckSheet(
                 onSelect = { mode = it },
             )
 
-            when (mode) {
-                OutfitDeckMode.AI_STYLIST -> AiStylistDeckBody(
-                    aiConfigured = aiConfigured,
-                    stylistState = stylistState,
-                    pieceByKey = pieceByKey,
-                    taxonomy = taxonomy,
-                    onWishChange = onStylistWishChange,
-                    onGenerate = onGenerateAiOutfits,
-                    onSelectProposal = onSelectProposal,
-                    onToggleGarment = onToggleStylistGarment,
-                    onSelectAllGarments = onSelectAllStylistGarments,
-                    onTogglePin = onTogglePinGarment,
-                    onOpenAiSettings = onOpenAiSettings,
-                    onSwitchToFlip = { mode = OutfitDeckMode.CARD_FLIP },
-                    onOpenPiece = onOpenPiece,
-                    onSendToTryOn = onSendToTryOn,
-                )
-                OutfitDeckMode.CARD_FLIP -> CardFlipDeckBody(
-                    pieces = pieces,
-                    onOpenPiece = onOpenPiece,
-                    onSendToTryOn = onSendToTryOn,
-                )
+            BreezeContentSwitch(
+                targetState = mode,
+                directionOf = { initial, target -> if (target.ordinal >= initial.ordinal) 1 else -1 },
+                animateSize = true,
+            ) { targetMode ->
+                when (targetMode) {
+                    OutfitDeckMode.AI_STYLIST -> AiStylistDeckBody(
+                        aiConfigured = aiConfigured,
+                        stylistState = stylistState,
+                        pieceByKey = pieceByKey,
+                        taxonomy = taxonomy,
+                        onWishChange = onStylistWishChange,
+                        onGenerate = onGenerateAiOutfits,
+                        onSelectProposal = onSelectProposal,
+                        onToggleGarment = onToggleStylistGarment,
+                        onSelectAllGarments = onSelectAllStylistGarments,
+                        onTogglePin = onTogglePinGarment,
+                        onOpenAiSettings = onOpenAiSettings,
+                        onSwitchToFlip = { mode = OutfitDeckMode.CARD_FLIP },
+                        onOpenPiece = onOpenPiece,
+                        onSendToTryOn = onSendToTryOn,
+                    )
+                    OutfitDeckMode.CARD_FLIP -> CardFlipDeckBody(
+                        pieces = pieces,
+                        onOpenPiece = onOpenPiece,
+                        onSendToTryOn = onSendToTryOn,
+                    )
+                }
             }
         }
     }
@@ -273,8 +286,11 @@ private fun DeckModeTabs(
                     shadowElevation = if (selected) 1.5.dp else 0.dp,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(11.dp))
-                        .clickable(role = Role.Tab) { onSelect(itemMode) },
+                        .tactileClickable(
+                            preset = TactilePreset.PetalPill,
+                            role = Role.Tab,
+                            clipShape = RoundedCornerShape(11.dp),
+                        ) { onSelect(itemMode) },
                 ) {
                     Text(
                         text = label,
@@ -354,16 +370,29 @@ private fun AiStylistDeckBody(
                         )
                     }
                 }
+                val setupBtnInteraction = remember { MutableInteractionSource() }
+                val flipLinkInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = onOpenAiSettings,
-                    colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    interactionSource = setupBtnInteraction,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extra.brand,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .tactilePress(setupBtnInteraction, TactilePreset.PrimaryButton),
                 ) {
                     AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.v2_tryon_magic_card_btn), fontWeight = FontWeight.SemiBold)
                 }
-                TextButton(onClick = onSwitchToFlip) {
+                TextButton(
+                    onClick = onSwitchToFlip,
+                    interactionSource = flipLinkInteraction,
+                    modifier = Modifier.tactilePress(flipLinkInteraction, TactilePreset.PetalPill),
+                ) {
                     Text(stringResource(R.string.v2_stylist_no_ai_flip_btn), fontSize = 12.5.sp)
                 }
             }
@@ -487,7 +516,12 @@ private fun AiStylistDeckBody(
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    FilledTonalButton(onClick = { onGenerate(null) }) {
+                    val retryInteraction = remember { MutableInteractionSource() }
+                    FilledTonalButton(
+                        onClick = { onGenerate(null) },
+                        interactionSource = retryInteraction,
+                        modifier = Modifier.tactilePress(retryInteraction, TactilePreset.PetalPill),
+                    ) {
                         Text(stringResource(R.string.action_retry), fontSize = 12.sp)
                     }
                 }
@@ -496,12 +530,18 @@ private fun AiStylistDeckBody(
     }
 
     if (stylistState.proposals.isEmpty() && !stylistState.generating) {
+        val genInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = { onGenerate(null) },
-            colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+            interactionSource = genInteraction,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = extra.brand,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 46.dp),
+                .heightIn(min = 46.dp)
+                .tactilePress(genInteraction, TactilePreset.PrimaryButton),
         ) {
             AppIcon(R.drawable.ic_sparkle, null, size = 17.dp)
             Spacer(Modifier.width(6.dp))
@@ -656,6 +696,7 @@ private fun AiStylistDeckBody(
             }
         }
 
+        val sendInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = {
                 if (selectedWornList.isNotEmpty()) {
@@ -663,10 +704,15 @@ private fun AiStylistDeckBody(
                 }
             },
             enabled = selectedWornList.isNotEmpty(),
-            colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+            interactionSource = sendInteraction,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = extra.brand,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .tactilePress(sendInteraction, TactilePreset.PrimaryButton, enabled = selectedWornList.isNotEmpty()),
         ) {
             AppIcon(R.drawable.ic_sparkle, null, size = 18.dp)
             Spacer(Modifier.width(6.dp))
@@ -697,10 +743,14 @@ private fun AiStylistGarmentCard(
         Modifier
             .width(106.dp)
             .shadow(if (checked) 3.dp else 1.dp, RoundedCornerShape(14.dp), ambientColor = extra.paperShadow)
-            .clip(RoundedCornerShape(14.dp))
+            .tactileClickable(
+                preset = TactilePreset.SoftCard,
+                role = Role.Checkbox,
+                clipShape = RoundedCornerShape(14.dp),
+                onClick = onToggleCheck,
+            )
             .background(extra.card)
             .border(if (checked) 1.6.dp else 0.8.dp, borderColor, RoundedCornerShape(14.dp))
-            .clickable(role = Role.Checkbox, onClick = onToggleCheck)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -726,8 +776,11 @@ private fun AiStylistGarmentCard(
                     .align(Alignment.TopStart)
                     .padding(4.dp)
                     .size(22.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenDetail),
+                    .tactileClickable(
+                        preset = TactilePreset.RoundButton,
+                        clipShape = CircleShape,
+                        onClick = onOpenDetail,
+                    ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     AppIcon(
@@ -1027,15 +1080,19 @@ private fun CardFlipDeckBody(
     }
 
     val chosenFlipWorn = current.checkedWorn(includeTop, includeBottom, includeExtra)
+    val flipBtnInteraction = remember { MutableInteractionSource() }
+    val tryOnBtnInteraction = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         OutlinedButton(
             onClick = shuffleAndFlip,
+            interactionSource = flipBtnInteraction,
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 46.dp),
+                .heightIn(min = 46.dp)
+                .tactilePress(flipBtnInteraction, TactilePreset.PrimaryButton),
         ) {
             Text(stringResource(R.string.v2_deck_flip_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1046,10 +1103,15 @@ private fun CardFlipDeckBody(
                 }
             },
             enabled = chosenFlipWorn.isNotEmpty(),
-            colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+            interactionSource = tryOnBtnInteraction,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = extra.brand,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
             modifier = Modifier
                 .weight(1.15f)
-                .heightIn(min = 46.dp),
+                .heightIn(min = 46.dp)
+                .tactilePress(tryOnBtnInteraction, TactilePreset.PrimaryButton, enabled = chosenFlipWorn.isNotEmpty()),
         ) {
             Text(
                 stringResource(R.string.v2_deck_tryon_cta),
@@ -1084,12 +1146,15 @@ private fun FlippingLookbookCard(
         else -> MaterialTheme.colorScheme.outlineVariant
     }
 
+    val cardInteraction = remember { MutableInteractionSource() }
     Box(
-        modifier = modifier.graphicsLayer {
-            rotationZ = restingTilt
-            rotationY = flipDegrees
-            cameraDistance = 12f * density
-        },
+        modifier = modifier.breezeCard(
+            phaseKey = slotLabel,
+            interactionSource = cardInteraction,
+            preset = BreezePreset.ScrapbookCraft,
+            restingTiltDeg = restingTilt,
+            extraRotationY = flipDegrees,
+        ),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -1127,7 +1192,11 @@ private fun FlippingLookbookCard(
                         modifier = Modifier
                             .fillMaxSize()
                             .alpha(if (includedInTryOn) 1f else 0.45f)
-                            .clickable(onClick = onOpen),
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = onOpen,
+                            ),
                     )
                     Surface(
                         shape = CircleShape,
@@ -1137,8 +1206,11 @@ private fun FlippingLookbookCard(
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
                             .size(20.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onToggleInclude),
+                            .tactileClickable(
+                                preset = TactilePreset.RoundButton,
+                                clipShape = CircleShape,
+                                onClick = onToggleInclude,
+                            ),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (includedInTryOn) {

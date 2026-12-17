@@ -47,8 +47,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 /*
@@ -188,7 +193,9 @@ private fun DialogButton(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier.fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        modifier
+            .fillMaxHeight()
+            .tactileClickable(preset = TactilePreset.PrimaryButton, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -268,7 +275,15 @@ fun SheetTitle(title: String, onClose: () -> Unit) {
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) {
+            val closeInteraction = remember { MutableInteractionSource() }
+            IconButton(
+                onClick = onClose,
+                interactionSource = closeInteraction,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+                    .tactilePress(closeInteraction, TactilePreset.RoundButton),
+            ) {
                 Box(
                     Modifier
                         .size(30.dp)
@@ -350,7 +365,7 @@ fun ActionSheetContent(actions: List<SheetAction>, title: String?, onDismissRequ
                         .fillMaxWidth()
                         .heightIn(min = 54.dp)
                         .background(if (action.selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f) else Color.Transparent)
-                        .clickable(role = Role.Button) { action.onClick(); onDismissRequest() }
+                        .tactileClickable(preset = TactilePreset.ListRow, role = Role.Button) { action.onClick(); onDismissRequest() }
                         .padding(horizontal = 24.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -390,7 +405,7 @@ fun ActionSheetContent(actions: List<SheetAction>, title: String?, onDismissRequ
             Modifier
                 .fillMaxWidth()
                 .height(54.dp)
-                .clickable(role = Role.Button, onClick = onDismissRequest),
+                .tactileClickable(preset = TactilePreset.ListRow, role = Role.Button, onClick = onDismissRequest),
             contentAlignment = Alignment.Center,
         ) {
             Text(stringResource(R.string.action_cancel), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -413,15 +428,18 @@ fun BottomActionBar(
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier) {
         Column(Modifier.navigationBarsPadding()) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            val btnInteraction = remember { MutableInteractionSource() }
             Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Button(
                     onClick = onClick,
                     enabled = enabled,
+                    interactionSource = btnInteraction,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
+                        .tactilePress(btnInteraction, TactilePreset.PrimaryButton, enabled = enabled)
                         .then(
                             if (enabled) {
                                 Modifier.atelierFrame(
