@@ -29,7 +29,7 @@ GitHub 推送工作流文件需要 `workflow` 权限：`gh auth refresh -h githu
 应用仓库为私有，公开 APK 发布到 `nix18/wardrobe-website`。在网站仓库运行：
 
 ```sh
-npm run release -- 1.0.15 --source-repo nix18/clothes-app-workspace --summary "一句话更新摘要"
+npm run release -- 1.0.15 --source-repo nix18/wardrobe --summary "一句话更新摘要"
 git add src/content/releases && git commit -m "发布 v1.0.15" && git push
 ```
 
