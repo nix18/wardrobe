@@ -63,7 +63,18 @@ data class ReleaseUpdateInfo(
     val releasePageUrl: String,
     val summary: String,
     val notes: String,
-)
+    val localizedSummaries: Map<String, String> = emptyMap(),
+    val localizedNotes: Map<String, String> = emptyMap(),
+) {
+    fun summaryFor(languageTag: String): String =
+        UpdateManifestParser.pickLocalized(localizedSummaries, languageTag).ifBlank { summary }
+
+    fun notesFor(languageTag: String): String =
+        UpdateManifestParser.pickLocalized(localizedNotes, languageTag)
+            .ifBlank { UpdateManifestParser.pickLocalized(localizedSummaries, languageTag) }
+            .ifBlank { notes }
+            .ifBlank { summary }
+}
 
 /** 更新失败类型（在界面层按当前应用语言实时解析文案，兼容 Android 8–12 应用内语言切换）。 */
 enum class UpdateErrorReason {
@@ -187,8 +198,10 @@ object UpdateManifestParser {
         }
         val releasePage = payload.releaseUrl.takeIf { UpdateUrlValidator.isAllowedUrl(it) }
             ?: "https://github.com/nix18/wardrobe-website/releases/tag/v$version"
-        val summary = pickLocalized(payload.summaries, languageTag)
-        val notes = pickLocalized(payload.notes, languageTag).ifBlank { summary }
+        val localizedSummaries = payload.summaries.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+        val localizedNotes = payload.notes.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+        val summary = pickLocalized(localizedSummaries, languageTag)
+        val notes = pickLocalized(localizedNotes, languageTag).ifBlank { summary }
         return ReleaseUpdateInfo(
             version = version,
             date = payload.date.trim(),
@@ -198,6 +211,8 @@ object UpdateManifestParser {
             releasePageUrl = releasePage,
             summary = summary,
             notes = notes,
+            localizedSummaries = localizedSummaries,
+            localizedNotes = localizedNotes,
         )
     }
 

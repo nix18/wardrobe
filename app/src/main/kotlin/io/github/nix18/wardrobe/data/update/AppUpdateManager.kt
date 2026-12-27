@@ -26,6 +26,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -89,16 +90,14 @@ class AppUpdateManager internal constructor(
     private val checkStateLock = Any()
     private var checkRunning = false
     private var checkManual = false
+    private var activeCheckToken = 0L
+    private var checkStartGen = 0L
+    private var checkPriorReady: UpdateState.ReadyToInstall? = null
     private val downloadGeneration = AtomicLong(0L)
     @Volatile private var downloadJob: Job? = null
     @Volatile private var activeDownloadCall: Call? = null
     @Volatile private var lastAutoAttemptMs: Long = 0L
     @Volatile private var autoPromptedVersion: String? = null
-
-    private sealed interface CheckAcquireResult {
-        data object Skip : CheckAcquireResult
-        data class Acquired(val priorReady: UpdateState.ReadyToInstall?, val startGen: Long) : CheckAcquireResult
-    }
 
     private val metadataClient: OkHttpClient = baseHttpClient.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -143,47 +142,66 @@ class AppUpdateManager internal constructor(
             return
         }
         if ((now - lastAutoAttemptMs) < AUTO_RETRY_COOLDOWN_MS) return
-        val acquired = tryAcquireCheck(manual = false) as? CheckAcquireResult.Acquired ?: return
+        val token = tryAcquireCheck(manual = false) ?: return
         lastAutoAttemptMs = now
-        performCheckLocked(languageTag = languageTag, initialManual = false, acquired = acquired)
+        performCheckLocked(languageTag = languageTag, initialManual = false, token = token)
     }
 
     /**
      * 用户手动点击“检查更新”：
      * - 通过 [checkStateLock] 原子占用检查锁并立即进入 Checking 状态，防止双击或后台静默检查期间重复排队网络请求；
-     * - 若后台静默检查正在进行，原子将其升级为手动检查以展示转圈与结果，绝不会永久卡死在 Checking。
+     * - 若后台静默检查正在进行，原子将其升级为手动检查并刷新当前下载代次，绝不会永久卡死在 Checking。
      */
     fun checkNow(languageTag: String) {
-        val acquired = tryAcquireCheck(manual = true) as? CheckAcquireResult.Acquired ?: return
+        val token = tryAcquireCheck(manual = true) ?: return
         scope.launch(Dispatchers.IO) {
-            performCheckLocked(languageTag = languageTag, initialManual = true, acquired = acquired)
+            performCheckLocked(languageTag = languageTag, initialManual = true, token = token)
         }
     }
 
     internal suspend fun checkNowInternal(languageTag: String) {
-        val acquired = tryAcquireCheck(manual = true) as? CheckAcquireResult.Acquired ?: return
-        performCheckLocked(languageTag = languageTag, initialManual = true, acquired = acquired)
+        val token = tryAcquireCheck(manual = true) ?: return
+        performCheckLocked(languageTag = languageTag, initialManual = true, token = token)
     }
 
-    private fun tryAcquireCheck(manual: Boolean): CheckAcquireResult = synchronized(checkStateLock) {
+    private fun tryAcquireCheck(manual: Boolean): Long? = synchronized(checkStateLock) {
         if (isDownloadActive()) {
             if (manual) _promptVisible.value = true
-            return@synchronized CheckAcquireResult.Skip
+            return@synchronized null
         }
         if (checkRunning) {
             if (manual) {
                 checkManual = true
+                checkStartGen = downloadGeneration.get()
+                if (_state.value !is UpdateState.Checking) {
+                    checkPriorReady = _state.value as? UpdateState.ReadyToInstall
+                }
                 _state.value = UpdateState.Checking(manual = true)
             }
-            return@synchronized CheckAcquireResult.Skip
+            return@synchronized null
         }
-        val priorReady = _state.value as? UpdateState.ReadyToInstall
+        val token = ++activeCheckToken
         checkRunning = true
         checkManual = manual
+        checkStartGen = downloadGeneration.get()
+        checkPriorReady = _state.value as? UpdateState.ReadyToInstall
         if (manual) {
             _state.value = UpdateState.Checking(manual = true)
         }
-        CheckAcquireResult.Acquired(priorReady = priorReady, startGen = downloadGeneration.get())
+        token
+    }
+
+    private fun releaseCheckLocked(token: Long) {
+        if (activeCheckToken != token || !checkRunning) return
+        val savedPriorReady = checkPriorReady
+        checkRunning = false
+        checkManual = false
+        checkPriorReady = null
+        if (!isDownloadActive() && _state.value is UpdateState.Checking) {
+            _state.value = savedPriorReady?.takeIf { it.apkFile.isFile }
+                ?: _availableUpdate.value?.let { UpdateState.Available(it) }
+                ?: UpdateState.Idle
+        }
     }
 
     private fun isDownloadActive(): Boolean =
@@ -194,10 +212,8 @@ class AppUpdateManager internal constructor(
     private suspend fun performCheckLocked(
         languageTag: String,
         initialManual: Boolean,
-        acquired: CheckAcquireResult.Acquired,
+        token: Long,
     ) {
-        val startGen = acquired.startGen
-        val priorReady = acquired.priorReady
         try {
             val result = runCatching { fetchLatestRelease(languageTag) }
             val err = result.exceptionOrNull()
@@ -207,15 +223,14 @@ class AppUpdateManager internal constructor(
                 Log.w(TAG, "Update check failed (initialManual=$initialManual): ${err?.message}", err)
                 synchronized(checkStateLock) {
                     val manual = initialManual || checkManual
-                    if (!isDownloadActive() && downloadGeneration.get() == startGen && manual) {
+                    if (!isDownloadActive() && downloadGeneration.get() == checkStartGen && manual) {
                         _state.value = UpdateState.Error(
                             reason = UpdateErrorReason.NETWORK,
                             info = _availableUpdate.value,
                             isDownloadError = false,
                         )
                     }
-                    checkRunning = false
-                    checkManual = false
+                    releaseCheckLocked(token)
                 }
                 return
             }
@@ -225,7 +240,13 @@ class AppUpdateManager internal constructor(
 
             val currentVersion = currentVersionProvider()
             if (AppVersionComparator.isNewer(remoteVersion = info.version, currentVersion = currentVersion)) {
-                if (isDownloadActive() || downloadGeneration.get() != startGen) return
+                val priorReady = synchronized(checkStateLock) {
+                    if (isDownloadActive() || downloadGeneration.get() != checkStartGen) {
+                        releaseCheckLocked(token)
+                        return
+                    }
+                    checkPriorReady
+                }
                 cleanupStaleApks(keepVersion = info.version)
                 val cachedApk = findVerifiedCachedApk(info)
                     ?: priorReady?.takeIf {
@@ -233,13 +254,15 @@ class AppUpdateManager internal constructor(
                             info.sha256 == null &&
                             it.apkFile.isFile &&
                             it.apkFile.length() > 0L &&
+                            (info.sizeBytes <= 0L || it.apkFile.length() == info.sizeBytes) &&
+                            isValidApkArchive(it.apkFile) &&
                             apkVerifier(it.apkFile)
                     }?.apkFile
                 val skippedBefore = settings.current().skippedUpdateVersion
                 var shouldClearSkipped = false
                 synchronized(checkStateLock) {
                     val manual = initialManual || checkManual
-                    if (!isDownloadActive() && downloadGeneration.get() == startGen) {
+                    if (!isDownloadActive() && downloadGeneration.get() == checkStartGen) {
                         shouldClearSkipped = manual && skippedBefore != null
                         _availableUpdate.value = info
                         _state.value = if (cachedApk != null) {
@@ -253,19 +276,23 @@ class AppUpdateManager internal constructor(
                             _promptVisible.value = true
                         }
                     }
-                    checkRunning = false
-                    checkManual = false
+                    releaseCheckLocked(token)
                 }
                 if (shouldClearSkipped) {
                     settings.setSkippedUpdateVersion(null)
                 }
             } else {
                 // 已是最新版本：彻底清理升级后残留的旧安装包与异常中断遗留的 .part 文件
-                if (isDownloadActive() || downloadGeneration.get() != startGen) return
+                synchronized(checkStateLock) {
+                    if (isDownloadActive() || downloadGeneration.get() != checkStartGen) {
+                        releaseCheckLocked(token)
+                        return
+                    }
+                }
                 cleanupStaleApks(keepVersion = null)
                 synchronized(checkStateLock) {
                     val manual = initialManual || checkManual
-                    if (!isDownloadActive() && downloadGeneration.get() == startGen) {
+                    if (!isDownloadActive() && downloadGeneration.get() == checkStartGen) {
                         _availableUpdate.value = null
                         _promptVisible.value = false
                         if (manual) {
@@ -274,19 +301,12 @@ class AppUpdateManager internal constructor(
                             _state.value = UpdateState.Idle
                         }
                     }
-                    checkRunning = false
-                    checkManual = false
+                    releaseCheckLocked(token)
                 }
             }
         } finally {
             synchronized(checkStateLock) {
-                if (checkRunning) {
-                    checkRunning = false
-                    checkManual = false
-                    if (_state.value is UpdateState.Checking) {
-                        _state.value = _availableUpdate.value?.let { UpdateState.Available(it) } ?: UpdateState.Idle
-                    }
-                }
+                releaseCheckLocked(token)
             }
         }
     }
@@ -297,14 +317,16 @@ class AppUpdateManager internal constructor(
      * 无需等待下一次检查周期（即使用户关闭自动更新或处于离线状态也能及时释放约 45MB 缓存）。
      */
     suspend fun cleanupInstalledOrOrphanedApks() = withContext(Dispatchers.IO) {
-        if (isDownloadActive()) return@withContext
+        if (synchronized(checkStateLock) { isDownloadActive() }) return@withContext
         val dir = File(cacheRootDir, UPDATES_DIR)
         if (!dir.isDirectory) return@withContext
         val currentVersion = currentVersionProvider()
         dir.listFiles().orEmpty().forEach { file ->
             if (!file.isFile) return@forEach
             if (file.name.endsWith(".part")) {
-                runCatching { file.delete() }
+                if (!synchronized(checkStateLock) { isDownloadActive() }) {
+                    runCatching { file.delete() }
+                }
                 return@forEach
             }
             val parsedVer = extractVersionFromApkFileName(file.name)
@@ -314,29 +336,49 @@ class AppUpdateManager internal constructor(
         }
     }
 
-    /** 开始下载并校验目标版本 APK（同步防双击、代次隔离与阻塞读主动中止）。 */
+    /** 开始下载并校验目标版本 APK（受 [checkStateLock] 保护的同步防双击、代次隔离与阻塞读主动中止）。 */
     fun startDownload(info: ReleaseUpdateInfo) {
         if (!urlValidator(info.apkUrl)) {
-            _state.value = UpdateState.Error(
-                reason = UpdateErrorReason.UNTRUSTED_URL,
-                info = info,
-                isDownloadError = true,
-            )
+            synchronized(checkStateLock) {
+                if (!isDownloadActive()) {
+                    _state.value = UpdateState.Error(
+                        reason = UpdateErrorReason.UNTRUSTED_URL,
+                        info = info,
+                        isDownloadError = true,
+                    )
+                }
+            }
             return
         }
-        val current = _state.value
-        if (isDownloadActive() &&
-            ((current is UpdateState.Downloading && current.info.version == info.version) ||
-                (current is UpdateState.Verifying && current.info.version == info.version))
-        ) {
-            return
+        val (prevCall, prevJob, launchedJob) = synchronized(checkStateLock) {
+            val current = _state.value
+            if (isDownloadActive() &&
+                ((current is UpdateState.Downloading && current.info.version == info.version) ||
+                    (current is UpdateState.Verifying && current.info.version == info.version))
+            ) {
+                return
+            }
+            val nextGen = downloadGeneration.incrementAndGet()
+            val oldCall = activeDownloadCall
+            val oldJob = downloadJob
+            activeDownloadCall = null
+            _state.value = UpdateState.Downloading(info, downloadedBytes = 0L, totalBytes = info.sizeBytes)
+            val newJob = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                downloadApkAttempt(info, nextGen)
+            }
+            downloadJob = newJob
+            Triple(oldCall, oldJob, newJob)
         }
-        val gen = downloadGeneration.incrementAndGet()
-        activeDownloadCall?.cancel()
-        downloadJob?.cancel()
-        _state.value = UpdateState.Downloading(info, downloadedBytes = 0L, totalBytes = info.sizeBytes)
-        downloadJob = scope.launch(Dispatchers.IO) {
-            downloadApkAttempt(info, gen)
+        prevCall?.cancel()
+        prevJob?.cancel()
+        launchedJob.start()
+    }
+
+    private inline fun updateDownloadStateIfCurrent(gen: Long, transform: (UpdateState) -> UpdateState?) {
+        synchronized(checkStateLock) {
+            if (downloadGeneration.get() != gen) return
+            val next = transform(_state.value) ?: return
+            _state.value = next
         }
     }
 
@@ -347,14 +389,12 @@ class AppUpdateManager internal constructor(
         try {
             // 若本地已有通过 SHA-256、包名及签名校验的同版本缓存包，直接进入安装阶段
             findVerifiedCachedApk(info)?.let { cached ->
-                if (downloadGeneration.get() == gen) {
-                    _state.value = UpdateState.ReadyToInstall(info, cached)
-                }
+                updateDownloadStateIfCurrent(gen) { UpdateState.ReadyToInstall(info, cached) }
                 return
             }
             if (partFile.exists()) partFile.delete()
-            if (downloadGeneration.get() == gen) {
-                _state.value = UpdateState.Downloading(info, downloadedBytes = 0L, totalBytes = info.sizeBytes)
+            updateDownloadStateIfCurrent(gen) {
+                UpdateState.Downloading(info, downloadedBytes = 0L, totalBytes = info.sizeBytes)
             }
 
             val digest = MessageDigest.getInstance("SHA-256")
@@ -365,7 +405,7 @@ class AppUpdateManager internal constructor(
                 client = downloadClient,
                 initialUrl = info.apkUrl,
                 accept = "*/*",
-                trackAsDownloadCall = true,
+                downloadGen = gen,
             ) { response ->
                 if (!response.isSuccessful) {
                     throw IOException("HTTP ${response.code}")
@@ -399,11 +439,11 @@ class AppUpdateManager internal constructor(
                                 throw IOException("Downloaded APK exceeds safety limit")
                             }
                             val now = System.currentTimeMillis()
-                            if (downloadGeneration.get() == gen &&
-                                (now - lastEmitMs >= PROGRESS_EMIT_INTERVAL_MS || (displayTotal > 0L && downloaded >= displayTotal))
-                            ) {
+                            if (now - lastEmitMs >= PROGRESS_EMIT_INTERVAL_MS || (displayTotal > 0L && downloaded >= displayTotal)) {
                                 lastEmitMs = now
-                                _state.value = UpdateState.Downloading(info, downloadedBytes = downloaded, totalBytes = displayTotal)
+                                updateDownloadStateIfCurrent(gen) {
+                                    UpdateState.Downloading(info, downloadedBytes = downloaded, totalBytes = displayTotal)
+                                }
                             }
                         }
                     }
@@ -421,14 +461,14 @@ class AppUpdateManager internal constructor(
             }
 
             if (downloadGeneration.get() != gen) return
-            _state.value = UpdateState.Verifying(info)
+            updateDownloadStateIfCurrent(gen) { UpdateState.Verifying(info) }
 
             // 先在 O(1) 时间内校验 SHA-256，防止篡改字节被送入 ZipFile / PackageParser 解析
             val actualSha256 = digest.digest().toSha256Hex()
             if (info.sha256 != null && !actualSha256.equals(info.sha256, ignoreCase = true)) {
                 Log.w(TAG, "APK SHA-256 mismatch for v${info.version}: expected=${info.sha256}, actual=$actualSha256")
-                if (downloadGeneration.get() == gen) {
-                    _state.value = UpdateState.Error(
+                updateDownloadStateIfCurrent(gen) {
+                    UpdateState.Error(
                         reason = UpdateErrorReason.CHECKSUM,
                         info = info,
                         isDownloadError = true,
@@ -438,8 +478,8 @@ class AppUpdateManager internal constructor(
             }
             if (!isValidApkArchive(partFile) || !apkVerifier(partFile)) {
                 Log.w(TAG, "APK package/signature verification failed for v${info.version}")
-                if (downloadGeneration.get() == gen) {
-                    _state.value = UpdateState.Error(
+                updateDownloadStateIfCurrent(gen) {
+                    UpdateState.Error(
                         reason = UpdateErrorReason.CHECKSUM,
                         info = info,
                         isDownloadError = true,
@@ -455,20 +495,20 @@ class AppUpdateManager internal constructor(
                 partFile.delete()
             }
             cleanupStaleApks(keepVersion = info.version)
-            if (downloadGeneration.get() == gen) {
-                _state.value = UpdateState.ReadyToInstall(info, targetFile)
-            }
+            updateDownloadStateIfCurrent(gen) { UpdateState.ReadyToInstall(info, targetFile) }
         } catch (e: CancellationException) {
-            if (downloadGeneration.get() == gen &&
-                (_state.value is UpdateState.Downloading || _state.value is UpdateState.Verifying)
-            ) {
-                _state.value = UpdateState.Available(info)
+            updateDownloadStateIfCurrent(gen) { current ->
+                if (current is UpdateState.Downloading || current is UpdateState.Verifying) {
+                    UpdateState.Available(info)
+                } else {
+                    null
+                }
             }
             throw e
         } catch (e: UntrustedRedirectException) {
             Log.w(TAG, "Blocked untrusted redirect for v${info.version}: ${e.message}")
-            if (downloadGeneration.get() == gen) {
-                _state.value = UpdateState.Error(
+            updateDownloadStateIfCurrent(gen) {
+                UpdateState.Error(
                     reason = UpdateErrorReason.UNTRUSTED_URL,
                     info = info,
                     isDownloadError = true,
@@ -476,8 +516,8 @@ class AppUpdateManager internal constructor(
             }
         } catch (e: Exception) {
             Log.w(TAG, "APK download failed for v${info.version}: ${e.message}", e)
-            if (downloadGeneration.get() == gen) {
-                _state.value = UpdateState.Error(
+            updateDownloadStateIfCurrent(gen) {
+                UpdateState.Error(
                     reason = UpdateErrorReason.DOWNLOAD,
                     info = info,
                     isDownloadError = true,
@@ -487,49 +527,89 @@ class AppUpdateManager internal constructor(
             if (partFile.exists()) {
                 runCatching { partFile.delete() }
             }
+            val thisJob = currentCoroutineContext()[Job]
+            synchronized(checkStateLock) {
+                if (downloadGeneration.get() == gen && downloadJob === thisJob) {
+                    downloadJob = null
+                }
+            }
         }
     }
 
     fun cancelDownload() {
-        downloadGeneration.incrementAndGet()
-        activeDownloadCall?.cancel()
-        activeDownloadCall = null
-        downloadJob?.cancel()
-        downloadJob = null
-        val available = _availableUpdate.value
-        if (available != null) {
-            _state.value = UpdateState.Available(available)
-        } else {
-            _state.value = UpdateState.Idle
+        val (callToCancel, jobToCancel) = synchronized(checkStateLock) {
+            downloadGeneration.incrementAndGet()
+            val prevCall = activeDownloadCall
+            val prevJob = downloadJob
+            activeDownloadCall = null
+            downloadJob = null
+            if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Verifying) {
+                val available = _availableUpdate.value
+                _state.value = if (available != null) {
+                    UpdateState.Available(available)
+                } else {
+                    UpdateState.Idle
+                }
+            }
+            prevCall to prevJob
         }
+        callToCancel?.cancel()
+        jobToCancel?.cancel()
     }
 
-    /** 安装前核对缓存 APK 是否仍存在且签名有效；若已失效则回退到 Available 以便重新下载。 */
+    /** 安装前核对缓存 APK 是否仍存在，且先验证 SHA-256（若清单提供）再检查归档结构与签名；失效则仅在仍处于对应 ReadyToInstall 时安全回退。 */
     suspend fun verifyReadyApkOrReset(info: ReleaseUpdateInfo, apkFile: File): Boolean = withContext(Dispatchers.IO) {
-        val valid = apkFile.isFile && apkFile.length() > 0L && isValidApkArchive(apkFile) && apkVerifier(apkFile)
+        val expectedSha = info.sha256
+        val valid = apkFile.isFile &&
+            apkFile.length() > 0L &&
+            (expectedSha != null || info.sizeBytes <= 0L || apkFile.length() == info.sizeBytes) &&
+            runCatching {
+                (expectedSha == null || computeFileSha256(apkFile).equals(expectedSha, ignoreCase = true)) &&
+                    isValidApkArchive(apkFile) &&
+                    apkVerifier(apkFile)
+            }.getOrDefault(false)
         if (!valid) {
             if (apkFile.isFile) runCatching { apkFile.delete() }
-            _state.value = UpdateState.Available(info)
+            synchronized(checkStateLock) {
+                val current = _state.value
+                if (current is UpdateState.ReadyToInstall && current.apkFile == apkFile) {
+                    _state.value = UpdateState.Available(info)
+                }
+            }
         }
         valid
     }
 
     fun openPrompt() {
-        val current = _state.value
-        val available = _availableUpdate.value
-        when {
-            current is UpdateState.Idle && available != null -> _state.value = UpdateState.Available(available)
-            current is UpdateState.Error && !current.isDownloadError && available != null ->
-                _state.value = UpdateState.Available(available)
-            current is UpdateState.ReadyToInstall -> {
-                scope.launch(Dispatchers.IO) {
-                    if (!current.apkFile.isFile || current.apkFile.length() <= 0L) {
-                        _state.value = UpdateState.Available(current.info)
+        val readyToVerify = synchronized(checkStateLock) {
+            val current = _state.value
+            val available = _availableUpdate.value
+            when {
+                current is UpdateState.Idle && available != null -> {
+                    _state.value = UpdateState.Available(available)
+                    null
+                }
+                current is UpdateState.Error && !current.isDownloadError && available != null -> {
+                    _state.value = UpdateState.Available(available)
+                    null
+                }
+                current is UpdateState.ReadyToInstall -> current
+                else -> null
+            }.also {
+                _promptVisible.value = true
+            }
+        }
+        if (readyToVerify != null) {
+            scope.launch(Dispatchers.IO) {
+                if (!readyToVerify.apkFile.isFile || readyToVerify.apkFile.length() <= 0L) {
+                    synchronized(checkStateLock) {
+                        if (_state.value == readyToVerify) {
+                            _state.value = UpdateState.Available(readyToVerify.info)
+                        }
                     }
                 }
             }
         }
-        _promptVisible.value = true
     }
 
     fun dismissPrompt() {
@@ -569,7 +649,7 @@ class AppUpdateManager internal constructor(
             client = metadataClient,
             initialUrl = url,
             accept = accept,
-            trackAsDownloadCall = false,
+            downloadGen = null,
         ) { response ->
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code} for $url")
@@ -585,7 +665,7 @@ class AppUpdateManager internal constructor(
         client: OkHttpClient,
         initialUrl: String,
         accept: String,
-        trackAsDownloadCall: Boolean,
+        downloadGen: Long?,
         block: suspend (Response) -> T,
     ): T {
         var currentUrl = initialUrl
@@ -601,7 +681,17 @@ class AppUpdateManager internal constructor(
                 .cacheControl(CacheControl.FORCE_NETWORK)
                 .build()
             val call = client.newCall(request)
-            if (trackAsDownloadCall) activeDownloadCall = call
+            if (downloadGen != null) {
+                val stale = synchronized(checkStateLock) {
+                    if (downloadGeneration.get() != downloadGen) {
+                        true
+                    } else {
+                        activeDownloadCall = call
+                        false
+                    }
+                }
+                if (stale) throw CancellationException("Superseded download generation")
+            }
             val cancelHook = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
             try {
                 val response = call.execute()
@@ -621,8 +711,12 @@ class AppUpdateManager internal constructor(
                 return response.use { block(it) }
             } finally {
                 cancelHook?.dispose()
-                if (trackAsDownloadCall && activeDownloadCall === call) {
-                    activeDownloadCall = null
+                if (downloadGen != null) {
+                    synchronized(checkStateLock) {
+                        if (activeDownloadCall === call) {
+                            activeDownloadCall = null
+                        }
+                    }
                 }
             }
         }
@@ -639,9 +733,10 @@ class AppUpdateManager internal constructor(
         val file = apkFileFor(updatesDir(), info.version)
         if (!file.isFile || file.length() <= 0L) return null
         val valid = runCatching {
-            isValidApkArchive(file) &&
-                apkVerifier(file) &&
-                computeFileSha256(file).equals(expectedSha, ignoreCase = true)
+            // 先校验 SHA-256，绝不将未通过哈希校验的本地字节送入 ZipFile / PackageParser 解析
+            computeFileSha256(file).equals(expectedSha, ignoreCase = true) &&
+                isValidApkArchive(file) &&
+                apkVerifier(file)
         }.getOrDefault(false)
         return if (valid) {
             file
@@ -655,11 +750,11 @@ class AppUpdateManager internal constructor(
         val dir = File(cacheRootDir, UPDATES_DIR)
         if (!dir.isDirectory) return
         val keepName = keepVersion?.let { "wardrobe-${UpdateUrlValidator.sanitizeVersionForFile(it)}.apk" }
-        val allowPurgeParts = downloadJob?.isActive != true
         dir.listFiles().orEmpty().forEach { file ->
             if (!file.isFile) return@forEach
-            val isPart = file.name.endsWith(".part")
-            if (isPart && !allowPurgeParts) return@forEach
+            if (file.name.endsWith(".part") && synchronized(checkStateLock) { isDownloadActive() }) {
+                return@forEach
+            }
             if (file.name != keepName) {
                 runCatching { file.delete() }
             }

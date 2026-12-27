@@ -154,6 +154,22 @@ class AppUpdateUiTest {
         state = UpdateState.Error(UpdateErrorReason.DOWNLOAD, sampleInfo, isDownloadError = true)
         compose.waitForIdle()
         compose.onNodeWithText("重试").assertIsDisplayed()
+
+        // 非下载错误（如手动刷新检查网络失败）时，仍应展示下载/忽略/稍后再说按钮，而非把“重试”误导成触发下载
+        state = UpdateState.Error(UpdateErrorReason.NETWORK, sampleInfo, isDownloadError = false)
+        compose.waitForIdle()
+        compose.onNodeWithText("立即下载更新").assertIsDisplayed()
+        compose.onNodeWithText("忽略此版本").assertIsDisplayed()
+
+        // 多语言映射随语言标签实时切换，无需等待下一次网络检查
+        val multiLocaleInfo = sampleInfo.copy(
+            localizedNotes = mapOf(
+                "zh" to "- 中文更新说明",
+                "en" to "- English release highlight",
+            ),
+        )
+        assertEquals(listOf("English release highlight"), extractReadableReleaseHighlights(multiLocaleInfo, "en-US"))
+        assertEquals(listOf("中文更新说明"), extractReadableReleaseHighlights(multiLocaleInfo, "zh-CN"))
     }
 
     @Test

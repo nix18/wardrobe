@@ -252,6 +252,48 @@ class AppUpdateManagerTest {
     }
 
     @Test
+    fun `verifyReadyApkOrReset and cached APK lookup verify SHA-256 before invoking apkVerifier`() = runBlocking {
+        val apkBytes = fakeApkBytes("apk-good-v2.1.2")
+        val tamperedBytes = fakeApkBytes("apk-tampered-v2.1.2")
+        val sha = sha256Hex(apkBytes)
+        val apkUrl = server.url("/releases/download/v2.1.2/wardrobe-2.1.2.apk").toString()
+        var verifierCalls = 0
+        val manager = buildManager(
+            currentVersion = "2.1.1",
+            apkVerifier = {
+                verifierCalls++
+                true
+            },
+        )
+        val info = ReleaseUpdateInfo(
+            version = "2.1.2",
+            date = "2026-12-28",
+            sizeBytes = apkBytes.size.toLong(),
+            sha256 = sha,
+            apkUrl = apkUrl,
+            releasePageUrl = server.url("/releases/tag/v2.1.2").toString(),
+            summary = "summary",
+            notes = "notes",
+        )
+
+        // 1. 先预置篡改后的本地缓存 APK：downloadApkAttempt 内的 findVerifiedCachedApk 必须先验 SHA-256，
+        //    不得在哈希未通过前调用 apkVerifier，随后删除脏缓存并重新下载校验正确的包
+        val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+        val cachedApk = File(updatesDir, "wardrobe-2.1.2.apk").apply { writeBytes(tamperedBytes) }
+        server.enqueue(MockResponse.Builder().code(200).body(Buffer().write(apkBytes)).build())
+        manager.downloadApkAttempt(info, gen = 0L)
+        assertEquals("apkVerifier must be called only once (after fresh SHA-256 passes), not on tampered cache", 1, verifierCalls)
+        assertTrue(manager.state.value is UpdateState.ReadyToInstall)
+
+        // 2. 安装前磁盘文件被篡改：verifyReadyApkOrReset 必须先比对 SHA-256 拒绝，绝不调用 apkVerifier
+        cachedApk.writeBytes(tamperedBytes)
+        assertFalse(manager.verifyReadyApkOrReset(info, cachedApk))
+        assertEquals("verifyReadyApkOrReset must reject SHA-256 mismatch before invoking apkVerifier", 1, verifierCalls)
+        assertFalse("Tampered APK must be deleted", cachedApk.exists())
+        assertTrue("State must reset to Available after tampered ReadyToInstall rejection", manager.state.value is UpdateState.Available)
+    }
+
+    @Test
     fun `rN revision tag does not loop when RELEASE_VERSION matches remote`() = runBlocking {
         settings.setPrivacyAccepted(PrivacyPolicy.VERSION)
         val apkUrl = server.url("/releases/download/v2.1.2-r1/wardrobe-2.1.2-r1.apk").toString()
@@ -406,13 +448,35 @@ class AppUpdateManagerTest {
         server.enqueue(
             MockResponse.Builder()
                 .code(200)
+                .headersDelay(200, TimeUnit.MILLISECONDS)
                 .body("""{"version":"2.1.3","date":"2026-12-29","size":${apkBytes.size},"apkUrl":"${noShaInfo.apkUrl}"}""")
                 .build(),
         )
-        fallbackMgr.checkNowInternal("zh-CN")
+        // 连点两次 checkNow() 时，第二次重入不得把已捕获的 checkPriorReady 冲掉为 null
+        val refreshJob = async(Dispatchers.IO) { fallbackMgr.checkNowInternal("zh-CN") }
+        delay(50)
+        fallbackMgr.checkNow("zh-CN")
+        refreshJob.await()
         assertTrue(
-            "Manual refresh on same sha256==null version must preserve ReadyToInstall, got ${fallbackMgr.state.value}",
+            "Re-entrant manual refresh on same sha256==null version must preserve ReadyToInstall, got ${fallbackMgr.state.value}",
             fallbackMgr.state.value is UpdateState.ReadyToInstall,
+        )
+
+        // 3. 后台静默检查进行中若发生下载代次变化（cancelDownload 推进 downloadGeneration），随后手动升级为 checkNow，
+        //    即使远端请求最终失败也必须正确落到 Error(NETWORK)，绝不能永久卡死在 Checking
+        settings.setLastUpdateCheckAt(0L)
+        server.enqueue(MockResponse.Builder().code(503).headersDelay(250, TimeUnit.MILLISECONDS).body("fail1").build())
+        server.enqueue(MockResponse.Builder().code(503).body("fail2").build())
+        val genMgr = buildManager(currentVersion = "2.1.2")
+        val silentJob = async(Dispatchers.IO) { genMgr.checkIfDueInternal("zh-CN") }
+        delay(50)
+        genMgr.cancelDownload() // 模拟期间下载取消推进了 downloadGeneration
+        genMgr.checkNow("zh-CN")
+        assertTrue("Manual upgrade after generation bump must enter Checking", genMgr.state.value is UpdateState.Checking)
+        silentJob.await()
+        assertTrue(
+            "Upgraded check must resolve to Error(NETWORK) instead of wedging in Checking, got ${genMgr.state.value}",
+            genMgr.state.value is UpdateState.Error && (genMgr.state.value as UpdateState.Error).reason == UpdateErrorReason.NETWORK,
         )
     }
 }

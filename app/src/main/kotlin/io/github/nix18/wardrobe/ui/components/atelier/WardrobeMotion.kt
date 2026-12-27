@@ -182,6 +182,9 @@ class BreezePhysicsState {
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
     private var baselineGx: Float = 0f
     private var fastGx: Float = 0f
+    private var internalTiltNorm: Float = 0f
+    private var tiltStillSec: Float = 0f
+    private var tiltActiveSec: Float = 0f
     private var boostGustUntilSec: Float = 0f
     private var clockSec: Float = 0f
 
@@ -294,21 +297,49 @@ class BreezePhysicsState {
 
         if (hasSensorInput) {
             val gx = rawGravityX
-            baselineGx += (gx - baselineGx) * (dt / (2.8f + dt))
-            fastGx += (gx - fastGx) * (dt / (0.14f + dt))
+            baselineGx += (gx - baselineGx) * (dt / (TILT_BASELINE_TAU_SEC + dt))
+            fastGx += (gx - fastGx) * (dt / (TILT_FAST_TAU_SEC + dt))
             val effectiveGx = fastGx - baselineGx * 0.65f
             val targetNorm = tanh(effectiveGx / 3.0f)
-            val diff = targetNorm - smoothedTiltNorm
-            val nextTilt = if (abs(diff) < 0.0015f) targetNorm else smoothedTiltNorm + diff * (dt / (0.11f + dt))
-            if (nextTilt != smoothedTiltNorm) {
-                smoothedTiltNorm = nextTilt
+            val diff = targetNorm - internalTiltNorm
+            internalTiltNorm = if (abs(diff) < TILT_SNAP_EPSILON) {
+                targetNorm
+            } else {
+                internalTiltNorm + diff * (dt / (TILT_SMOOTH_TAU_SEC + dt))
             }
-            if (abs(gx - fastGx) < 0.06f &&
-                abs(gx - baselineGx) < 0.08f &&
-                abs(targetNorm - smoothedTiltNorm) < 0.002f
+            // 仅当倾角变化达到肉眼可感知阈值（或对齐终点）时才写入 Compose Snapshot，避免 60/120Hz 亚像素空绘
+            if (abs(internalTiltNorm - smoothedTiltNorm) >= TILT_STATE_WRITE_EPSILON ||
+                (internalTiltNorm == targetNorm && smoothedTiltNorm != targetNorm)
             ) {
-                settledGravityX = gx
-                tiltActive = false
+                smoothedTiltNorm = internalTiltNorm
+            }
+            if (tiltActive) {
+                val gravityDelta = abs(gx - fastGx)
+                if (gravityDelta >= TILT_WAKE_THRESHOLD_MS2) {
+                    // 持续大幅倾斜时刷新活跃计时，保持跟手顺滑
+                    tiltActiveSec = 0f
+                    tiltStillSec = 0f
+                } else {
+                    tiltActiveSec += dt
+                    val inputSteady = gravityDelta < TILT_STEADY_GRAVITY_MS2
+                    val visualSteady = abs(targetNorm - internalTiltNorm) < TILT_STEADY_NORM_EPSILON
+                    if (inputSteady && visualSteady) {
+                        tiltStillSec += dt
+                    } else {
+                        tiltStillSec = 0f
+                    }
+                    // 手持读屏存在 ±0.15 m/s² 微颤（低于唤醒阈值），超过稳定保持期或 2.2s 上限后对齐并休眠至 0 FPS
+                    if (tiltStillSec >= TILT_STILL_HOLD_SEC || (inputSteady && tiltActiveSec >= TILT_MAX_ACTIVE_SEC)) {
+                        internalTiltNorm = targetNorm
+                        if (smoothedTiltNorm != targetNorm) {
+                            smoothedTiltNorm = targetNorm
+                        }
+                        settledGravityX = fastGx
+                        tiltStillSec = 0f
+                        tiltActiveSec = 0f
+                        tiltActive = false
+                    }
+                }
             }
         }
 
@@ -358,6 +389,15 @@ class BreezePhysicsState {
         private const val TAP_WAVE_CARD_DURATION_SEC = 1.05f
         private const val TAP_WAVE_LIFETIME_SEC = 1.65f
         private const val TILT_WAKE_THRESHOLD_MS2 = 0.55f
+        private const val TILT_STEADY_GRAVITY_MS2 = 0.28f
+        private const val TILT_BASELINE_TAU_SEC = 1.2f
+        private const val TILT_FAST_TAU_SEC = 0.12f
+        private const val TILT_SMOOTH_TAU_SEC = 0.11f
+        private const val TILT_SNAP_EPSILON = 0.0015f
+        private const val TILT_STATE_WRITE_EPSILON = 0.002f
+        private const val TILT_STEADY_NORM_EPSILON = 0.004f
+        private const val TILT_STILL_HOLD_SEC = 0.35f
+        private const val TILT_MAX_ACTIVE_SEC = 2.2f
     }
 }
 

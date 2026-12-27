@@ -114,6 +114,12 @@ class AppUpdateModelsTest {
         val ja = UpdateManifestParser.parseStaticManifest(json, "ja-JP")!!
         assertEquals("アプリ内自動更新と待機時GPU最適化", ja.summary)
 
+        // 同一 ReleaseUpdateInfo 实例在应用内切换语言后可实时按新语言解析摘要与更新亮点，无需等待下次网络检查
+        assertEquals("In-app auto-updates and idle GPU optimization", zh.summaryFor("en-US"))
+        assertEquals("アプリ内自動更新と待機時GPU最適化", zh.summaryFor("ja-JP"))
+        assertTrue(zh.notesFor("en-US").contains("Configurable Off"))
+        assertTrue(zh.notesFor("zh-CN").contains("12h / 24h"))
+
         val untrusted = json.replace("https://github.com", "https://malicious.invalid")
         assertNull(UpdateManifestParser.parseStaticManifest(untrusted, "zh-CN"))
 

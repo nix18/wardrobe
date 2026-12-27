@@ -43,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import kotlin.math.sin
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -98,17 +99,31 @@ class BreezeAndDedupeStageTest {
         assertTrue("Physics loop must settle back to idle sleep after gust completes", !physics.isMotionActive())
         assertEquals(0f, physics.gustEnvelope, 0.0001f)
 
-        // 明显倾斜在 60Hz / 90Hz / 120Hz 常见刷新率下唤醒物理动画，保持稳定后均必须自动休眠至 0 FPS
+        // 明显倾斜在 60Hz / 90Hz / 120Hz 常见刷新率下唤醒物理动画，即使伴随手持 ±0.15 m/s² 微颤也必须在 3 秒内自动休眠至 0 FPS
         for (hz in listOf(60, 90, 120)) {
             val ratePhysics = BreezePhysicsState()
             ratePhysics.onSensorGravityX(0.0f)
-            ratePhysics.onSensorGravityX(3.8f)
+            ratePhysics.onSensorGravityX(4.9f)
             assertTrue("Deliberate phone tilt at ${hz}Hz must wake physics loop", ratePhysics.isMotionActive())
             val dt = 1f / hz.toFloat()
-            val totalSteps = hz * 18 // 18 seconds of held stillness
-            repeat(totalSteps) { ratePhysics.stepFrame(dt) }
+            val settleSteps = hz * 3 // 3 seconds of handheld reading with ±0.15 m/s² MEMS tremor
+            for (step in 1..settleSteps) {
+                val t = step * dt
+                val tremorGx = 4.9f + 0.15f * sin(t * 7.3f)
+                ratePhysics.onSensorGravityX(tremorGx)
+                ratePhysics.stepFrame(dt)
+            }
             assertTrue(
-                "Holding phone still at ${hz}Hz must return physics loop to sleep (no deadband lock)",
+                "Handheld reading with ±0.15 m/s² tremor at ${hz}Hz must return physics loop to 0 FPS sleep within 3s",
+                !ratePhysics.isMotionActive(),
+            )
+            // 休眠后持续的手持微颤不得重新唤醒帧循环
+            for (step in 1..100) {
+                val t = (settleSteps + step) * dt
+                ratePhysics.onSensorGravityX(4.9f + 0.15f * sin(t * 7.3f))
+            }
+            assertTrue(
+                "Continued handheld tremor at ${hz}Hz must keep idle loop asleep at 0 FPS",
                 !ratePhysics.isMotionActive(),
             )
         }

@@ -486,6 +486,10 @@ fun AppUpdateBottomSheet(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
+    val openBrowserFailedText = stringResource(R.string.v2_update_open_browser_failed)
+    val downloadErrorText = stringResource(R.string.v2_update_error_download)
+    val installLaunchFailedText = stringResource(R.string.v2_update_install_launch_failed)
+
     val openBrowserFallback: () -> Unit = {
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.releasePageUrl)).apply {
@@ -493,7 +497,7 @@ fun AppUpdateBottomSheet(
             }
             context.startActivity(intent)
         }.onFailure {
-            Toast.makeText(context, context.getString(R.string.v2_update_open_browser_failed), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, openBrowserFailedText, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -525,13 +529,13 @@ fun AppUpdateBottomSheet(
                 scope.launch {
                     try {
                         if (!onVerifyReadyApk(info, apkFile)) {
-                            Toast.makeText(context, context.getString(R.string.v2_update_error_download), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, downloadErrorText, Toast.LENGTH_SHORT).show()
                             return@launch
                         }
                         runCatching {
                             context.startActivity(AppUpdateManager.buildInstallIntent(context, apkFile))
                         }.onFailure {
-                            Toast.makeText(context, context.getString(R.string.v2_update_install_launch_failed), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, installLaunchFailedText, Toast.LENGTH_SHORT).show()
                             openBrowserFallback()
                         }
                     } finally {
@@ -563,7 +567,10 @@ internal fun AppUpdateSheetBody(
     onOpenBrowser: () -> Unit,
 ) {
     val extra = MaterialTheme.extraColors
-    val highlights = remember(info.notes, info.summary) { extractReadableReleaseHighlights(info) }
+    val activeLanguageTag = (LocalConfiguration.current.locales[0] ?: Locale.getDefault()).toLanguageTag()
+    val highlights = remember(info, activeLanguageTag) {
+        extractReadableReleaseHighlights(info, activeLanguageTag)
+    }
 
     Column(
         modifier = Modifier
@@ -800,7 +807,7 @@ internal fun AppUpdateSheetBody(
                 }
             }
 
-            is UpdateState.Error -> {
+            is UpdateState.Error -> if (state.isDownloadError) {
                 NoticeCard(
                     text = state.reason.localizedMessage(),
                     isError = true,
@@ -824,74 +831,102 @@ internal fun AppUpdateSheetBody(
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.v2_update_action_browser), maxLines = 2, textAlign = TextAlign.Center)
                 }
+            } else {
+                NoticeCard(
+                    text = state.reason.localizedMessage(),
+                    isError = true,
+                    icon = R.drawable.ic_warning,
+                )
+                UpdateAvailableActions(
+                    onStartDownload = onStartDownload,
+                    onSkipVersion = onSkipVersion,
+                    onLater = onLater,
+                    onOpenBrowser = onOpenBrowser,
+                )
             }
 
             else -> {
-                Button(
-                    onClick = onStartDownload,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                ) {
-                    AppIcon(R.drawable.ic_download, null, size = 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.v2_update_action_download_now), fontWeight = FontWeight.SemiBold)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onSkipVersion,
-                        shape = CircleShape,
-                        border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1.35f).heightIn(min = 42.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.v2_update_action_skip_version),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = onLater,
-                        shape = CircleShape,
-                        border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1f).heightIn(min = 42.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.v2_update_action_later),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .tactileClickable(
-                            preset = TactilePreset.PetalPill,
-                            clipShape = CircleShape,
-                            onClick = onOpenBrowser,
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AppIcon(R.drawable.ic_open_external, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 14.dp)
-                    Text(
-                        text = stringResource(R.string.v2_update_action_browser),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                UpdateAvailableActions(
+                    onStartDownload = onStartDownload,
+                    onSkipVersion = onSkipVersion,
+                    onLater = onLater,
+                    onOpenBrowser = onOpenBrowser,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun UpdateAvailableActions(
+    onStartDownload: () -> Unit,
+    onSkipVersion: () -> Unit,
+    onLater: () -> Unit,
+    onOpenBrowser: () -> Unit,
+) {
+    val extra = MaterialTheme.extraColors
+    Button(
+        onClick = onStartDownload,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+    ) {
+        AppIcon(R.drawable.ic_download, null, size = 18.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.v2_update_action_download_now), fontWeight = FontWeight.SemiBold)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        OutlinedButton(
+            onClick = onSkipVersion,
+            shape = CircleShape,
+            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.weight(1.35f).heightIn(min = 42.dp),
+        ) {
+            Text(
+                stringResource(R.string.v2_update_action_skip_version),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OutlinedButton(
+            onClick = onLater,
+            shape = CircleShape,
+            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+        ) {
+            Text(
+                stringResource(R.string.v2_update_action_later),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    Row(
+        modifier = Modifier
+            .tactileClickable(
+                preset = TactilePreset.PetalPill,
+                clipShape = CircleShape,
+                onClick = onOpenBrowser,
+            )
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        AppIcon(R.drawable.ic_open_external, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 14.dp)
+        Text(
+            text = stringResource(R.string.v2_update_action_browser),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -922,8 +957,13 @@ internal fun formatMegabytes(bytes: Long): String {
     }
 }
 
-internal fun extractReadableReleaseHighlights(info: ReleaseUpdateInfo): List<String> {
-    val raw = info.notes.ifBlank { info.summary }
+internal fun extractReadableReleaseHighlights(
+    info: ReleaseUpdateInfo,
+    languageTag: String = Locale.getDefault().toLanguageTag(),
+): List<String> {
+    val localizedNotes = info.notesFor(languageTag)
+    val localizedSummary = info.summaryFor(languageTag)
+    val raw = localizedNotes.ifBlank { localizedSummary }
     if (raw.isBlank()) return emptyList()
     val lines = raw.lineSequence()
         .map { it.trim() }
@@ -948,5 +988,5 @@ internal fun extractReadableReleaseHighlights(info: ReleaseUpdateInfo): List<Str
         .distinct()
         .take(8)
         .toList()
-    return lines.ifEmpty { listOfNotNull(info.summary.takeIf { it.isNotBlank() }) }
+    return lines.ifEmpty { listOfNotNull(localizedSummary.takeIf { it.isNotBlank() }) }
 }
