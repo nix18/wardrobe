@@ -83,6 +83,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.tanh
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 
@@ -175,14 +176,45 @@ class BreezePhysicsState {
 
     @Volatile internal var rawGravityX: Float = 0f
     @Volatile internal var hasSensorInput: Boolean = false
+    @Volatile private var gustActive: Boolean = false
+    @Volatile private var tiltActive: Boolean = false
+    @Volatile private var settledGravityX: Float = 0f
+    private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
     private var baselineGx: Float = 0f
     private var fastGx: Float = 0f
     private var boostGustUntilSec: Float = 0f
     private var clockSec: Float = 0f
 
-    /** 页面切换、视图模式切换或拨动卡片时唤起一缕穿堂清风 */
+    internal fun isMotionActive(): Boolean = waveActive || gustActive || tiltActive
+
+    internal suspend fun awaitWake() {
+        wakeSignal.receive()
+    }
+
+    private fun wake() {
+        wakeSignal.trySend(Unit)
+    }
+
+    internal fun onSensorGravityX(gx: Float) {
+        rawGravityX = gx
+        if (!hasSensorInput) {
+            hasSensorInput = true
+            baselineGx = gx
+            fastGx = gx
+            settledGravityX = gx
+            return
+        }
+        if (!tiltActive && abs(gx - settledGravityX) > TILT_WAKE_THRESHOLD_MS2) {
+            tiltActive = true
+            wake()
+        }
+    }
+
+    /** 页面切换、视图模式切换或拨动卡片时唤起一缕穿堂清风，吹拂数秒后自然静息至 0 FPS */
     fun nudgeWind(strength: Float = 1f) {
-        boostGustUntilSec = clockSec + 3.2f * strength.coerceIn(0.4f, 1.6f)
+        boostGustUntilSec = clockSec + 2.6f * strength.coerceIn(0.4f, 1.4f)
+        gustActive = true
+        wake()
     }
 
     /**
@@ -195,7 +227,7 @@ class BreezePhysicsState {
         waveElapsedSec = 0.001f
         waveStrength = strength.coerceIn(0.4f, 1.5f)
         waveActive = true
-        nudgeWind(1.1f)
+        nudgeWind(1.05f)
     }
 
     /**
@@ -266,25 +298,45 @@ class BreezePhysicsState {
             fastGx += (gx - fastGx) * (dt / (0.14f + dt))
             val effectiveGx = fastGx - baselineGx * 0.65f
             val targetNorm = tanh(effectiveGx / 3.0f)
-            smoothedTiltNorm += (targetNorm - smoothedTiltNorm) * (dt / (0.11f + dt))
+            val diff = targetNorm - smoothedTiltNorm
+            val nextTilt = if (abs(diff) < 0.0015f) targetNorm else smoothedTiltNorm + diff * (dt / (0.11f + dt))
+            if (nextTilt != smoothedTiltNorm) {
+                smoothedTiltNorm = nextTilt
+            }
+            if (abs(gx - fastGx) < 0.06f &&
+                abs(gx - baselineGx) < 0.08f &&
+                abs(targetNorm - smoothedTiltNorm) < 0.002f
+            ) {
+                settledGravityX = gx
+                tiltActive = false
+            }
         }
 
-        val cycle = (clockSec % 10.5f) / 10.5f
-        val naturalEnv = when {
-            cycle < 0.20f -> smoothStep(cycle / 0.20f)
-            cycle < 0.62f -> 1f - 0.22f * sin((cycle - 0.20f) / 0.42f * PI.toFloat())
-            cycle < 0.80f -> (1f - smoothStep((cycle - 0.62f) / 0.18f)).coerceAtLeast(0.18f)
-            else -> 0.18f
+        if (clockSec < boostGustUntilSec) {
+            val remaining = boostGustUntilSec - clockSec
+            val target = if (remaining < 0.7f) smoothStep(remaining / 0.7f) else 1f
+            gustEnvelope += (target - gustEnvelope) * (dt / (0.22f + dt))
+            gustActive = true
+        } else if (gustEnvelope > 0f) {
+            val decayed = gustEnvelope * exp(-dt * 4.2f)
+            if (decayed < 0.004f) {
+                gustEnvelope = 0f
+                gustActive = false
+            } else {
+                gustEnvelope = decayed
+            }
+        } else {
+            gustActive = false
         }
-        val boosted = if (clockSec < boostGustUntilSec) 1.08f else naturalEnv
-        gustEnvelope += (boosted - gustEnvelope) * (dt / (0.32f + dt))
 
-        val w1 = clockSec * 1.42f
-        val w2 = clockSec * 2.38f
-        primarySin = sin(w1)
-        primaryCos = cos(w1)
-        secondarySin = sin(w2)
-        secondaryCos = cos(w2)
+        if (gustActive) {
+            val w1 = clockSec * 1.42f
+            val w2 = clockSec * 2.38f
+            primarySin = sin(w1)
+            primaryCos = cos(w1)
+            secondarySin = sin(w2)
+            secondaryCos = cos(w2)
+        }
 
         if (waveActive) {
             waveElapsedSec += dt
@@ -305,6 +357,7 @@ class BreezePhysicsState {
         internal const val TAP_WAVE_RING_DURATION_SEC = 0.88f
         private const val TAP_WAVE_CARD_DURATION_SEC = 1.05f
         private const val TAP_WAVE_LIFETIME_SEC = 1.65f
+        private const val TILT_WAKE_THRESHOLD_MS2 = 0.55f
     }
 }
 
@@ -325,8 +378,7 @@ fun rememberBreezePhysicsState(): BreezePhysicsState {
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 if (event.values.isNotEmpty()) {
-                    state.rawGravityX = -event.values[0]
-                    state.hasSensorInput = true
+                    state.onSensorGravityX(-event.values[0])
                 }
             }
 
@@ -335,16 +387,23 @@ fun rememberBreezePhysicsState(): BreezePhysicsState {
 
         if (sensor != null) {
             runCatching {
-                sensorManager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+                sensorManager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
             }
         }
         try {
-            var lastNanos = 0L
+            // 首次进入页面时轻拂一缕短风，随后进入事件唤醒式休眠（静止界面零帧循环、零 GPU 空转）
+            state.nudgeWind(0.8f)
             while (isActive) {
-                withFrameNanos { now ->
-                    val dt = if (lastNanos == 0L) 0.016f else (now - lastNanos) / 1_000_000_000f
-                    lastNanos = now
-                    state.stepFrame(dt)
+                if (!state.isMotionActive()) {
+                    state.awaitWake()
+                }
+                var lastNanos = 0L
+                while (isActive && state.isMotionActive()) {
+                    withFrameNanos { now ->
+                        val dt = if (lastNanos == 0L) 0.016f else (now - lastNanos) / 1_000_000_000f
+                        lastNanos = now
+                        state.stepFrame(dt)
+                    }
                 }
             }
         } finally {

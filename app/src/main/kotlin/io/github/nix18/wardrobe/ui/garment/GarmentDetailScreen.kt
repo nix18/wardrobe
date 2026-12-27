@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -38,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +50,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
@@ -84,9 +91,26 @@ fun GarmentDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onTryOn: (String) -> Unit,
+    onOpenBackup: () -> Unit = {},
     viewModel: GarmentDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val lifecycle = runCatching { lifecycleOwner.lifecycle }.getOrNull()
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> viewModel.markNeedsImageAudit()
+                Lifecycle.Event.ON_RESUME -> viewModel.refreshImageAuditIfNeeded()
+                else -> Unit
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            viewModel.markNeedsImageAudit()
+            lifecycle?.removeObserver(observer)
+        }
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val garment = state.garment
@@ -140,6 +164,8 @@ fun GarmentDetailScreen(
                 garment = garment,
                 taxonomy = state.taxonomy,
                 onEditParts = { onEdit(garment.id) },
+                onOpenBackup = onOpenBackup,
+                missingImageCount = state.missingImageCount,
                 focusedPartId = viewModel.focusedPartId,
                 modifier = Modifier.padding(padding),
             )
@@ -164,6 +190,8 @@ internal fun GarmentDetailContent(
     taxonomy: TaxonomySnapshot,
     modifier: Modifier = Modifier,
     onEditParts: (() -> Unit)? = null,
+    onOpenBackup: (() -> Unit)? = null,
+    missingImageCount: Int = 0,
     focusedPartId: String? = null,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -214,6 +242,14 @@ internal fun GarmentDetailContent(
         }
 
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
+            if (missingImageCount > 0) {
+                MissingOriginalImageBanner(
+                    missingCount = missingImageCount,
+                    onEdit = onEditParts,
+                    onOpenBackup = onOpenBackup,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Text(garment.displayName, style = MaterialTheme.typography.titleLarge)
 
             Spacer(Modifier.height(16.dp))
@@ -303,6 +339,84 @@ internal fun GarmentDetailContent(
                             InfoRow(
                                 stringResource(R.string.detail_analyzed_by),
                                 model + (garment.analyzedAt?.let { " · " + DateFormat.getDateInstance().format(Date(it)) } ?: ""),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 检测到本衣物原图文件在本地缺失时的温馨修复提示与快捷入口 */
+@Composable
+private fun MissingOriginalImageBanner(
+    missingCount: Int,
+    onEdit: (() -> Unit)?,
+    onOpenBackup: (() -> Unit)?,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.28f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppIcon(
+                    id = R.drawable.ic_warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    size = 18.dp,
+                )
+                Text(
+                    text = stringResource(R.string.v2_detail_missing_image_banner, missingCount),
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (onEdit != null || onOpenBackup != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onEdit != null) {
+                        OutlinedButton(
+                            onClick = onEdit,
+                            shape = CircleShape,
+                            border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v2_detail_missing_readd),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (onOpenBackup != null) {
+                        OutlinedButton(
+                            onClick = onOpenBackup,
+                            shape = CircleShape,
+                            border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v2_detail_missing_restore),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

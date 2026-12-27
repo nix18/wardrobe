@@ -94,6 +94,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** 结构化备份导出/导入结果，在界面层用 `stringResource` 格式化，确保 Android 8–12 应用内切换语言时一致生效 */
+data class BackupNotice(
+    val isImport: Boolean,
+    val records: Int,
+    val images: Int,
+    val missingImages: Int,
+)
+
 data class SyncUiState(
     val loading: Boolean = true,
     val config: SyncConfig = SyncConfig(),
@@ -104,6 +112,8 @@ data class SyncUiState(
     val testing: Boolean = false,
     val testResult: Pair<Boolean, String>? = null,
     val backupBusy: Boolean = false,
+    val backupWarning: BackupNotice? = null,
+    val backupSnackbar: BackupNotice? = null,
     val dirty: Boolean = false,
     val message: String? = null,
     /** 设备是否有 Google Play 服务（谷歌云盘登录需要） */
@@ -248,19 +258,52 @@ class SyncSettingsViewModel @Inject constructor(
         if (_state.value.dirty) save(thenSync = true) else viewModelScope.launch { syncNow() }
     }
 
-    fun exportBackup(uri: Uri) = runBackup { val r = backup.export(uri); context.getString(R.string.sync_backup_exported, r.records, r.images) }
+    fun exportBackup(uri: Uri) = runBackup(isImport = false) { backup.export(uri) }
 
-    fun importBackup(uri: Uri) = runBackup { val r = backup.import(uri); context.getString(R.string.sync_backup_restored, r.records, r.images) }
+    fun importBackup(uri: Uri) = runBackup(isImport = true) { backup.import(uri) }
 
-    private fun runBackup(block: suspend () -> String) {
+    private fun runBackup(isImport: Boolean, block: suspend () -> io.github.nix18.wardrobe.data.sync.BackupSummary) {
         viewModelScope.launch {
-            _state.update { it.copy(backupBusy = true) }
-            val message = runCatching { block() }.getOrElse { context.getString(R.string.sync_backup_failed, it.message ?: it.javaClass.simpleName) }
-            _state.update { it.copy(backupBusy = false, message = message) }
+            _state.update { it.copy(backupBusy = true, backupWarning = null, backupSnackbar = null) }
+            runCatching { block() }.fold(
+                onSuccess = { r ->
+                    val notice = BackupNotice(
+                        isImport = isImport,
+                        records = r.records,
+                        images = r.images,
+                        missingImages = r.missingImages,
+                    )
+                    _state.update {
+                        it.copy(
+                            backupBusy = false,
+                            backupSnackbar = notice,
+                            backupWarning = notice.takeIf { n -> n.missingImages > 0 },
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _state.update {
+                        it.copy(
+                            backupBusy = false,
+                            message = context.getString(R.string.sync_backup_failed, e.message ?: e.javaClass.simpleName),
+                        )
+                    }
+                },
+            )
         }
     }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    fun consumeBackupSnackbar() = _state.update { it.copy(backupSnackbar = null) }
+}
+
+@Composable
+private fun BackupNotice.localizedText(): String = when {
+    isImport && missingImages > 0 -> stringResource(R.string.v2_sync_backup_restored_missing, records, images, missingImages)
+    isImport -> stringResource(R.string.sync_backup_restored, records, images)
+    missingImages > 0 -> stringResource(R.string.v2_sync_backup_exported_missing, records, images, missingImages)
+    else -> stringResource(R.string.sync_backup_exported, records, images)
 }
 
 @Composable
@@ -269,6 +312,13 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() } }
+    val backupSnackbarText = state.backupSnackbar?.localizedText()
+    LaunchedEffect(state.backupSnackbar, backupSnackbarText) {
+        if (state.backupSnackbar != null && backupSnackbarText != null) {
+            snackbar.showSnackbar(backupSnackbarText)
+            viewModel.consumeBackupSnackbar()
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let(viewModel::exportBackup)
@@ -334,6 +384,10 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                             }
                             Text(stringResource(R.string.sync_import))
                         }
+                    }
+                    state.backupWarning?.let { warning ->
+                        Spacer(Modifier.height(10.dp))
+                        NoticeCard(text = warning.localizedText(), isError = true, icon = R.drawable.ic_warning)
                     }
                 }
             }

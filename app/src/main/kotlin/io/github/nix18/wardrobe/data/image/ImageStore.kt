@@ -160,12 +160,14 @@ class ImageStore @Inject constructor(
         }
     }
 
-    /** 同步下载的原图写回后，补生成缩略图 */
-    suspend fun ensureThumbnail(fileName: String, thumbName: String) = withContext(Dispatchers.IO) {
-        if (exists(thumbName) || !exists(fileName)) return@withContext
-        val bitmap = runCatching { decode(ImageSource.FromFile(file(fileName)), THUMB_SIDE) }.getOrNull() ?: return@withContext
+    /** 同步下载的原图写回后，补生成缩略图；返回是否新生成了缩略图 */
+    suspend fun ensureThumbnail(fileName: String, thumbName: String): Boolean = withContext(Dispatchers.IO) {
+        if (exists(thumbName) || !exists(fileName)) return@withContext false
+        val bitmap = runCatching { decode(ImageSource.FromFile(file(fileName)), THUMB_SIDE) }.getOrNull()
+            ?: return@withContext false
         writeJpeg(bitmap, file(thumbName), THUMB_QUALITY)
         bitmap.recycle()
+        true
     }
 
     /**

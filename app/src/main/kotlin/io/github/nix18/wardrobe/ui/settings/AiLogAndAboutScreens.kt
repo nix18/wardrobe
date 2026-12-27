@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -36,10 +37,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.BuildConfig
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.data.ai.AiLogBuffer
+import io.github.nix18.wardrobe.data.settings.AppSettings
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.settings.UpdateCheckInterval
+import io.github.nix18.wardrobe.data.update.AppUpdateManager
+import io.github.nix18.wardrobe.data.update.ReleaseUpdateInfo
+import io.github.nix18.wardrobe.data.update.UpdateState
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.EmptyState
 import io.github.nix18.wardrobe.ui.components.FormBlock
@@ -50,7 +58,11 @@ import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TopBarPillButton
 import io.github.nix18.wardrobe.ui.components.cardGroupItem
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
 class AiLogViewModel @Inject constructor(private val buffer: AiLogBuffer) : ViewModel() {
@@ -103,14 +115,36 @@ fun AiLogScreen(onBack: () -> Unit, viewModel: AiLogViewModel = hiltViewModel())
     }
 }
 
+@HiltViewModel
+class AboutUpdateViewModel @Inject constructor(
+    settingsRepository: SettingsRepository,
+    private val updateManager: AppUpdateManager,
+) : ViewModel() {
+    val settings: StateFlow<AppSettings> = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+    val updateState: StateFlow<UpdateState> = updateManager.state
+    val availableUpdate: StateFlow<ReleaseUpdateInfo?> = updateManager.availableUpdate
+
+    fun setInterval(interval: UpdateCheckInterval) = updateManager.setInterval(interval)
+
+    fun checkNow(languageTag: String) = updateManager.checkNow(languageTag)
+
+    fun openPrompt() = updateManager.openPrompt()
+}
+
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenLicenses: () -> Unit,
     privacyViewModel: PrivacyViewModel = hiltViewModel(),
+    updateViewModel: AboutUpdateViewModel = hiltViewModel(),
 ) {
     val activity = LocalActivity.current
+    val context = LocalContext.current
+    val settings by updateViewModel.settings.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.updateState.collectAsStateWithLifecycle()
+    val availableUpdate by updateViewModel.availableUpdate.collectAsStateWithLifecycle()
     var revoking by remember { mutableStateOf(false) }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubPageTopBar(stringResource(R.string.settings_about), onBack) }) { padding ->
         Column(
@@ -135,6 +169,18 @@ fun AboutScreen(
                     size = 18.dp,
                 )
             }
+            AutoUpdateCard(
+                interval = settings.updateCheckInterval,
+                lastCheckAt = settings.lastUpdateCheckAt,
+                updateState = updateState,
+                availableUpdate = availableUpdate,
+                onSelectInterval = updateViewModel::setInterval,
+                onCheckNow = {
+                    val tag = context.resources.configuration.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+                    updateViewModel.checkNow(tag)
+                },
+                onOpenUpdateSheet = updateViewModel::openPrompt,
+            )
             FormCard {
                 FormBlock { Text(stringResource(R.string.about_description), style = MaterialTheme.typography.bodyMedium) }
             }

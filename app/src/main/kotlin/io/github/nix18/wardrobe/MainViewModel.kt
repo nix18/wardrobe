@@ -13,6 +13,9 @@ import io.github.nix18.wardrobe.data.tasks.GenerationKeeper
 import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.data.update.AppUpdateManager
+import io.github.nix18.wardrobe.data.update.ReleaseUpdateInfo
+import io.github.nix18.wardrobe.data.update.UpdateState
 import io.github.nix18.wardrobe.ui.settings.PrivacyPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +37,7 @@ class MainViewModel @Inject constructor(
     backgrounds: BackgroundGenerator,
     generation: GenerationKeeper,
     private val backgroundLimits: BackgroundLimits,
+    private val updateManager: AppUpdateManager,
 ) : ViewModel() {
 
     /** 后台任务数（排队、进行中与失败的）：底栏“我的”与抽屉“后台任务”上的角标 */
@@ -75,4 +79,21 @@ class MainViewModel @Inject constructor(
     fun consumeSharedImages() {
         _sharedImages.value = emptyList()
     }
+
+    val updateState: StateFlow<UpdateState> = updateManager.state
+    val availableUpdate: StateFlow<ReleaseUpdateInfo?> = updateManager.availableUpdate
+    val updatePromptVisible: StateFlow<Boolean> = updateManager.promptVisible
+
+    fun checkUpdatesIfDue(languageTag: String) = updateManager.checkIfDue(languageTag)
+
+    fun startUpdateDownload(info: ReleaseUpdateInfo) = updateManager.startDownload(info)
+
+    fun cancelUpdateDownload() = updateManager.cancelDownload()
+
+    fun dismissUpdatePrompt() = updateManager.dismissPrompt()
+
+    fun skipUpdateVersion(version: String) = updateManager.skipVersion(version)
+
+    suspend fun verifyReadyApkOrReset(info: ReleaseUpdateInfo, apkFile: java.io.File): Boolean =
+        updateManager.verifyReadyApkOrReset(info, apkFile)
 }

@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,10 +75,14 @@ import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.settings.ThemeMode
+import io.github.nix18.wardrobe.data.settings.UpdateCheckInterval
 import io.github.nix18.wardrobe.data.tasks.AnalysisTaskRepository
 import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.data.update.AppUpdateManager
+import io.github.nix18.wardrobe.data.update.ReleaseUpdateInfo
+import io.github.nix18.wardrobe.data.update.UpdateState
 import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppSwitch
@@ -122,6 +129,8 @@ data class SettingsOverview(
     val outfitCount: Int = 0,
     /** 最近添加的几件衣物（“我的”页的衣橱概览，点击进入详情） */
     val recent: List<RecentGarment> = emptyList(),
+    /** 发现的新版本（无新版本时为 null） */
+    val availableUpdateVersion: String? = null,
 )
 
 /** 最近添加的一件衣物：id、名称与封面缩略图 */
@@ -150,7 +159,12 @@ class SettingsViewModel @Inject constructor(
     outfits: OutfitRepository,
     private val wardrobeRequests: WardrobeRequests,
     private val tryOnRequests: TryOnRequests,
+    private val updateManager: AppUpdateManager,
 ) : ViewModel() {
+
+    val updateState: StateFlow<UpdateState> = updateManager.state
+    val availableUpdate: StateFlow<ReleaseUpdateInfo?> = updateManager.availableUpdate
+    val updatePromptVisible: StateFlow<Boolean> = updateManager.promptVisible
 
     private val allImageCounts = combine(tryOn.jobs, models.jobs, backgrounds.jobs) { a, b, c -> a.size + b.size + c.size }
     private val extras = combine(
@@ -171,7 +185,7 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    val state: StateFlow<SettingsOverview> = combine(
+    private val baseState = combine(
         settingsRepository.settings,
         providers.providers,
         taxonomy.snapshot,
@@ -194,6 +208,10 @@ class SettingsViewModel @Inject constructor(
             outfitCount = extra.outfits,
             recent = extra.recent,
         )
+    }
+
+    val state: StateFlow<SettingsOverview> = combine(baseState, updateManager.availableUpdate) { overview, update ->
+        overview.copy(availableUpdateVersion = update?.version)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsOverview())
 
     fun setThemeMode(mode: ThemeMode) {
@@ -203,6 +221,12 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
     }
+
+    fun setUpdateInterval(interval: UpdateCheckInterval) = updateManager.setInterval(interval)
+
+    fun checkUpdateNow(languageTag: String) = updateManager.checkNow(languageTag)
+
+    fun openUpdatePrompt() = updateManager.openPrompt()
 
     /** 让衣柜页显示全部或只看收藏（随后切到衣柜页） */
     fun showWardrobe(favoritesOnly: Boolean) = wardrobeRequests.show(favoritesOnly)
@@ -221,9 +245,19 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val updatePromptVisible by viewModel.updatePromptVisible.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var themeDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
+    var updateSheet by remember { mutableStateOf(false) }
     var language by remember(LocalConfiguration.current) { mutableStateOf(AppLanguage.current()) }
+
+    // 发现新版并由根层弹出更新弹层时自动收起频率设置弹层，避免双层 BottomSheet 叠加
+    LaunchedEffect(updatePromptVisible, updateSheet, availableUpdate) {
+        if (updatePromptVisible && updateSheet && availableUpdate != null) updateSheet = false
+    }
 
     MeContent(
         state = state,
@@ -243,8 +277,25 @@ fun SettingsScreen(
             onTheme = { themeDialog = true },
             onDynamicColor = viewModel::setDynamicColor,
             onLanguage = { languageDialog = true },
+            onUpdateSettings = { updateSheet = true },
         ),
     )
+
+    if (updateSheet) {
+        AutoUpdateSettingsSheet(
+            interval = state.settings.updateCheckInterval,
+            lastCheckAt = state.settings.lastUpdateCheckAt,
+            updateState = updateState,
+            availableUpdate = availableUpdate,
+            onSelectInterval = viewModel::setUpdateInterval,
+            onCheckNow = {
+                val tag = context.resources.configuration.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+                viewModel.checkUpdateNow(tag)
+            },
+            onOpenUpdateSheet = viewModel::openUpdatePrompt,
+            onDismiss = { updateSheet = false },
+        )
+    }
 
     if (languageDialog) {
         ActionSheet(
@@ -282,6 +333,7 @@ internal class MeActions(
     val onTheme: () -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
     val onLanguage: () -> Unit = {},
+    val onUpdateSettings: () -> Unit = {},
 )
 
 /**
@@ -429,6 +481,18 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions, language: Ap
                         },
                     )
                 }
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.v2_update_settings_item),
+                    subtitle = if (state.availableUpdateVersion != null) {
+                        stringResource(R.string.v2_update_status_available, state.availableUpdateVersion)
+                    } else {
+                        state.settings.updateCheckInterval.descriptiveLabel()
+                    },
+                    value = state.availableUpdateVersion?.let { "v$it" } ?: state.settings.updateCheckInterval.shortLabel(),
+                    icon = if (state.availableUpdateVersion != null) R.drawable.ic_sparkle else R.drawable.ic_refresh,
+                    onClick = actions.onUpdateSettings,
+                )
                 GroupDivider()
                 SettingsItem(
                     title = stringResource(R.string.settings_about),

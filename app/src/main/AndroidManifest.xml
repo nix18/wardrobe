@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 应用内下载正式版 APK 后拉起系统安装器（仅在用户主动确认下载更新后使用） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 生图期间的前台服务（GenerationService）：切到后台、息屏时不被系统断网或冻结 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

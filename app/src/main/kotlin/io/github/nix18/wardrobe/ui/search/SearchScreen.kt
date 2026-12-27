@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.ui.search
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -1280,19 +1281,14 @@ private fun AtelierDedupeEmptyStage(
 ) {
     val extra = MaterialTheme.extraColors
     val deskCardInteraction = remember { MutableInteractionSource() }
-    var loupeDrift by remember { mutableFloatStateOf(0f) }
+    val loupeAnim = remember { Animatable(0.24f) }
 
+    // 进场轻晃一次后落定静息，避免空白页常驻 60/120fps 帧循环消耗 GPU
     SafePeriodicMotionEffect(key = "dedupe_empty_loupe") {
-        var elapsed = 0f
-        var lastNanos = 0L
-        while (isActive) {
-            withFrameNanos { now ->
-                val dt = if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
-                lastNanos = now
-                elapsed += dt
-                loupeDrift = sin(elapsed * 1.65f)
-            }
-        }
+        loupeAnim.snapTo(-0.55f)
+        loupeAnim.animateTo(0.85f, tween(900))
+        loupeAnim.animateTo(-0.35f, tween(780))
+        loupeAnim.animateTo(0.24f, spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessLow))
     }
 
     Column(
@@ -1396,9 +1392,10 @@ private fun AtelierDedupeEmptyStage(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        translationX = loupeDrift * 5.dp.toPx()
-                                        translationY = -loupeDrift * 3.dp.toPx()
-                                        rotationZ = loupeDrift * 5f
+                                        val drift = loupeAnim.value
+                                        translationX = drift * 5.dp.toPx()
+                                        translationY = -drift * 3.dp.toPx()
+                                        rotationZ = drift * 5f
                                     },
                             ) {
                                 drawBrassLoupe(

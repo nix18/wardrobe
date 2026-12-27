@@ -72,7 +72,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -82,6 +85,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.nix18.wardrobe.MainViewModel
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
+import io.github.nix18.wardrobe.data.settings.UpdateCheckInterval
 import io.github.nix18.wardrobe.data.tasks.BackgroundLimits
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppDialog
@@ -99,9 +103,12 @@ import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
 import io.github.nix18.wardrobe.ui.navigation.TryOnRoute
 import io.github.nix18.wardrobe.ui.navigation.WardrobeRoute
+import io.github.nix18.wardrobe.ui.settings.AppUpdateBottomSheet
 import io.github.nix18.wardrobe.ui.settings.PrivacyConsentDialog
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 底部导航的顶级页面（底栏左右各两个，中间是添加按钮） */
@@ -231,6 +238,40 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         if (privacyAccepted == false) {
             val activity = LocalActivity.current
             PrivacyConsentDialog(onAgree = viewModel::acceptPrivacy, onDisagree = { activity?.finishAffinity() })
+        }
+
+        // 仅在同意隐私政策且开启自动检查更新时，冷启动稳定后与每次暖启动回到前台时按频率静默检查更新
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(privacyAccepted, settings.updateCheckInterval, lifecycleOwner) {
+            if (privacyAccepted == true && settings.updateCheckInterval != UpdateCheckInterval.OFF) {
+                val lifecycle = runCatching { lifecycleOwner.lifecycle }.getOrNull()
+                if (lifecycle != null) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        delay(2_500L)
+                        val tag = context.resources.configuration.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+                        viewModel.checkUpdatesIfDue(tag)
+                    }
+                } else {
+                    delay(2_500L)
+                    val tag = context.resources.configuration.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+                    viewModel.checkUpdatesIfDue(tag)
+                }
+            }
+        }
+
+        val updatePromptVisible by viewModel.updatePromptVisible.collectAsStateWithLifecycle()
+        val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+        val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+        if (updatePromptVisible && privacyAccepted == true) {
+            AppUpdateBottomSheet(
+                state = updateState,
+                availableUpdate = availableUpdate,
+                onStartDownload = viewModel::startUpdateDownload,
+                onCancelDownload = viewModel::cancelUpdateDownload,
+                onSkipVersion = viewModel::skipUpdateVersion,
+                onDismiss = viewModel::dismissUpdatePrompt,
+                onVerifyReadyApk = viewModel::verifyReadyApkOrReset,
+            )
         }
 
         val backgroundTip by viewModel.backgroundTip.collectAsStateWithLifecycle()

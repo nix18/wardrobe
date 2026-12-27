@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.data.sync
 
 import androidx.room.withTransaction
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
+import android.util.Log
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
@@ -315,16 +316,35 @@ class RoomSyncSource @Inject constructor(
 
     override suspend fun writeBlob(name: String, bytes: ByteArray) = imageStore.writeBytes(blobPath(name), bytes)
 
-    /** 同步或恢复后补齐缩略图 */
-    suspend fun ensureThumbnails() {
+    /** 缩略图巡检结果：新补齐的缩略图数量与本地缺失的原图路径列表 */
+    data class ThumbnailAudit(val generated: Int, val missingOriginals: List<String>)
+
+    /** 同步、恢复或启动巡检时检查原图文件是否存在（File.isFile）并补齐缩略图 */
+    suspend fun ensureThumbnails(): ThumbnailAudit {
+        val pairs = LinkedHashMap<String, String>()
         garmentDao.getAllImagesIncludingDeleted()
             .filter { it.deletedAt == null }
-            .forEach { imageStore.ensureThumbnail(it.fileName, it.thumbName) }
+            .forEach { pairs.putIfAbsent(it.fileName, it.thumbName) }
         val generated = bodyDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles } +
             outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().let { o -> o.imageFiles + o.garmentSelection.mapNotNull { w -> w.sourceFile } } }
         val posePhotos = poseDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.sourceImage }
         val backgroundPhotos = backgroundDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
-        (generated + posePhotos + backgroundPhotos).forEach { imageStore.ensureThumbnail(it, imageStore.thumbOf(it)) }
+        (generated + posePhotos + backgroundPhotos).forEach { fileName ->
+            pairs.putIfAbsent(fileName, imageStore.thumbOf(fileName))
+        }
+        var created = 0
+        val missingOriginals = mutableListOf<String>()
+        pairs.forEach { (fileName, thumbName) ->
+            if (!imageStore.exists(fileName)) {
+                missingOriginals += fileName
+            } else if (imageStore.ensureThumbnail(fileName, thumbName)) {
+                created++
+            }
+        }
+        if (missingOriginals.isNotEmpty()) {
+            Log.w(TAG, "ensureThumbnails found ${missingOriginals.size} missing original files: ${missingOriginals.take(10).joinToString()}")
+        }
+        return ThumbnailAudit(generated = created, missingOriginals = missingOriginals)
     }
 
     private fun blobPath(name: String): String {
@@ -344,6 +364,7 @@ class RoomSyncSource @Inject constructor(
         orEmpty().mapNotNull { runCatching { AppJson.decodeFromJsonElement(serializer, it.payload) }.getOrNull() }
 
     companion object {
+        private const val TAG = "RoomSyncSource"
         const val TYPE_TAXONOMY = "taxonomy"
         const val TYPE_GARMENT = "garment"
         const val TYPE_IMAGE = "garment_image"

@@ -22,7 +22,10 @@ val gitCommitCount: Int = runCatching {
 val screenshots: Boolean = providers.gradleProperty("screenshots").isPresent
 
 /** 版本名：发布时由标签指定（./gradlew :app:assembleRelease -PappVersion=1.0.0），平时为 0.2.<提交数> */
-val appVersion: String = providers.gradleProperty("appVersion").orNull?.substringBefore("-r") ?: "0.2.$gitCommitCount"
+val rawAppVersion: String? = providers.gradleProperty("appVersion").orNull
+val appVersion: String = rawAppVersion?.substringBefore("-r") ?: "0.2.$gitCommitCount"
+val releaseVersionTag: String = rawAppVersion ?: appVersion
+val autoUpdateSupported: Boolean = rawAppVersion != null
 
 /**
  * 发布签名，从环境变量读取（CI 里来自仓库 Secrets，见 .github/workflows/release.yml）：
@@ -47,6 +50,8 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = gitCommitCount
         versionName = appVersion
+        buildConfigField("String", "RELEASE_VERSION", "\"$releaseVersionTag\"")
+        buildConfigField("boolean", "AUTO_UPDATE_SUPPORTED", "false")
         testInstrumentationRunner = "io.github.nix18.wardrobe.pose.PoseProbe"
     }
 
@@ -84,6 +89,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("boolean", "AUTO_UPDATE_SUPPORTED", autoUpdateSupported.toString())
             // 没有配置发布签名时（本地构建、CI 的发布版检查）退回调试签名，只用来验证 R8 处理后的包能否正常运行，
             // 不能对外分发：发布流程会检查签名不是调试密钥
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -96,6 +102,7 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             isDebuggable = false
+            buildConfigField("boolean", "AUTO_UPDATE_SUPPORTED", "false")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")
@@ -218,6 +225,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)

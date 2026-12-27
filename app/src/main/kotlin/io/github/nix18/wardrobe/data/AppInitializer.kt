@@ -10,6 +10,7 @@ import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.sync.AutoSyncTrigger
 import io.github.nix18.wardrobe.data.sync.RoomSyncSource
 import io.github.nix18.wardrobe.data.tasks.GenerationKeeper
+import io.github.nix18.wardrobe.data.update.AppUpdateManager
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import io.github.nix18.wardrobe.di.ApplicationScope
 import io.github.nix18.wardrobe.work.WorkScheduler
@@ -35,6 +36,7 @@ class AppInitializer @Inject constructor(
     private val autoSync: AutoSyncTrigger,
     private val syncSource: RoomSyncSource,
     private val generation: GenerationKeeper,
+    private val updateManager: AppUpdateManager,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     /** 在 Application.onCreate（主线程）中调用 */
@@ -63,11 +65,18 @@ class AppInitializer @Inject constructor(
                 }
             }
 
-            // 低优先级维护：补齐缺失的缩略图（之前的版本恢复备份中途离开页面时没有生成）、清理孤立图片、对齐向量索引
+            // 低优先级维护：检查原图存在性并补齐缺失的缩略图、清理孤立图片、对齐向量索引
             delay(5_000)
             runCatching {
-                syncSource.ensureThumbnails()
+                val audit = syncSource.ensureThumbnails()
+                if (audit.missingOriginals.isNotEmpty()) {
+                    Log.w(
+                        TAG,
+                        "Startup image audit: ${audit.missingOriginals.size} original image files missing on disk (sample: ${audit.missingOriginals.take(5).joinToString()})",
+                    )
+                }
                 images.cleanupUnreferenced(database.imageReferenceDao().all())
+                updateManager.cleanupInstalledOrOrphanedApks()
                 vectorIndex.reconcile()
             }.onFailure { Log.w(TAG, "maintenance failed", it) }
         }

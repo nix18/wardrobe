@@ -195,6 +195,7 @@ fun AppNavHost(
                     onBack = back,
                     onEdit = { id -> navController.navigate(GarmentEditRoute(id = id)) },
                     onTryOn = { id -> openTryOn(TryOnRoute(garmentId = id, partId = partId)) },
+                    onOpenBackup = { navController.navigate(SyncSettingsRoute) },
                 )
             }
         }

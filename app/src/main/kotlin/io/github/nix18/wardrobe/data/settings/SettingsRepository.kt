@@ -36,6 +36,15 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 
 enum class ThemeMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
+/** 自动检查更新频率（本地设备偏好，不参与云同步） */
+enum class UpdateCheckInterval(val intervalMs: Long) {
+    OFF(0L),
+    HOURS_12(12L * 3_600_000L),
+    HOURS_24(24L * 3_600_000L),
+    DAYS_3(3L * 24L * 3_600_000L),
+    DAYS_7(7L * 24L * 3_600_000L),
+}
+
 enum class EmbeddingMode(val label: String) {
     LOCAL("本地（离线，默认）"),
     REMOTE("远程 Embedding 接口"),
@@ -76,6 +85,12 @@ data class AppSettings(
     val portraitConsent: Boolean = false,
     /** 试穿的几个视角并排画在一张图里一起生成（穿法更一致、只调用一次，每个视角的清晰度降低）；支持组图的服务不看这一项 */
     val tryOnTogether: Boolean = false,
+    /** 自动检查更新频率（关闭 / 12h / 24h / 3d / 7d）；与设备相关，不同步 */
+    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.HOURS_24,
+    /** 上次完成更新检查的时间戳（毫秒，0 表示尚未检查）；与设备相关，不同步 */
+    val lastUpdateCheckAt: Long = 0L,
+    /** 用户选择“忽略此版本”的版本号；与设备相关，不同步 */
+    val skippedUpdateVersion: String? = null,
 ) {
     fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId.takeUnless { task.generatesImage }
 }
@@ -117,6 +132,9 @@ class SettingsRepository @Inject constructor(
         val PRIVACY_VERSION = intPreferencesKey("privacy_accepted_version")
         val PORTRAIT_CONSENT = booleanPreferencesKey("portrait_consent")
         val TRY_ON_TOGETHER = booleanPreferencesKey("try_on_together")
+        val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
+        val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
+        val SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
 
         /** 参与同步的设置项 → 用户最后修改时间 */
         val SYNC_STAMPS = stringPreferencesKey("sync_setting_stamps")
@@ -159,6 +177,11 @@ class SettingsRepository @Inject constructor(
             privacyAcceptedVersion = p[Keys.PRIVACY_VERSION] ?: 0,
             portraitConsent = p[Keys.PORTRAIT_CONSENT] ?: false,
             tryOnTogether = p[Keys.TRY_ON_TOGETHER] ?: false,
+            updateCheckInterval = p[Keys.UPDATE_CHECK_INTERVAL]
+                ?.let { runCatching { UpdateCheckInterval.valueOf(it) }.getOrNull() }
+                ?: UpdateCheckInterval.HOURS_24,
+            lastUpdateCheckAt = p[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
+            skippedUpdateVersion = p[Keys.SKIPPED_UPDATE_VERSION],
         )
     }
 
@@ -259,6 +282,18 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun setOnboardingDone() = store.edit { it[Keys.ONBOARDING_DONE] = true }
+
+    suspend fun setUpdateCheckInterval(interval: UpdateCheckInterval) = store.edit {
+        it[Keys.UPDATE_CHECK_INTERVAL] = interval.name
+    }
+
+    suspend fun setLastUpdateCheckAt(timestampMs: Long) = store.edit {
+        it[Keys.LAST_UPDATE_CHECK_AT] = timestampMs
+    }
+
+    suspend fun setSkippedUpdateVersion(version: String?) = store.edit {
+        if (version.isNullOrBlank()) it.remove(Keys.SKIPPED_UPDATE_VERSION) else it[Keys.SKIPPED_UPDATE_VERSION] = version
+    }
 
     /** 修改设置，并记录其中同步设置项的修改时间 */
     private suspend fun editSynced(userChange: Boolean = true, transform: suspend (MutablePreferences) -> Unit) = store.edit { prefs ->

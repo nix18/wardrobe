@@ -11,4 +11,14 @@
             <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <!-- 官方更新源强制 HTTPS 且仅信任系统根证书，防止用户安装证书对版本清单或 APK 进行中间人劫持 -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">nix18.github.io</domain>
+        <domain includeSubdomains="false">github.com</domain>
+        <domain includeSubdomains="false">api.github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

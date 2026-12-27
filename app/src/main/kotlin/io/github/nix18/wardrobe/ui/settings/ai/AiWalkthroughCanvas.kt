@@ -4,11 +4,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -67,17 +72,25 @@ internal fun AnimatedConsoleWalkthrough(
 
     val phase = remember(kind) { Animatable(0.62f) }
     val cursorPath = remember { Path() }
-    SafePeriodicMotionEffect(key = kind) {
-        while (isActive) {
+    var replayToken by remember(kind) { mutableIntStateOf(0) }
+    // 展开后播放 4 轮完整演示并停驻在关键演示帧（轻点画布可随时重播），避免长时间停留页面时常驻 GPU 空转
+    SafePeriodicMotionEffect(key = kind to replayToken) {
+        repeat(4) {
+            if (!isActive) return@SafePeriodicMotionEffect
             phase.snapTo(0f)
             phase.animateTo(1f, tween(3400, easing = LinearEasing))
         }
+        phase.snapTo(0.62f)
     }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(62.dp),
+            .height(62.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { replayToken++ },
     ) {
         val w = size.width
         val h = size.height
